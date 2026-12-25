@@ -71,8 +71,10 @@ with tempfile.TemporaryDirectory() as work:
     with zipfile.ZipFile(bundle, "a") as jar:
         jar.write(Path(work) / "Integration.class", "Integration.class")
         jar.write(target / "kotlin-m0.jar", "worker/kotlin-m0.jar")
-    env = dict(os.environ, ARCHLENS_CACHE_DIR=str(Path(work) / "cache"))
-    subprocess.run(["java", "-cp", bundle, "Integration", root / "fixture"],
-                   cwd=work, env=env, check=True, timeout=60)
-    query(env, work)
+    for embedded in ("true", "false"):
+        env = dict(os.environ, ARCHLENS_CACHE_DIR=str(Path(work) / ("cache-" + embedded)))
+        subprocess.run(["java", "-Dprobe.embedded=" + embedded, "-cp", bundle,
+                        "Integration", root / "fixture"],
+                       cwd=work, env=env, check=True, timeout=60)
+        query(env, work)
     print("Bundle bytes", bundle.stat().st_size)

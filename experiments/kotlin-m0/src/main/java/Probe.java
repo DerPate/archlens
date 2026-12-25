@@ -1,3 +1,5 @@
+import static org.jetbrains.kotlin.analysis.api.standalone.StandaloneAnalysisAPISessionBuilderKt.disposeGlobalStandaloneApplicationServices;
+
 import com.intellij.openapi.util.Disposer;
 import com.intellij.psi.util.PsiTreeUtil;
 import java.nio.file.Path;
@@ -15,23 +17,35 @@ import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 
-final class Probe {
-    static void main(String[] args) {
-        int status = 0;
-        try {
+/** Owns a single standalone Kotlin runtime for the lifetime of the experiment. */
+public final class Probe implements java.util.function.Function<Path, String>, AutoCloseable {
+    /**
+     * Extracts fixture facts without exposing compiler objects to the host class loader.
+     *
+     * @param root absolute source directory
+     * @return tab-separated fixture records
+     */
+    @Override
+    public String apply(Path root) {
+        var facts = new StringBuilder();
+        scan(root, facts);
+        return facts.toString();
+    }
+
+    /** Stops global IntelliJ services once after all analysis sessions have closed. */
+    @Override
+    public void close() {
+        disposeGlobalStandaloneApplicationServices();
+    }
+
+    static void main(String[] args) throws java.io.IOException {
+        try (var runtime = new Probe()) {
             if (args.length == 2 && args[0].equals("--worker")) {
-                var facts = new StringBuilder();
-                scan(Path.of(args[1]), facts);
-                System.out.print(facts);
+                System.out.print(runtime.apply(Path.of(args[1])));
             } else {
                 runBenchmark();
             }
-        } catch (Exception | LinkageError failure) {
-            failure.printStackTrace(System.err);
-            status = 1;
         }
-        // Only this standalone process owns the JVM.
-        System.exit(status);
     }
 
     private static void runBenchmark() throws java.io.IOException {

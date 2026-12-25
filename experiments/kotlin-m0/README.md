@@ -11,16 +11,9 @@ Maven needs the dependencies cached or available on the first build. The check r
 
 The probe accepts one fixture source directory per line on stdin. Each response ends with DONE, scan milliseconds and used heap bytes after a GC request. The fixture protocol assumes simple single-line calls and named top-level functions. It is separate from ArchLens MCP. Timings include per-request disposal and exclude forced GC. RSS covers the JVM process on Linux.
 
-## Integration barrier
+## Lifecycle
 
-Each scan closes its project disposable before emitting results. On the pinned artifacts, calling StandaloneAnalysisAPISessionBuilderKt.disposeGlobalStandaloneApplicationServices() at EOF throws NoSuchMethodError. Its bytecode invokes AppExecutorUtil.shutdownApplicationScheduledExecutorService(), absent from the bundled class. Inspect with:
-
-```sh
-javap -classpath target/kotlin-m0.jar -c org.jetbrains.kotlin.analysis.api.standalone.StandaloneAnalysisAPISessionBuilderKt
-javap -classpath target/kotlin-m0.jar com.intellij.util.concurrency.AppExecutorUtil
-```
-
-The standalone executable exits explicitly at EOF. Never transfer System.exit or forced GC into the server frontend. Validate compatible lifecycle handling before embedding. See [measurements](../../docs/kotlin/COMPATIBILITY.md).
+The [official standalone distribution](https://analysis-api.kotlinlang.org/topics/Standalone/) at 2.5.0 supplies the previously missing executor shutdown method. Each scan disposes its project. Probe.close releases global services once at the end of the runtime's lifetime. Both modes return normally. See [ADR 0006](../../docs/adr/0006-kotlin-runtime-lifecycle.md).
 
 ## Single-file integration experiment
 
@@ -35,7 +28,7 @@ python3 integration.py
 The integration script compiles [Integration.java](Integration.java) against the actual ArchLens JAR and packages the adapter and the intact worker JAR inside a **copy** at `target/archlens-m0.jar`. The original entry point and production artifact stay unchanged.
 
 1. The fixture driver calls the real IndexWorkspaceTool with an experimental ArchitectureExtractor subclass. Spoon handles the Java source.
-2. The adapter copies the nested worker into a temporary file and starts a separate JVM with only that JAR on its classpath. A failed or timed-out worker aborts the experiment before merging output.
+2. The adapter copies the nested worker into a temporary file and tests two modes in independent caches. Embedded mode uses an isolated class loader, scans twice and verifies that the IntelliJ pool terminates before the host continues. Worker mode starts a separate JVM with only that JAR on its classpath. A failed or timed-out worker aborts the experiment before merging output.
 3. The worker emits tab-separated FILE and CALL rows. The adapter adds a Kotlin file component and links resolved calls to existing workspace targets. IndexWorkspaceTool persists the result through the regular graph projection.
 4. The test reopens the graph, then launches a fresh MCP server from the same package and checks the exact CALLS edge, methods and source line. All cache writes use an isolated temporary directory.
 

@@ -31,8 +31,6 @@ Ship one `archlens.jar` with lazy Kotlin initialization, subject to M0 packaging
 
 ## M0 recommendation pending decision
 
-[Lifecycle and dependency findings](FACTS.md#m0-integration-observations-2026-12-25) favor an isolated Kotlin worker packaged inside the standard JAR. The experiment demonstrates graph interoperability with a fixture-only adapter. ADR 0002 remains the original in-process starting point.
+[ADR 0006](../adr/0006-kotlin-runtime-lifecycle.md) proposes an isolated in-process Kotlin runtime after the [2.5.0 shutdown checks](FACTS.md#m0-lifecycle-follow-up). Both the loader and worker passed. Keep the worker option for hard resource limits and process isolation.
 
-For the next prototype, start one worker per indexing run only when Kotlin inputs exist. Amortize startup across modules, isolate each analysis session and close the worker on completion or cancellation. Keep discovery and allowed-path checks in ArchLens and send only approved files, module visibility and classpath inputs. Replace fixture rows with versioned, bounded records carrying source locations, callable signatures, resolution status and diagnostics. Merge validated facts before shared linking. Test malformed output, timeouts, worker death and Java-only startup.
-
-This adds JVM startup, temporary storage and concurrent memory costs. Compare those costs against Java-only indexing and an in-process build with compatible dependencies before adopting the worker for production.
+Keep discovery and allowed-path checks in ArchLens. Pass only approved files, module visibility and classpath inputs. Replace fixture rows with versioned, bounded records carrying source locations, callable signatures, resolution status and diagnostics. Merge validated facts before shared linking. Test malformed output, timeouts, worker death and Java-only startup.

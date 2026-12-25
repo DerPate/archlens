@@ -6,29 +6,29 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <kotlin.version>2.4.10</kotlin.version>
-    <detekt.version>2.0.0-alpha.6</detekt.version>
+    <kotlin.version>2.5.0</kotlin.version>
   </properties>
   <dependencies>
     <dependency>
       <groupId>org.jetbrains.kotlin</groupId>
-      <artifactId>kotlin-compiler</artifactId>
+      <artifactId>kotlin-stdlib</artifactId>
       <version>${kotlin.version}</version>
     </dependency>
     <dependency>
       <groupId>org.jetbrains.kotlin</groupId>
-      <artifactId>kotlin-reflect</artifactId>
+      <artifactId>kotlin-analysis-api</artifactId>
+      <version>${kotlin.version}</version>
+    </dependency>
+    <!-- javac needs Pair and PersistentList in the annotated IntelliJ PSI signatures. -->
+    <dependency>
+      <groupId>org.jetbrains.kotlin</groupId>
+      <artifactId>kotlin-analysis-api-intellij-implementation-components</artifactId>
       <version>${kotlin.version}</version>
     </dependency>
     <dependency>
-      <groupId>dev.detekt</groupId>
-      <artifactId>detekt-kotlin-analysis-api</artifactId>
-      <version>${detekt.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>dev.detekt</groupId>
-      <artifactId>detekt-kotlin-analysis-api-standalone</artifactId>
-      <version>${detekt.version}</version>
+      <groupId>org.jetbrains.kotlinx</groupId>
+      <artifactId>kotlinx-collections-immutable-jvm</artifactId>
+      <version>0.5.1</version>
     </dependency>
   </dependencies>
   <build>

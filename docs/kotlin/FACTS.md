@@ -38,3 +38,11 @@ The [M0 prototype](IMPLEMENTATION_PLAN.md) must establish version compatibility,
 **F9 — Dependency collision.** Adding the pre-existing shaded ArchLens JAR as an extra JAR to the probe's shade execution produced a warning about 122 overlapping Caffeine classes and resources. KotlinCachingPackageProviderFactory then failed with NoSuchMethodError for Caffeine.expireAfterAccess(Duration). This result applies to that flat merge and does not establish that all in-process configurations fail.
 
 **F10 — Isolation.** The [integration test](../../experiments/kotlin-m0/integration.py) retained separate classpaths in one 120,485,254-byte distribution using a freshly built ArchLens JAR. A new MCP process read the persisted edge from demo.Calls.kt#runProbe to demo.Transport#send at line 9. The fixture's missing Extra class contributed no edge. See [live worker measurements](ACCEPTANCE.md#m0-worker-only).
+
+## M0 lifecycle follow-up
+
+**F11 — Controlled shutdown.** With the original dependencies and forced exit removed, the probe completed its scan but timed out after 85 seconds. The pool had one core thread and a one-minute keep-alive for excess threads. This bounds the observation. It does not prove an infinite wait.
+
+Using [JetBrains standalone artifacts](https://analysis-api.kotlinlang.org/topics/Standalone/) at 2.5.0, both the global disposal helper and the target executor shutdown method exist. The [embedded check](../../experiments/kotlin-m0/Integration.java) observed the pool open after two project disposals and verified termination within five seconds of closing the runtime. The host continued through graph persistence and reload. The process returned naturally.
+
+**F12 — Classpath check.** With the 2.5.0 probe, placing the ArchLens JAR first on the same classpath still triggered the missing Caffeine method from F9. Both the isolated platform-parent loader and nested worker passed the same mixed graph and MCP assertions in separate caches. See [ADR 0006](../adr/0006-kotlin-runtime-lifecycle.md).

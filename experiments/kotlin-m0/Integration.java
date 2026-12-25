@@ -94,6 +94,7 @@ final class Integration extends ArchitectureExtractor {
         Path jar = Files.createTempFile("kotlin-worker", ".jar");
         try (var nested = Integration.class.getResourceAsStream("/worker/kotlin-m0.jar")) {
             Files.copy(nested, jar, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            if (Boolean.getBoolean("probe.embedded")) return embedded(jar, root);
             var process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                     "-Xmx512m", "-cp", jar.toString(), "Probe", "--worker", root.toString())
                     .redirectError(ProcessBuilder.Redirect.INHERIT)
@@ -109,6 +110,39 @@ final class Integration extends ArchitectureExtractor {
         } finally {
             Files.deleteIfExists(jar);
             Files.deleteIfExists(output);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> embedded(Path jar, Path root) throws java.io.IOException {
+        var thread = Thread.currentThread();
+        var original = thread.getContextClassLoader();
+        try (var loader = new java.net.URLClassLoader(
+                new java.net.URL[] {jar.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
+            thread.setContextClassLoader(loader);
+            Object probe = loader.loadClass("Probe").getConstructor().newInstance();
+            List<String> facts;
+            java.util.concurrent.ExecutorService pool;
+            try (var runtime = (AutoCloseable) probe) {
+                var scan = (java.util.function.Function<Path, String>) probe;
+                String first = scan.apply(root);
+                if (!first.equals(scan.apply(root))) throw new AssertionError("Inconsistent facts");
+                facts = first.lines().toList();
+                // Observe the actual pool in this loader, not a second copy in the host.
+                pool = (java.util.concurrent.ExecutorService) loader
+                        .loadClass("com.intellij.util.concurrency.AppExecutorUtil")
+                        .getMethod("getAppExecutorService").invoke(null);
+                if (pool.isShutdown()) throw new AssertionError("Pool closed between sessions");
+            }
+            if (!pool.awaitTermination(5, TimeUnit.SECONDS)) {
+                throw new AssertionError("IntelliJ executor survived global disposal");
+            }
+            System.out.println("Embedded executor terminated, host still running");
+            return facts;
+        } catch (Exception failure) {
+            throw new java.io.IOException("Isolated analysis failed", failure);
+        } finally {
+            thread.setContextClassLoader(original);
         }
     }
 }
