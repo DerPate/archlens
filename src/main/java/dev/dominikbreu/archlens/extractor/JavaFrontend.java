@@ -104,7 +104,7 @@ final class JavaFrontend implements LanguageFrontend {
             }
         }
         return new ModuleFacts(
-                module.id(), Language.JAVA, types, callables, properties, List.of(), List.of(), List.of());
+                module.id(), Language.JAVA, types, callables, properties, List.of(), List.of(), List.of(), List.of());
     }
 
     /** Adds a type and the named types nested in it. */
@@ -154,6 +154,7 @@ final class JavaFrontend implements LanguageFrontend {
                         JavaCallables.parameterTypes(executable)),
                 List.of(),
                 kind,
+                null,
                 executable.getParameters().stream()
                         .map(CtNamedElement::getSimpleName)
                         .toList(),

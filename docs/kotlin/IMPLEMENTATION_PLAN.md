@@ -10,7 +10,7 @@
 
 **Spec** — [Feature scope](../KOTLIN_INDEXING.md) · [Architecture](ARCHITECTURE.md) · [Decisions](../adr/README.md) · [Glossary](../../GLOSSARY.md)
 
-**Continue with M6.** M0 established feasibility at `b30eb1e`. Production indexing still follows the Java path. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
+**Continue with M7.** M0 established feasibility at `b30eb1e`. Production indexing covers Java and, since M6, Kotlin declarations. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
 
 ## Global constraints
 
@@ -90,12 +90,12 @@ Evidence — `JavaFrontendTest`, `CrossModuleIdentityTest`, `SourceRoutingTest` 
 
 ## M6 — ship the worker boundary and Kotlin declarations
 
-- [ ] Package a separate worker artifact into the standard JAR via the Maven build. Keep compiler dependencies off the server classpath. Test the actual packaged server from an isolated working directory without experiment scripts.
-- [ ] Add a server-owned client with one lazy process, a version handshake, one active job, bounded frames, request IDs and deadlines. Keep worker traffic separate from MCP stdout. Send approved file lists, module visibility and settings. Replace tab-separated fixture rows with the M3 records.
-- [ ] Give the worker one runtime and fresh project state per job. Support source-only and explicitly supplied dependencies. Dispose sessions on every exit. On cancellation request cleanup, retire an unresponsive worker and discard incomplete replies. Close global services and reap the child on shutdown or pipe loss.
-- [ ] Extract named types, file owners, companions, constructors, properties, functions and nested callable identities using [language semantics](LANGUAGE_SEMANTICS.md). Discover all valid production mains. Use applicable build metadata to mark a primary main.
-- [ ] Run Kotlin A → mixed B → Java-only → edited A, including removed files, identical qualified names and changed classpaths. Check one PID across healthy Kotlin jobs, zero launches on a fresh Java-only server and clean recovery after invalid frames, timeout, cancellation and parent loss.
-- [ ] Measure 100 production jobs, idle RSS, peak combined parent and child RSS, retained heap, thread counts, startup and concurrent-server cost. Set performance budgets and record the idle eviction or recycling policy before release testing. Keep forced GC out of latency runs.
+- [x] Package a separate worker artifact into the standard JAR via the Maven build. Keep compiler dependencies off the server classpath. Test the actual packaged server from an isolated working directory without experiment scripts.
+- [x] Add a server-owned client with one lazy process, a version handshake, one active job, bounded frames, request IDs and deadlines. Keep worker traffic separate from MCP stdout. Send approved file lists, module visibility and settings. Replace tab-separated fixture rows with the M3 records.
+- [x] Give the worker one runtime and fresh project state per job. Support source-only and explicitly supplied dependencies. Dispose sessions on every exit. On cancellation request cleanup, retire an unresponsive worker and discard incomplete replies. Close global services and reap the child on shutdown or pipe loss.
+- [x] Extract named types, file owners, companions, constructors, properties, functions and nested callable identities using [language semantics](LANGUAGE_SEMANTICS.md). Discover all valid production mains. Use applicable build metadata to mark a primary main.
+- [x] Run Kotlin A → mixed B → Java-only → edited A, including removed files, identical qualified names and changed classpaths. Check one PID across healthy Kotlin jobs, zero launches on a fresh Java-only server and clean recovery after invalid frames, timeout, cancellation and parent loss.
+- [x] Measure 100 production jobs, idle RSS, peak combined parent and child RSS, retained heap, thread counts, startup and concurrent-server cost. Set performance budgets and record the idle eviction or recycling policy before release testing. Keep forced GC out of latency runs.
 
 **Exit** — Normal `index_workspace` discovers Kotlin declarations in the packaged JAR. Source locations, primary and alternate mains, updated declarations and workspace isolation survive graph reload.
 

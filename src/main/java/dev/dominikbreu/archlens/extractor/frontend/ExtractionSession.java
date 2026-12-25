@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +28,7 @@ public final class ExtractionSession {
      * @param linker consumes the result; it must not keep the registry
      * @param <T> linking result type
      * @return the linker's result
+     * @throws CancellationException if a frontend was cancelled; nothing is linked then
      */
     public static <T> T run(
             List<FrontendModule> modules, List<LanguageFrontend> frontends, Function<Extraction, T> linker) {
@@ -60,6 +62,8 @@ public final class ExtractionSession {
                     throw new IllegalStateException("Two results for module " + result.module());
                 }
             }
+        } catch (CancellationException cancelled) {
+            throw cancelled;
         } catch (RuntimeException failure) {
             LOG.warn("The {} frontend failed", language, failure);
             results.clear();

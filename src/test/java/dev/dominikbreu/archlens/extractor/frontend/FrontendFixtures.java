@@ -27,7 +27,7 @@ final class FrontendFixtures {
 
     static CallableDeclaration method(SymbolKey key, String file, int line, SymbolKey... aliases) {
         List<String> names = key.parameterTypes().stream().map(type -> "value").toList();
-        return new CallableDeclaration(key, List.of(aliases), CallableKind.METHOD, names, "void", at(file, line));
+        return new CallableDeclaration(key, List.of(aliases), CallableKind.METHOD, null, names, "void", at(file, line));
     }
 
     static SymbolReference call(SymbolKey from, SymbolKey to, int line) {
@@ -36,7 +36,8 @@ final class FrontendFixtures {
 
     static ModuleFacts facts(
             String module, Language language, List<CallableDeclaration> callables, List<SymbolReference> references) {
-        return new ModuleFacts(module, language, List.of(), callables, List.of(), references, List.of(), List.of());
+        return new ModuleFacts(
+                module, language, List.of(), callables, List.of(), references, List.of(), List.of(), List.of());
     }
 
     /** A frontend answering from memory that records how it was used. */

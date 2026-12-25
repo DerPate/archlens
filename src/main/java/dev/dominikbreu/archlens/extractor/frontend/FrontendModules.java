@@ -55,7 +55,7 @@ public final class FrontendModules {
                             .sorted()
                             .toList(),
                     classpath,
-                    FrontendSettings.UNKNOWN)));
+                    new FrontendSettings(module.kotlinVersion(), null))));
         }
         return result;
     }

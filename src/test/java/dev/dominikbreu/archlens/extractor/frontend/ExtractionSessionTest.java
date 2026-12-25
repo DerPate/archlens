@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
@@ -110,6 +111,7 @@ class ExtractionSessionTest {
                         List.of(method(SERVICE, "B.kt", 1)),
                         List.of(),
                         List.of(),
+                        List.of(),
                         List.of("Broken.kt"),
                         List.of())));
 
@@ -151,6 +153,19 @@ class ExtractionSessionTest {
             assertThat(List.of(java.closed, kotlin.closed)).containsExactly(1, 1);
             return true;
         });
+    }
+
+    @Test
+    void cancellationLinksNothing() {
+        FakeFrontend cancelled = new FakeFrontend(Language.KOTLIN, modules -> {
+            throw new CancellationException("interrupted");
+        });
+
+        assertThatThrownBy(() -> ExtractionSession.run(List.of(core), List.of(cancelled), extraction -> {
+                    throw new AssertionError("linked");
+                }))
+                .isInstanceOf(CancellationException.class);
+        assertThat(cancelled.closed).isEqualTo(1);
     }
 
     @Test

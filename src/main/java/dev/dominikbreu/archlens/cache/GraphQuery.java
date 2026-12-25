@@ -1711,7 +1711,8 @@ public class GraphQuery {
                         vStr(vertex, "protocol"),
                         vComponentId(vertex, COMPONENT_ID),
                         vSource(vertex),
-                        CallableId.deserialize(vStr(vertex, "callable")));
+                        CallableId.deserialize(vStr(vertex, "callable")),
+                        vBool(vertex, "primary"));
             case "Interface" ->
                 new InterfaceNode(
                         nodeId,
@@ -2420,6 +2421,7 @@ public class GraphQuery {
      * @param componentId the owning component id
      * @param source the source location
      * @param callable identity of the entry method, or {@code null} if unknown
+     * @param primary whether the build names this main method as the one it starts
      */
     public record EntrypointNode(
             GraphNodeId id,
@@ -2436,7 +2438,8 @@ public class GraphQuery {
             String protocol,
             ComponentId componentId,
             SourceInfo source,
-            CallableId callable)
+            CallableId callable,
+            boolean primary)
             implements GraphNode {
         /** Vertex label: {@code "Entrypoint"}.
          *
@@ -2469,6 +2472,7 @@ public class GraphQuery {
             m.put("triggerExpression", triggerExpression);
             if (componentId != null) m.put("componentId", componentId.serialize());
             if (callable != null) m.put("callable", callable.serialize());
+            if (primary) m.put("primary", true);
             putEvidenceProperties(m, source);
             m.entrySet().removeIf(e -> e.getValue() == null);
             return m;

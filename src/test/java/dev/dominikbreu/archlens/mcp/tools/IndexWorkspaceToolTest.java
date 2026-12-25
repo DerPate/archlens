@@ -45,6 +45,31 @@ class IndexWorkspaceToolTest {
                 .containsExactly("NextService");
     }
 
+    @Test
+    void warningsReachTheCaller(@TempDir Path tempDir) {
+        ArchitectureModel incomplete = model("ws", "Service");
+        incomplete.warnings.add("2 kotlin file(s) of shop could not be analyzed: no worker");
+
+        String result = new IndexWorkspaceTool(new FixedExtractor(incomplete), new ModelCache(tempDir.toString()))
+                .execute(Map.of("paths", List.of(tempDir.toString())))
+                .text();
+
+        assertThat(result).contains("Warning: 2 kotlin file(s) of shop could not be analyzed: no worker");
+    }
+
+    @Test
+    void aLibraryThatDoesNotExistIsRejected(@TempDir Path tempDir) {
+        ToolResult result = new IndexWorkspaceTool(new ArchitectureExtractor(), new ModelCache(tempDir.toString()))
+                .execute(Map.of(
+                        "paths",
+                        List.of(tempDir.toString()),
+                        "classpath",
+                        List.of(tempDir.resolve("gone.jar").toString())));
+
+        assertThat(result.error()).isTrue();
+        assertThat(result.text()).contains("gone.jar");
+    }
+
     private static ArchitectureModel model(String workspacePath, String componentName) {
         ArchitectureModel model = new ArchitectureModel(workspacePath);
         Component component = new Component();
@@ -62,15 +87,29 @@ class IndexWorkspaceToolTest {
             this.model = model;
         }
 
+        /**
+         * Returns the prepared model.
+         *
+         * @param projectPaths ignored
+         * @param classpath ignored
+         * @return the model
+         */
         @Override
-        public ArchitectureModel extract(List<String> projectPaths) {
+        public ArchitectureModel extract(List<String> projectPaths, List<String> classpath) {
             return model;
         }
     }
 
     private static class FailingExtractor extends ArchitectureExtractor {
+        /**
+         * Fails.
+         *
+         * @param projectPaths ignored
+         * @param classpath ignored
+         * @return never
+         */
         @Override
-        public ArchitectureModel extract(List<String> projectPaths) {
+        public ArchitectureModel extract(List<String> projectPaths, List<String> classpath) {
             throw new IllegalStateException("boom");
         }
     }

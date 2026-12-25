@@ -2,6 +2,7 @@ package dev.dominikbreu.archlens.mcp;
 
 import dev.dominikbreu.archlens.cache.ModelCache;
 import dev.dominikbreu.archlens.extractor.ArchitectureExtractor;
+import dev.dominikbreu.archlens.extractor.kotlin.KotlinWorker;
 import dev.dominikbreu.archlens.mcp.tools.*;
 import dev.dominikbreu.archlens.renderer.MermaidDialect;
 import io.modelcontextprotocol.json.McpJsonDefaults;
@@ -123,7 +124,7 @@ public class McpServer {
 
     McpServer(ModelCache cache) {
         this.cache = cache;
-        ArchitectureExtractor extractor = new ArchitectureExtractor();
+        ArchitectureExtractor extractor = new ArchitectureExtractor(KotlinWorker.embedded());
 
         this.indexTool = new IndexWorkspaceTool(extractor, cache);
         this.listAppsTool = new ListAppsTool(cache);
@@ -213,8 +214,12 @@ public class McpServer {
         specs.add(specification(
                 "index_workspace",
                 "Index Workspace",
-                "Analyze one or more Java project roots and build the internal architecture model.",
-                schema().reqArray("paths", TYPE_STRING, "Project root directory paths to analyze"),
+                "Analyze one or more Java or Kotlin/JVM project roots and build the internal architecture model.",
+                schema().reqArray("paths", TYPE_STRING, "Project root directory paths to analyze")
+                        .optArray(
+                                "classpath",
+                                TYPE_STRING,
+                                "Absolute paths of JARs or class directories to resolve Kotlin types against"),
                 schema().opt(WORKSPACE_ID, TYPE_STRING, "Id of the indexed workspace; pass it to query tools")
                         .opt("appCount", TYPE_INTEGER, "Indexed application count")
                         .opt("componentCount", TYPE_INTEGER, "Indexed component count")
@@ -1077,6 +1082,11 @@ public class McpServer {
         SchemaBuilder reqArray(String name, String itemType, String description) {
             props.put(name, Map.of("type", "array", "items", Map.of("type", itemType), "description", description));
             required.add(name);
+            return this;
+        }
+
+        SchemaBuilder optArray(String name, String itemType, String description) {
+            props.put(name, Map.of("type", "array", "items", Map.of("type", itemType), "description", description));
             return this;
         }
 

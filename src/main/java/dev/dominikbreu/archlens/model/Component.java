@@ -17,6 +17,8 @@ public class Component {
     public String name;
     /** Fully qualified Java type name when the component comes from source. */
     public String qualifiedName;
+    /** Package of the type or file, or null if it is the part of {@link #qualifiedName} before the last dot. */
+    public String packageName;
     /** Owning application or Maven module identifier. */
     public AppId module;
     /** Detected technology or framework associated with the component. */

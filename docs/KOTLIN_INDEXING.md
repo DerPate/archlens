@@ -19,7 +19,7 @@ Isolate frontend failures by module. If one Kotlin module fails, retain valid re
 
 ## Start here
 
-**[Continue with M6 in the implementation plan](kotlin/IMPLEMENTATION_PLAN.md).** M1 froze Java behavior and performance. M2 discovers production Kotlin files and keeps them away from Spoon, without extracting anything from them yet. M3 defines the contract both frontends will share. M4 distinguishes overloads throughout the graph. M0 established feasibility with the [isolated probe](../experiments/kotlin-m0/README.md). The selected design uses [one standby JVM per server](kotlin/ARCHITECTURE.md#standby-kotlin-jvm). Production indexing remains Java-only.
+**[Continue with M7 in the implementation plan](kotlin/IMPLEMENTATION_PLAN.md).** M1 froze Java behavior and performance. M2 discovers production Kotlin files and keeps them away from Spoon. M3 defines the contract both frontends will share. M4 distinguishes overloads throughout the graph. M5 resolves Java through shared declarations. M6 ships the worker and extracts Kotlin components and main functions. M0 established feasibility with the [isolated probe](../experiments/kotlin-m0/README.md). The selected design uses [one standby JVM per server](kotlin/ARCHITECTURE.md#standby-kotlin-jvm). Kotlin dependencies and calls follow in M7 and M8.
 
 The [worker benchmarks](kotlin/ACCEPTANCE.md#standby-worker-comparison) measure extraction only. Keep MQTT Discover read-only. Use the independent fixtures for automated regression tests.
 
@@ -38,4 +38,4 @@ The [worker benchmarks](kotlin/ACCEPTANCE.md#standby-worker-comparison) measure 
 
 ## Production validation
 
-M1 established the [Java regression limits](kotlin/COMPATIBILITY.md#m1-java-baseline-on-2026-12-25). M6 measures worker memory and latency and sets the idle policy and resource budgets. M9 verifies [snapshot and coverage rules](kotlin/INDEXING_LIFECYCLE.md). M10 gates the first release on packaged end-to-end results.
+M1 established the [Java regression limits](kotlin/COMPATIBILITY.md#m1-java-baseline-on-2026-12-25). M6 set the [worker budgets and idle policy](kotlin/COMPATIBILITY.md#m6-worker-budgets). M9 verifies [snapshot and coverage rules](kotlin/INDEXING_LIFECYCLE.md). M10 gates the first release on packaged end-to-end results.

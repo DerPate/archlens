@@ -68,6 +68,9 @@ public class ArchitectureModel {
     @JsonProperty("config_properties")
     public List<ConfigProperty> configProperties = new ArrayList<>();
 
+    /** Problems of this indexing run that make the model incomplete, for the caller only. */
+    public List<String> warnings = new ArrayList<>();
+
     /** Creates an empty architecture model for JSON deserialization. */
     public ArchitectureModel() {}
 

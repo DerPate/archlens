@@ -50,6 +50,7 @@ class FrontendContractTest {
                         function,
                         List.of(facade),
                         CallableKind.FUNCTION,
+                        null,
                         List.of("text"),
                         "kotlin.Unit",
                         at("L.kt", 5))),
@@ -62,6 +63,7 @@ class FrontendContractTest {
                 List.of(
                         new SymbolReference(function, ReferenceKind.READ, property, "text", at("L.kt", 6)),
                         new SymbolReference(function, ReferenceKind.CALL, null, "missing()", at("L.kt", 7))),
+                List.of(function),
                 List.of("Broken.kt"),
                 List.of(new FrontendDiagnostic(Severity.ERROR, "syntax", "Unexpected token", at("Broken.kt", 1))));
 

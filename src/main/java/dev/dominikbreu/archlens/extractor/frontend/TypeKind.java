@@ -19,5 +19,7 @@ public enum TypeKind {
     /** Kotlin object. */
     OBJECT,
     /** Kotlin companion object. */
-    COMPANION
+    COMPANION,
+    /** Kotlin file with top-level functions or properties, which it owns. */
+    FILE
 }

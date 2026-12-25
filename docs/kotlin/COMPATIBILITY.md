@@ -22,7 +22,7 @@ Java entries describe the existing broad capability. M1 captures the exact behav
 | Capability | Java baseline | Kotlin target |
 | --- | --- | --- |
 | Discovery | Existing | Implemented in M2 |
-| Components and main entrypoints | Existing | M6 |
+| Components and main entrypoints | Existing | Implemented in M6 |
 | Constructor and property dependencies | Existing type dependencies, verify origins | M7 |
 | Basic invocation graph | Existing | M8 |
 | Cross-language calls | Planned M8 | M8 |
@@ -64,9 +64,9 @@ python3 scripts/benchmark-java-indexing.py target/archlens.jar
 | Warm index | 5.30 s | 4.97–5.65 s | 6.4 s |
 | Peak heap | 385 MiB | 329–511 MiB | 512 MiB |
 | Peak RSS | 743 MiB | 674–871 MiB | 900 MiB |
-| JAR size | 39,262,573 bytes | | 41,000,000 bytes until M6 embeds the worker |
+| JAR size | 39,262,573 bytes | | 41,000,000 bytes without the embedded worker |
 
-The limits allow 15–20% for time and RSS and more for heap, where collection timing dominates the spread. They apply to this machine and corpus. On other hardware measure `ecdb198` first and apply the same ratios. M6 sets a separate size and memory budget for the worker.
+The limits allow 15–20% for time and RSS and more for heap, where collection timing dominates the spread. They apply to this machine and corpus. On other hardware measure `ecdb198` first and apply the same ratios. [M6](#m6-worker-budgets) sets a separate size and memory budget for the worker.
 
 [JavaBaselineTest](../../src/test/java/dev/dominikbreu/archlens/mcp/JavaBaselineTest.java) freezes the graph and tool answers for seven Java projects. The baseline records current behavior, including these gaps in `plain-java-calls-sample`, which later milestones may correct deliberately:
 
@@ -116,3 +116,38 @@ Same machine and procedure, 2026-12-25. Medians with ranges.
 | JAR size | 39,262,573 bytes | 39,332,850 bytes |
 
 A first run directly after the build gave a cold median of 11.57 s, above the limit of 11.0 s. Alternating runs of the M3, M4 and M5 JARs then overlapped at 9.4–10.4 s, 9.6–9.7 s and 9.6–10.3 s, which points to machine load. The table shows the repeated full run.
+
+### M6 check against the Java limits
+
+Same machine and procedure, 2026-12-25. Medians with ranges.
+
+| Measurement | M1 | M6 |
+| --- | ---: | ---: |
+| Startup | 0.71 s | 0.69 s (0.67–0.71) |
+| Cold index | 9.50 s | 9.40 s (9.08–9.40) |
+| Warm index | 5.30 s | 5.14 s (4.72–5.43) |
+| Peak heap | 385 MiB | 365 MiB (346–396) |
+| Peak RSS | 743 MiB | 732 MiB (729–788) |
+
+## M6 worker budgets
+
+Measured once on 2026-12-25 with [benchmark-kotlin-indexing.py](../../scripts/benchmark-kotlin-indexing.py) on the M1 machine. One server indexed a generated module of 200 Kotlin and 10 Java files 100 times with one worker process. Both JVMs had a 1 GiB heap limit. The budgets apply to this machine and input.
+
+| Measurement | Observed | Budget |
+| --- | ---: | ---: |
+| JAR size | 126,405,608 bytes | 135,000,000 bytes |
+| Server startup, no worker | 0.66 s | 1.0 s |
+| First job, including worker start | 12.5 s | 15 s |
+| Second job | 4.2 s | 5.5 s |
+| Jobs 11–100, median / 95th percentile | 1.37 s / 1.56 s | 1.8 s / 2.2 s |
+| Peak RSS of both processes | 1,252 MiB | 1,500 MiB |
+| Worker RSS after job 1 / 10 / 100 | 566 / 662 / 683 MiB | 850 MiB |
+| Worker RSS after ten idle seconds | 659 MiB | 800 MiB |
+| Retained heap, server / worker | 21.6 / 20.5 MiB | 40 / 40 MiB |
+| Threads after job 100, server / worker | 47 / 47 | 60 / 60 |
+| Three servers indexing at once, slowest first job | 19.1 s | 25 s |
+| Three servers, summed RSS | 2,658 MiB | 3,300 MiB |
+
+Memory and threads level off after about ten jobs, so the worker is not recycled by job count. It ends after ten idle minutes, because the memory it holds is compiler code and metadata that a collection cannot free. The next job then takes as long as a first one.
+
+The worker uses G1 with periodic collection. With the serial collector the same input peaked at 1,887 MiB for both processes and the worker held 792 MiB when idle, at the same speed.

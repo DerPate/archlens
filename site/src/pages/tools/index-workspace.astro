@@ -36,7 +36,13 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
             <td>paths</td>
             <td>array</td>
             <td><span class="required-badge">required</span></td>
-            <td>Absolute paths to Java project root directories. Each path must contain <code>.java</code> sources or a Maven/Gradle module. Indexing reads only inside these roots and their Git checkouts. Pass linked sources or modules elsewhere as additional paths.</td>
+            <td>Absolute paths to Java or Kotlin/JVM project root directories. Each path must contain <code>.java</code> or <code>.kt</code> sources or a Maven/Gradle module. Indexing reads only inside these roots and their Git checkouts. Pass linked sources or modules elsewhere as additional paths.</td>
+          </tr>
+          <tr>
+            <td>classpath</td>
+            <td>array</td>
+            <td>optional</td>
+            <td>Absolute paths of JARs or class directories used to resolve types in Kotlin sources. ArchLens never runs your build or downloads dependencies.</td>
           </tr>
         </tbody>
       </table>

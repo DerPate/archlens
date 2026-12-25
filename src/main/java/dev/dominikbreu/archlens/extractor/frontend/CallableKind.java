@@ -7,5 +7,9 @@ public enum CallableKind {
     /** Kotlin top-level function, owned by its file. */
     FUNCTION,
     /** Constructor. */
-    CONSTRUCTOR
+    CONSTRUCTOR,
+    /** Function declared inside another callable, including members of its local and anonymous types. */
+    LOCAL_FUNCTION,
+    /** Lambda or anonymous function. */
+    LAMBDA
 }

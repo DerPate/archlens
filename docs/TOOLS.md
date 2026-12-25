@@ -60,7 +60,7 @@ tell an agent which tools to combine for common architecture tasks.
 
 ## `index_workspace`
 
-Analyze one or more Java project roots and store the resulting architecture model in memory.
+Analyze one or more Java or Kotlin/JVM project roots and store the resulting architecture model in memory.
 
 The extraction pipeline runs six passes:
 
@@ -80,6 +80,9 @@ runtime flows, call edges, and data-flow paths.
 Arguments:
 
 - `paths` array of strings, **required**. Project root directories to analyze.
+- `classpath` array of strings, optional. Absolute paths of JARs or class directories that the Kotlin
+  analysis resolves types against. It applies to this call only. ArchLens never runs a build or
+  downloads dependencies. Without a library its types are known only as far as the source names them.
 
 Example:
 
@@ -92,6 +95,14 @@ at or above your home directory does not count). Symbolic links, Maven modules a
 that resolve elsewhere are skipped with a warning on stderr. To include them, pass their directory
 as another path. A root that leaves its checkout through a symbolic link is rejected.
 
+Production Kotlin sources are analyzed by a separate JVM that is part of `archlens.jar`. It starts
+with the first workspace containing such sources, serves later calls and ends after ten idle minutes
+or with the server. Java-only workspaces never start it. If it fails, Java results are kept and the
+summary contains a line starting with `Warning:`.
+
+From Kotlin sources ArchLens extracts components and main functions. Dependencies between Kotlin
+types, calls and data flow are not extracted yet.
+
 ---
 
 ## `list_apps`
@@ -101,7 +112,7 @@ The summary includes total components, entrypoints, interfaces, dependencies, ru
 call edges, and data-flow paths.
 
 A module whose production sources are all Kotlin is listed with technology `kotlin`, unless its
-build names a framework. Its components and entrypoints are not extracted yet.
+build names a framework.
 
 Arguments: none.
 
@@ -125,6 +136,10 @@ Arguments:
   `/customer/{id}`, `/customer/{id}/address/{aid}`, …; `/customer/{id}` returns
   `/customer/{id}`, `/customer/{id}/address/{aid}`, … but not the bare `/customer`
   collection endpoint.
+
+`primary` is present and `true` on a `MAIN_METHOD` that the build names as the one it starts (Maven
+packaging plugins or `start-class`, Gradle `application`, Compose Desktop or Spring Boot). Other main
+methods are listed without it.
 
 Messaging entrypoints carry `channelName` (Reactive Messaging channel), `broker`
 (`KAFKA`, `MQTT`, `AMQP`, `RABBITMQ`, `PULSAR`, `IN_MEMORY`, or `UNKNOWN`), and `topic`
@@ -841,7 +856,7 @@ Useful graph properties include:
 - Entrypoint nodes: `entrypointType`, `protocol`, `httpMethod`, `path`,
   `channelName`, `broker`, `topic`, `triggerKind` (`CRON`/`FIXED_RATE`/`FIXED_DELAY`/`EVERY`,
   `SCHEDULER` entrypoints only), `triggerExpression` (the raw declared value), `parameters`,
-  and `componentId`.
+  `componentId`, and `primary` (`true` on the main method the build starts, otherwise absent).
 - Interface nodes: `interfaceType`, `path`, `module`, `technology`. Messaging interfaces
   additionally expose `broker` (incl. `IN_MEMORY`) and `topic`, so separate inbound
   and outbound channels remain queryable even when no pipeline link connects them.

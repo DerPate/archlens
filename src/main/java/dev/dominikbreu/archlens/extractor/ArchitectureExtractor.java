@@ -4,8 +4,15 @@ import dev.dominikbreu.archlens.build.BuildMetadataService;
 import dev.dominikbreu.archlens.build.BuildModule;
 import dev.dominikbreu.archlens.build.BuildProject;
 import dev.dominikbreu.archlens.extractor.frontend.ExtractionSession;
+import dev.dominikbreu.archlens.extractor.frontend.FrontendDiagnostic;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendModule;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendModules;
+import dev.dominikbreu.archlens.extractor.frontend.Language;
+import dev.dominikbreu.archlens.extractor.frontend.LanguageFrontend;
+import dev.dominikbreu.archlens.extractor.frontend.ModuleFacts;
+import dev.dominikbreu.archlens.extractor.frontend.Severity;
+import dev.dominikbreu.archlens.extractor.kotlin.KotlinFrontend;
+import dev.dominikbreu.archlens.extractor.kotlin.KotlinWorker;
 import dev.dominikbreu.archlens.extractor.objectflow.ObjectFlowIndex;
 import dev.dominikbreu.archlens.extractor.objectflow.ObjectFlowIndexBuilder;
 import dev.dominikbreu.archlens.extractor.sourcefacts.SourceFactIndex;
@@ -17,8 +24,11 @@ import dev.dominikbreu.archlens.scanner.SpoonScanner;
 import dev.dominikbreu.archlens.tracing.Spans;
 import io.opentelemetry.api.trace.Span;
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import spoon.Launcher;
 import spoon.reflect.CtModel;
 import spoon.reflect.declaration.CtType;
@@ -27,6 +37,7 @@ import spoon.reflect.declaration.CtType;
  * Coordinates source scanning, framework extraction, dependency extraction, and model enrichment.
  */
 public class ArchitectureExtractor {
+    private static final Logger LOG = LoggerFactory.getLogger(ArchitectureExtractor.class);
 
     /** Technology label for non-Boot Spring applications. */
     private static final String SPRING = "spring";
@@ -94,8 +105,22 @@ public class ArchitectureExtractor {
     /** Extracts annotation- and descriptor-defined transaction policies. */
     private final TransactionPolicyExtractor transactionPolicyExtractor = new TransactionPolicyExtractor();
 
-    /** Creates an extractor with the default scanner and extraction passes. */
-    public ArchitectureExtractor() {}
+    /** Analyzes Kotlin sources, or {@code null} to leave them out. */
+    private final KotlinWorker kotlinWorker;
+
+    /** Creates an extractor that leaves Kotlin sources out. */
+    public ArchitectureExtractor() {
+        this(null);
+    }
+
+    /**
+     * Creates an extractor for Java and Kotlin.
+     *
+     * @param kotlinWorker process that analyzes Kotlin sources; it is started only if there are any
+     */
+    public ArchitectureExtractor(KotlinWorker kotlinWorker) {
+        this.kotlinWorker = kotlinWorker;
+    }
 
     /**
      * Extracts an architecture model from one or more project roots.
@@ -106,11 +131,32 @@ public class ArchitectureExtractor {
      *     symbolic link
      */
     public ArchitectureModel extract(List<String> projectPaths) {
-        return ReadBoundary.within(projectPaths, () -> extractWithin(projectPaths));
+        return extract(projectPaths, List.of());
+    }
+
+    /**
+     * Extracts an architecture model, resolving Kotlin types against supplied libraries as well.
+     *
+     * @param projectPaths project or workspace roots to analyze
+     * @param classpath absolute paths of JARs or class directories, which are only read by the Kotlin
+     *     analysis
+     * @return extracted architecture model
+     * @throws IllegalArgumentException if a root or library does not exist, or a root leaves its Git
+     *     checkout through a symbolic link
+     */
+    public ArchitectureModel extract(List<String> projectPaths, List<String> classpath) {
+        for (String entry : classpath) {
+            File library = new File(entry);
+            if (!library.isAbsolute() || !library.isDirectory() && !(library.isFile() && entry.endsWith(".jar"))) {
+                throw new IllegalArgumentException(
+                        "Classpath entry is not the absolute path of a JAR or class directory: " + entry);
+            }
+        }
+        return ReadBoundary.within(projectPaths, () -> extractWithin(projectPaths, classpath));
     }
 
     /** Runs every extraction pass; all file reads happen inside the caller's read boundary. */
-    private ArchitectureModel extractWithin(List<String> projectPaths) {
+    private ArchitectureModel extractWithin(List<String> projectPaths, List<String> classpath) {
         ArchitectureModel model = new ArchitectureModel(String.join(",", projectPaths));
         Spans.traced("extract", () -> {
             Span.current().setAttribute("workspace-path", model.workspacePath);
@@ -118,13 +164,26 @@ public class ArchitectureExtractor {
                     .map(path -> buildMetadataService.detect(new File(path)))
                     .toList();
             List<ModuleWork> modules = collectAllModules(projects, model);
+            startKotlinWorker(modules);
             Spans.traced("pass1-scan", () -> pass1Scan(modules, model));
-            Spans.traced("pass2-enrichment", () -> link(projects, modules, model));
+            Spans.traced("pass2-enrichment", () -> link(projects, classpath, modules, model));
             ModelIndex modelIndex = ModelIndex.build(model);
             Spans.traced("pass2c-dataflow", () -> pass2cDataflow(model, modelIndex));
             Spans.traced("pass3-4-runtime", () -> pass34Runtime(model, modelIndex));
         });
         return model;
+    }
+
+    /** Lets the compiler start while Java is scanned. Whether that worked shows when it is needed. */
+    private void startKotlinWorker(List<ModuleWork> modules) {
+        if (kotlinWorker == null
+                || modules.stream()
+                        .allMatch(work -> work.module().kotlinSources().isEmpty())) return;
+        try {
+            kotlinWorker.start();
+        } catch (IOException failure) {
+            LOG.debug("The Kotlin worker did not start", failure);
+        }
     }
 
     /** Phase 1: lightweight scan — components + entrypoints only, one CtModel at a time. */
@@ -143,6 +202,7 @@ public class ArchitectureExtractor {
             int sitesBefore = model.outboundSinkSites.size();
             dispatchExtractors(types, model, work.app().id, work.module(), tech);
             JavaCallables.identify(types, model, work.app().id);
+            markPrimaryMain(model, work);
             persistenceTopologyExtractor.extract(work.module(), types, model, work.app().id);
             File resources = new File(work.module().root(), "src/main/resources");
             Map<String, PropertyFileReader.PropertyEntry> flatProperties = PropertyFileReader.readAll(resources);
@@ -157,27 +217,65 @@ public class ArchitectureExtractor {
         Span.current().setAttribute("modules", modules.size());
     }
 
+    /** Marks the Java main method the module's build starts. */
+    private void markPrimaryMain(ArchitectureModel model, ModuleWork work) {
+        String mainClass = work.module().mainClass();
+        if (mainClass == null) return;
+        for (Entrypoint entrypoint : model.entrypoints) {
+            if (entrypoint.type == EntrypointType.MAIN_METHOD
+                    && mainClass.equals(entrypoint.componentId.qualifiedName())
+                    && work.app().componentIds.contains(entrypoint.componentId)) entrypoint.primary = true;
+        }
+    }
+
     /** Registers the declarations of all modules, then relates components on that basis. */
-    private void link(List<BuildProject> projects, List<ModuleWork> modules, ArchitectureModel model) {
-        List<FrontendModule> inputs = FrontendModules.of(projects, List.of());
+    private void link(
+            List<BuildProject> projects, List<String> classpath, List<ModuleWork> modules, ArchitectureModel model) {
+        List<FrontendModule> inputs = FrontendModules.of(projects, classpath);
         Map<String, String> idByRoot = new HashMap<>();
         inputs.forEach(input -> idByRoot.put(input.root(), input.id()));
         Map<AppId, String> moduleByApp = new HashMap<>();
         Map<String, CtModel> spoonModels = new HashMap<>();
+        Map<String, ModuleWork> workByModule = new HashMap<>();
         for (ModuleWork work : modules) {
             String id = idByRoot.get(
                     work.module().root().toPath().toAbsolutePath().normalize().toString());
             moduleByApp.put(work.app().id, id);
             spoonModels.put(id, work.ctModel);
+            workByModule.put(id, work);
         }
         // A module dropped for its duplicate name has no application to attribute declarations to.
         inputs = inputs.stream()
                 .filter(input -> spoonModels.containsKey(input.id()))
                 .toList();
-        ExtractionSession.run(inputs, List.of(new JavaFrontend(spoonModels)), extraction -> {
+        List<LanguageFrontend> frontends = new ArrayList<>(List.of(new JavaFrontend(spoonModels)));
+        if (kotlinWorker != null) frontends.add(new KotlinFrontend(kotlinWorker));
+        ExtractionSession.run(inputs, frontends, extraction -> {
+            // Java may depend on Kotlin components, so they come first.
+            KotlinComponents kotlin = new KotlinComponents(model);
+            for (ModuleFacts facts : extraction.facts()) {
+                ModuleWork work = workByModule.get(facts.module());
+                warnAboutFailures(facts, work, model);
+                if (facts.language() == Language.KOTLIN) {
+                    kotlin.add(facts, work.app(), work.module().mainClass());
+                }
+            }
             pass2Enrichment(modules, model, new WorkspaceSymbols(extraction.registry(), moduleByApp));
             return null;
         });
+    }
+
+    /** Names the module whose results are incomplete and the first reason; the log has the rest. */
+    private void warnAboutFailures(ModuleFacts facts, ModuleWork work, ArchitectureModel model) {
+        if (facts.failedSources().isEmpty()) return;
+        String reason = facts.diagnostics().stream()
+                .filter(diagnostic -> diagnostic.severity() == Severity.ERROR)
+                .map(FrontendDiagnostic::message)
+                .findFirst()
+                .orElse("unknown reason");
+        model.warnings.add(
+                facts.failedSources().size() + " " + facts.language().name().toLowerCase(Locale.ROOT) + " file(s) of "
+                        + work.app().name + " could not be analyzed: " + reason);
     }
 
     /** Phase 2: enrich the component registry using the pass-1 Spoon models. */

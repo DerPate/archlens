@@ -6,6 +6,8 @@ import dev.dominikbreu.archlens.extractor.frontend.Resolution;
 import dev.dominikbreu.archlens.extractor.frontend.Symbol;
 import dev.dominikbreu.archlens.extractor.frontend.SymbolKey;
 import dev.dominikbreu.archlens.extractor.frontend.SymbolRegistry;
+import dev.dominikbreu.archlens.extractor.frontend.TypeDeclaration;
+import dev.dominikbreu.archlens.extractor.frontend.TypeKind;
 import dev.dominikbreu.archlens.model.ids.AppId;
 import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
@@ -51,9 +53,12 @@ final class WorkspaceSymbols {
         String module = from == null ? null : modules.get(from);
         if (module == null) return null;
         Resolution resolution = registry.resolve(module, SymbolKey.type(type));
-        return resolution.status() == Resolution.Status.RESOLVED
-                ? ComponentId.of(resolution.candidates().getFirst().key().name())
-                : null;
+        if (resolution.status() != Resolution.Status.RESOLVED) return null;
+        // A companion object belongs to the component of the type around it.
+        return resolution.candidates().getFirst().declaration() instanceof TypeDeclaration declared
+                        && declared.kind() == TypeKind.COMPANION
+                ? ComponentId.of(declared.owner())
+                : ComponentId.of(resolution.candidates().getFirst().key().name());
     }
 
     /**

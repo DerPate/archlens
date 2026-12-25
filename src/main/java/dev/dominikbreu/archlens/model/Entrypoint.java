@@ -18,6 +18,8 @@ public class Entrypoint {
     public String name;
     /** Identity of the entry method, or {@code null} if unknown. */
     public CallableId callable;
+    /** Whether the build names this main method as the one it starts. */
+    public boolean primary;
     /** HTTP method for REST endpoints, or null for non-HTTP entrypoints. */
     public String httpMethod;
     /** URL, queue, topic, schedule, or other externally visible path. */

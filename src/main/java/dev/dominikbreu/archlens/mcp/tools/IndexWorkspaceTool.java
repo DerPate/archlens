@@ -32,7 +32,7 @@ public class IndexWorkspaceTool {
     /**
      * Executes workspace indexing.
      *
-     * @param args JSON arguments containing a paths array
+     * @param args JSON arguments containing a paths array and optionally a classpath array
      * @return indexing summary text (or an error message), plus the workspace id and a structured app/component/entrypoint count
      */
     public ToolResult execute(Map<String, Object> args) {
@@ -41,7 +41,7 @@ public class IndexWorkspaceTool {
             if (paths.isEmpty()) return ToolResult.error("Error: 'paths' array is required.");
 
             cache.clearActive();
-            ArchitectureModel model = extractor.extract(paths);
+            ArchitectureModel model = extractor.extract(paths, ToolArgs.getStringList(args, "classpath"));
             deploymentMerger.merge(paths, model);
             String workspaceId = cache.store(model);
 
@@ -56,6 +56,8 @@ public class IndexWorkspaceTool {
                 sb.append(", ").append(model.deployments.size()).append(" deployment(s)");
             }
             sb.append(".\n");
+            for (String warning : model.warnings)
+                sb.append("Warning: ").append(warning).append("\n");
             sb.append("Workspace ID: ").append(workspaceId).append("\n\n");
 
             for (AppEntry app : model.applications) {

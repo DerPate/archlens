@@ -24,6 +24,15 @@ project roots through its graph lookup, then supplies those roots and the caller
 to the compiler for contained-path resolution, deterministic semantic identity, rendering, and
 safe bundle writes.
 
+## Kotlin Analysis
+
+`extractor/kotlin` owns one child process per server, started for the first workspace with production
+Kotlin sources. The process runs the JAR built from `kotlin-worker/`, which is embedded in
+`archlens.jar` and keeps the Kotlin compiler off the server's classpath. Both sides share the records of
+`extractor/frontend` and the framing in `extractor/frontend/wire`. `KotlinComponents` turns the returned
+facts into model components and entrypoints. See
+[Standby Kotlin JVM](kotlin/ARCHITECTURE.md#standby-kotlin-jvm).
+
 ## Diagram Templates
 
 `renderer/` prepares presentation data for Mermaid (including its C4 dialect) and LikeC4.

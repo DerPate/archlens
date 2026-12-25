@@ -172,7 +172,10 @@ class GraphProjector {
         setLower(vertex, "type", component.type != null ? component.type.name() : null);
         setLower(vertex, "componentType", component.type != null ? component.type.name() : null);
         set(vertex, "qualifiedName", component.qualifiedName);
-        set(vertex, "packageName", packageName(component.qualifiedName));
+        set(
+                vertex,
+                "packageName",
+                component.packageName != null ? component.packageName : packageName(component.qualifiedName));
         set(vertex, "simpleName", component.name);
         set(vertex, "module", component.module != null ? component.module.serialize() : null);
         set(vertex, TECHNOLOGY, component.technology);
@@ -187,6 +190,7 @@ class GraphProjector {
         setLower(vertex, "type", entrypoint.type != null ? entrypoint.type.name() : null);
         setLower(vertex, "entrypointType", entrypoint.type != null ? entrypoint.type.name() : null);
         set(vertex, "callable", entrypoint.callable != null ? entrypoint.callable.serialize() : null);
+        if (entrypoint.primary) set(vertex, "primary", true);
         set(vertex, "httpMethod", entrypoint.httpMethod);
         set(vertex, "path", entrypoint.path);
         set(vertex, "channelName", entrypoint.channelName);

@@ -21,7 +21,7 @@ Use the [official standalone distribution](https://analysis-api.kotlinlang.org/t
 
 ## Consequences
 
-The first Kotlin request pays startup cost. Later jobs can reuse compiler infrastructure while each gets fresh source and dependency state. Standby consumes idle memory. The parent must supervise the child, reject stale replies and handle cancellation. The worker can be terminated independently if analysis hangs.
+The first Kotlin request pays startup cost. Later jobs can reuse compiler infrastructure while each gets fresh source and dependency state. Standby consumes idle memory, so since M6 the process ends after ten idle minutes ([measurements](../kotlin/COMPATIBILITY.md#m6-worker-budgets)). The parent must supervise the child, reject stale replies and handle cancellation. The worker can be terminated independently if analysis hangs.
 
 ## Verification
 

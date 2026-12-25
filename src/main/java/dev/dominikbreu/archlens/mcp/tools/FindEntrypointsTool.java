@@ -81,6 +81,7 @@ public class FindEntrypointsTool {
                 if (en.httpMethod() != null)
                     sb.append(" [").append(en.httpMethod()).append("]");
                 if (en.path() != null && !en.path().isEmpty()) sb.append(" ").append(en.path());
+                if (en.primary()) sb.append(" (primary)");
                 sb.append("\n");
                 sb.append("  ID: ").append(en.id().serialize()).append("\n");
                 sb.append("  Component: ")

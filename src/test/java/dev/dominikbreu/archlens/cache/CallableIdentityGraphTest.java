@@ -49,6 +49,7 @@ class CallableIdentityGraphTest {
                 List.of(),
                 List.of(),
                 List.of(),
+                List.of(),
                 List.of());
         ArchitectureModel model = new ArchitectureModel("ws");
         model.components.add(component("app.JavaCaller"));
@@ -76,7 +77,7 @@ class CallableIdentityGraphTest {
 
     private static CallableDeclaration declaration(SymbolKey key, SymbolKey... aliases) {
         return new CallableDeclaration(
-                key, List.of(aliases), CallableKind.FUNCTION, List.of(), null, new SourceLocation("Text.kt", 1));
+                key, List.of(aliases), CallableKind.FUNCTION, null, List.of(), null, new SourceLocation("Text.kt", 1));
     }
 
     private static CallableId identity(SymbolRegistry registry, SymbolKey name) {

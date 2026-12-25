@@ -26,6 +26,10 @@ Important paths:
   receiver and object-flow analysis used by call graph and field access extraction.
 - `src/main/java/dev/dominikbreu/archlens/extractor/frontend/`: plain-value contract between
   language frontends and shared JVM linking. No Spoon or Kotlin compiler types may appear in it.
+  `wire/` is the protocol between server and Kotlin worker; both compile the same sources.
+- `src/main/java/dev/dominikbreu/archlens/extractor/kotlin/`: starts and supervises the worker process.
+- `kotlin-worker/`: a Maven project of its own with the Kotlin compiler. `mvn package` in the root builds
+  it and embeds its JAR in `target/archlens.jar`. Never add its dependencies to the root `pom.xml`.
 - `src/main/java/dev/dominikbreu/archlens/workflow/`: shared workflow traversal and
   linking semantics used by pipeline, use-case, runtime-flow, and graph projections.
 - `src/main/java/dev/dominikbreu/archlens/model/`: extraction-side data model only.
@@ -69,6 +73,8 @@ Use WSL/Linux paths when working from Windows UNC paths.
 ```sh
 mvn test
 mvn package
+mvn verify                       # also format, bug and packaged-server checks (*IT)
+mvn -f kotlin-worker/pom.xml test # worker only
 mvn dependency:analyze
 mvn versions:display-dependency-updates
 mvn versions:display-plugin-updates

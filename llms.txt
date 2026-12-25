@@ -69,7 +69,7 @@ The server is designed for consumption by LLM agents and MCP-capable clients
 
 ## Capabilities
 
-- Index one or more Java project roots with `index_workspace`. Indexing runs six passes:
+- Index one or more Java or Kotlin/JVM project roots with `index_workspace`. Indexing runs six passes:
   components + entrypoints, injection dependencies, call graph extraction (actual
   method invocations), data-flow tracing (parameter → sink paths), container inference,
   and external system inference.
@@ -167,6 +167,11 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   result: raise `limit` or narrow the query before concluding that nothing else is affected.
 - `index_workspace` reads only inside the given roots and their Git checkouts. If linked sources
   or `../` modules are missing from the result, pass their directories as additional paths.
+- Kotlin: every named type and every file with top-level functions or properties is a component
+  (technology `kotlin`; id `pkg.Outer$Inner`, or `pkg.File.kt` for a file). Main functions are
+  entrypoints. Kotlin dependencies, calls and data flow are not extracted yet, so their absence proves
+  nothing. A `Warning:` line in the `index_workspace` text means Kotlin files are missing.
+- `primary: true` on a `MAIN_METHOD` entrypoint marks the one the build starts.
 - `index_workspace` returns `workspaceId`; every query tool accepts it optionally (default: the
   workspace indexed last in this working directory). Pass it when tasks share a server.
 - Consume IDs and properties from `structuredContent` instead of parsing formatted text.

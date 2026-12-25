@@ -92,7 +92,7 @@ The small fixture worker still used 390,876 KiB RSS after two idle seconds. This
 
 ## M2 discovery
 
-On 2026-12-25 the packaged server registered MQTT Discover as one application with technology `kotlin` and packaging `jar`. Discovery at `2e61ec0`, extracted with `git archive`, lists 202 production Kotlin files, all below `src/main`. The other 173 tracked Kotlin files are excluded. No Spoon model is built. Components and entrypoints stay at zero until M6.
+On 2026-12-25 the packaged server registered MQTT Discover as one application with technology `kotlin` and packaging `jar`. Discovery at `2e61ec0`, extracted with `git archive`, lists 202 production Kotlin files, all below `src/main`. The other 173 tracked Kotlin files are excluded. No Spoon model is built. Components and entrypoints stayed at zero until [M6](#m6-declarations).
 
 | `index_workspace` on the Windows-mounted checkout at `92c3b57` | Observed |
 | --- | ---: |
@@ -100,3 +100,12 @@ On 2026-12-25 the packaged server registered MQTT Discover as one application wi
 | After the descriptor fix | 5.4 s |
 
 Stack samples attributed about 85% of the slower runs to `PersistenceTopologyExtractor`, which walked `.git`, `build` and `site/node_modules` in search of XML descriptors. It now prunes these directories. This walk is a likely contributor to the 30-second timeout in the [baseline](#baseline). The original run was not reproduced. Remaining time is mostly file system access during discovery.
+
+## M6 declarations
+
+On 2026-12-25 the packaged server indexed the Windows-mounted checkout at `92c3b57` without a classpath and without changing it. It found 572 components and one entrypoint: `main` in `src/main/kotlin/app/mqttdiscover/Main.kt` line 40, marked primary through the Compose Desktop `mainClass`.
+
+| `index_workspace` | Time | Server RSS | Worker RSS |
+| --- | ---: | ---: | ---: |
+| Second call | 23.1 s | 335 MiB | 796 MiB |
+| Third call | 21.9 s | 336 MiB | 855 MiB |

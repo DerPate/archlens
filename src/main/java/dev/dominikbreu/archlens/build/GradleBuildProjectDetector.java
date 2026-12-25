@@ -110,6 +110,8 @@ public class GradleBuildProjectDetector implements BuildProjectDetector {
                 resourceRoot.isDirectory() ? List.of(resourceRoot) : List.of(),
                 sources.java(),
                 sources.kotlin(),
+                GradleScript.mainClass(build),
+                GradleScript.kotlinVersion(build),
                 "gradle-build-script");
     }
 

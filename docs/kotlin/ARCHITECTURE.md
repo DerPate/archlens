@@ -10,7 +10,7 @@ Both frontends contribute to the extraction-side `ArchitectureModel`. Reuse `Gra
 
 ## Frontend lifecycle and registration
 
-Define a language-neutral frontend contract in Java. Implement only Java and Kotlin for now. Keep serializable results independent of compiler sessions. The planned Kotlin frontend delegates analysis to a [standby JVM](#standby-kotlin-jvm).
+Define a language-neutral frontend contract in Java. Implement only Java and Kotlin for now. Keep serializable results independent of compiler sessions. The Kotlin frontend delegates analysis to a [standby JVM](#standby-kotlin-jvm).
 
 ### Frontend contract
 
@@ -21,7 +21,7 @@ Implemented in M3 as [extractor/frontend](../../src/main/java/dev/dominikbreu/ar
 - `SymbolRegistry` is built from all facts at once, so linking cannot start early. A module's own declaration hides visible ones, as on a compiler classpath. Several matches stay ambiguous, in an order independent of discovery. Resolution by name without a signature belongs to M8.
 - `ExtractionSession` skips frontends without sources, closes frontends before linking and the registry after it, on success and failure. A frontend exception fails that language's modules only.
 
-Two inputs are approximations. Build files are not searched for module dependencies, so each module sees all others of its project. This can make a reference ambiguous. Compiler settings are always unknown so far. M6 needs the language version.
+Two inputs are approximations. Build files are not searched for module dependencies, so each module sees all others of its project. This can make a reference ambiguous. Of the compiler settings only the Kotlin language version is read from the build. The worker analyzes modules that see each other as one Kotlin module, because its API requires dependencies without cycles.
 
 `extractor/sourcefacts` remains internal to the Java analysis. It stores method bodies as text and finds types by qualified name alone, which cannot separate equal names in different modules.
 
@@ -57,7 +57,7 @@ Check persisted graph schema compatibility explicitly. Invalidate incompatible d
 
 ## Distribution and performance
 
-Ship one `archlens.jar` with lazy Kotlin initialization, subject to M6 packaging and resource checks. Start with full indexing. Design deterministic identities, source fingerprints, module boundaries and dependency tracking for later incremental updates. Keep the graph as the sole persisted architecture representation.
+Ship one `archlens.jar` with lazy Kotlin initialization, within the [worker budgets](COMPATIBILITY.md#m6-worker-budgets). Start with full indexing. Design deterministic identities, source fingerprints, module boundaries and dependency tracking for later incremental updates. Keep the graph as the sole persisted architecture representation.
 
 ## Standby Kotlin JVM
 
@@ -65,18 +65,20 @@ Ship one `archlens.jar` with lazy Kotlin initialization, subject to M6 packaging
 
 | Input | Behavior |
 | --- | --- |
-| Java-only workspace, build scripts only or Kotlin confined to tests | No worker request. An existing worker remains idle |
+| Java-only workspace, build scripts only or Kotlin confined to tests | No worker request. An existing worker remains idle until its timeout |
 | Kotlin-only workspace | Submit one job covering production Kotlin modules. Skip Spoon |
 | Mixed workspace | Submit one job with Kotlin modules and visible Java sources for resolution. Spoon owns Java extraction |
 | Reindex or switch workspaces | Reuse the healthy process. Rebuild analysis sessions from current inputs |
 | Graph queries and rendering | Read through GraphQuery without waking the worker |
+
+Implemented in M6 by [extractor/kotlin](../../src/main/java/dev/dominikbreu/archlens/extractor/kotlin/package-info.java) and the separate [kotlin-worker](../../kotlin-worker/pom.xml) project. The server copies the nested JAR to a private temporary directory, which the worker removes itself if the server disappears. The channel is the worker's stdin and stdout.
 
 ### Lifecycle
 
 1. **Stopped.** Discover production sources and validate paths in ArchLens. Start the worker only when a job needs Kotlin. Overlap startup with independent Java scanning when possible.
 2. **Starting.** Require a versioned readiness handshake within a deadline. Use a private channel with bounded frames and request IDs. Reserve stderr for logs and keep MCP stdout separate.
 3. **Busy.** Send a complete job description including approved files, module visibility, language settings and classpath. Create fresh project state. Stage returned declarations, callable signatures, relationships and diagnostics in the parent. Register both languages before linking.
-4. **Standby.** Dispose project sessions in a finally block before acknowledging completion. Release job references and discard workspace-specific caches. Retain the JVM, loaded compiler classes and JIT optimizations. Keep it alive until server shutdown by default for the prototype. Measure idle memory before choosing an eviction policy.
+4. **Standby.** Dispose project sessions in a finally block before acknowledging completion. Release job references and discard workspace-specific caches. Retain the JVM, loaded compiler classes and JIT optimizations for ten minutes. Then end the process, because it holds about 660 MiB. The next Kotlin job starts another.
 5. **Stopping.** Stop accepting jobs, cancel or finish active work, close sessions, dispose global services once and wait for exit. Bound the wait and terminate an unresponsive child. The worker must also exit on parent loss or channel EOF, including while busy. Clean up the extracted JAR after exit.
 
 On cancellation, discard the candidate and wait for cleanup acknowledgement. On timeout, crash, protocol corruption or failed cleanup, discard unfinished worker output and retire the process. Preserve the active graph according to the [publication policy](INDEXING_LIFECYCLE.md). Report affected modules. Start a fresh worker on the next Kotlin job. Never merge late replies from an earlier request.
