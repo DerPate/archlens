@@ -1,6 +1,6 @@
 # ADR 0006 — Own the Kotlin runtime and isolate its dependencies
 
-**Status** Standby worker tested in M0. Proposed for production.
+**Status** Accepted for the implementation plan. Standby worker tested in M0.
 
 [Decision index](README.md) · [Evidence F8–F15](../kotlin/FACTS.md)
 
@@ -25,4 +25,4 @@ The first Kotlin request pays startup cost. Later jobs can reuse compiler infras
 
 ## Verification
 
-The [integration fixture](../../experiments/kotlin-m0/integration.py) verified embedded, one-shot and standby execution through graph persistence and MCP reload. The [stress driver](../../experiments/kotlin-m0/StandbyTest.java) tested repeated requests and restart after crash or interruption. See [timings](../kotlin/ACCEPTANCE.md#standby-worker-comparison) and [remaining validation](../kotlin/IMPLEMENTATION_PLAN.md#m0-standby-worker-experiment).
+The [integration fixture](../../experiments/kotlin-m0/integration.py) verified embedded, one-shot and standby execution through graph persistence and MCP reload. The [stress driver](../../experiments/kotlin-m0/StandbyTest.java) tested repeated requests and restart after crash or interruption. See [timings](../kotlin/ACCEPTANCE.md#standby-worker-comparison) and [remaining validation](../kotlin/IMPLEMENTATION_PLAN.md#review-focus).

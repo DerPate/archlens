@@ -19,7 +19,9 @@ Isolate frontend failures by module. If one Kotlin module fails, retain valid re
 
 ## Start here
 
-Design decisions through Q53 are recorded. **M0 is in progress.** The [isolated probe](../experiments/kotlin-m0/README.md) exercises PSI and the Analysis API together. The [standby Kotlin JVM](kotlin/ARCHITECTURE.md#standby-kotlin-jvm) passed its [first benchmarks](kotlin/ACCEPTANCE.md#standby-worker-comparison). Review [measurements and shutdown limitations](kotlin/COMPATIBILITY.md) before embedding it. Keep MQTT Discover read-only. The [worker scan](kotlin/ACCEPTANCE.md#m0-worker-only) covers production Kotlin sources only. A three-mode integration test passed the mixed graph and MCP experiment.
+**[Start M1 in the final implementation plan](kotlin/IMPLEMENTATION_PLAN.md).** First capture Java behavior and performance before changing production code. M0 established feasibility with the [isolated probe](../experiments/kotlin-m0/README.md). The selected design uses [one standby JVM per server](kotlin/ARCHITECTURE.md#standby-kotlin-jvm). Production indexing remains Java-only.
+
+The [worker benchmarks](kotlin/ACCEPTANCE.md#standby-worker-comparison) measure extraction only. Keep MQTT Discover read-only. Use the independent fixtures for automated regression tests.
 
 | Document | Use it to |
 | --- | --- |
@@ -34,6 +36,6 @@ Design decisions through Q53 are recorded. **M0 is in progress.** The [isolated 
 | [Compatibility](kotlin/COMPATIBILITY.md) | Track supported environments and capabilities |
 | [Acceptance](kotlin/ACCEPTANCE.md) | Reproduce and compare live results |
 
-## Decisions still to validate
+## Production validation
 
-M0 establishes dependency versions, packaging viability, frontend implementation language and performance budgets. M9 verifies the agreed [snapshot and coverage rules](kotlin/INDEXING_LIFECYCLE.md). Keep current tool documentation aligned with shipped behavior as implementation proceeds.
+M1 establishes the Java regression limits. M6 measures worker memory and latency and sets the idle policy and resource budgets. M9 verifies [snapshot and coverage rules](kotlin/INDEXING_LIFECYCLE.md). M10 gates the first release on packaged end-to-end results.

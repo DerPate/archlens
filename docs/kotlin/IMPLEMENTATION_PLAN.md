@@ -1,57 +1,146 @@
-# Implementation plan
+# Kotlin/JVM Indexing Implementation Plan
 
-[Kotlin indexing](../KOTLIN_INDEXING.md) · Design target
+> For agentic workers, use superpowers:executing-plans for native execution or superpowers:subagent-driven-development for explicitly delegated execution. Track progress with the checkboxes below.
 
-M0 is in progress. The [standalone fixture](../../experiments/kotlin-m0/README.md) passes. A three-mode integration test passed the mixed fixture and MCP reload. The [standby JVM](ARCHITECTURE.md#standby-kotlin-jvm) passed fixture tests. Production resource limits remain open. Each row builds on the previous row. Keep incomplete capabilities explicit and the existing Java product releasable at every step. Apply the [test and documentation gates](TEST_STRATEGY.md) to each row.
+**Goal** — Index Java, Kotlin/JVM and mixed applications offline so a single query can follow a Java controller through a Kotlin service to a Java repository.
 
-| ID | Deliverable | Evidence required to finish |
-| --- | --- | --- |
-| M0 | PSI and Analysis API prototype | Packaged semantic resolution, missing dependency and disposal checks below |
-| M1 | Java baseline | Reproducible architecture comparisons and performance measurements before production changes |
-| M2 | Source discovery | Routing checks below, including standalone Kotlin and Java |
-| M3 | Shared frontend contract and registry | Order-independent registration, serializable facts and cleanup on failure |
-| M4 | Callable identities and graph schema | Distinct overloads survive projection and reload. Old caches prompt reindexing |
-| M5 | Incremental Java migration | M1 comparisons pass with any intentional differences documented |
-| M6 | Kotlin declarations and entrypoints | Correct locations, ownership, alternative mains and configured primary selection |
-| M7 | Property and dependency analysis | Dependency origins survive queries. External types remain separate |
-| M8 | Cross-language calls | Follow Java → Kotlin → Java and facade aliases with no false overload edges |
-| M9 | Diagnostics, publication and cancellation | Failure injection, partial indexing, restart and cancellation tests pass |
-| M10 | First release | Packaged MCP compatibility, diagrams, diagnostics, performance budgets and [acceptance checks](ACCEPTANCE.md) pass |
-| M11 | Object and data flow | Trace receivers through scope functions and delegates without unrelated flows |
-| M12 | Asynchronous execution | Separate registration, launch and execution. Exercise suspend, Flow and StateFlow |
-| M13 | Compose and HiveMQ | Verify UI extraction, MQTT callbacks and separate MQTT 3 and 5 publish paths |
+**Architecture** — ArchLens discovers approved sources, runs Spoon locally and starts one standby Kotlin JVM on demand. Both frontends register declarations before shared linking. Only the projected graph survives indexing.
 
-## M0 — validate the chosen frontend
+**Tech stack** — Java 25, Maven 3.9+, Spoon, Kotlin PSI and the official Kotlin Analysis API 2.5.0, TinkerGraph, GraphSON and stdio MCP. Use Java for the initial worker implementation as demonstrated in M0.
 
-Exercise PSI and the [Kotlin Analysis API](https://analysis-api.kotlinlang.org/topics/Symbols/) in one end-to-end prototype. Parse a Kotlin declaration, resolve an overloaded call and a Java reference, and export plain declaration and relationship data. Repeat with a missing dependency and check that unrelated declarations survive without false targets.
+**Spec** — [Feature scope](../KOTLIN_INDEXING.md) · [Architecture](ARCHITECTURE.md) · [Decisions](../adr/README.md) · [Glossary](../../GLOSSARY.md)
 
-Run with Java 25 from the shaded JAR over stdio. Record compatible dependency versions, startup time, memory use and session disposal across repeated indexing runs. Compare Java and Kotlin integration where API access affects maintainability. Document blockers before expanding extraction. This phase validates the chosen stack and its boundaries.
+**Start with M1.** M0 established feasibility at `b30eb1e`. Production indexing still follows the Java path. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
 
-During M0 measure cold and warm indexing, peak heap and process memory, retained memory after repeated runs, JAR size and startup time. Compare Java-only performance against the existing build, include mixed-language workspaces and compare MQTT Discover on the Windows mount and Linux-local storage. Set numerical budgets from those measurements.
+## Global constraints
 
-Record results in [compatibility](COMPATIBILITY.md). Re-estimate after M0. The draft's 21–37 days omitted the prototype and shared identity migration.
+- Follow [AGENTS.md](../../AGENTS.md). Keep the Java product usable at every milestone. Start each change with a focused failing test, implement the behavior, rerun the test and record the evidence with the change. For characterization tests, capture and review the current behavior first.
+- Never run target builds or download project dependencies implicitly. Respect `io/ReadBoundary` for source discovery. Treat explicit classpath entries as separate, narrowly scoped inputs. Keep MQTT Discover read-only and outside automated tests.
+- Keep compiler objects inside their frontend. Dispose session state after each job. Keep extraction facts and the registry out of tools, renderers and persistent caches. Query the graph only through `GraphQuery`.
+- Preserve existing MCP fields and defaults. Show feature limitations in diagnostics. Require evidence for each confirmed target. Apply [resolution rules](SYMBOL_RESOLUTION.md) consistently to Java and Kotlin.
+- Paths below use [production packages](../../src/main/java/dev/dominikbreu/archlens/) and [test packages](../../src/test/java/dev/dominikbreu/archlens/) unless marked as proposed. Apply the [fixture matrix](TEST_STRATEGY.md) and [verification gates](#verification-gates) throughout.
 
-### M0 standby worker experiment
+## Review focus
 
-The [standby experiment](../../experiments/kotlin-m0/README.md#standby-worker) now includes a persistent child, 100 alternating scans, a source edit, fault injection, EOF shutdown and graph reload. See [measurements](ACCEPTANCE.md#standby-worker-comparison). The remaining validation includes explicit classpath changes, production discovery, fault injection during graph publication, combined peak memory, retained heap and production budgets. The complete test targets follow.
+| Failure mode | Required proof |
+| --- | --- |
+| Java fallback scans an entire Kotlin checkout | M2 guards both Spoon passes and tests excluded roots |
+| A reused worker returns facts from another workspace | M6 changes sources and classpath under one PID and rejects stale replies |
+| A JVM alias duplicates a component or merges overloads | M4 and M8 compare distinct callers before and after reload |
+| A failed refresh hides the last good graph | M9 injects failures at publication boundaries and restarts the server |
+| Warm scans save time but keep too much memory idle | M6 measures both processes and M10 enforces resource budgets |
 
-- Verify zero launches for Java-only input. Run Kotlin-only A → mixed B → Java-only → edited A and assert one worker PID, one runtime initialization and fresh sessions. Include identical qualified names across workspaces, removed files and a changed classpath. Check results through MCP for stale targets.
-- Compare identical workloads with a fresh worker per job and a standby worker. Record first and subsequent end-to-end times, process starts, idle RSS, peak combined parent and child RSS, retained heap and threads over 100 jobs. Include repeated MQTT Discover runs. Do not force GC in timing runs.
-- Kill the worker during a scan, cancel a job, inject stale replies and close the parent while idle and busy. Verify bounded shutdown, no orphan, correct snapshot selection and successful recovery on the next Kotlin job.
-- Use measured latency and memory to decide whether to add idle eviction or recycling. Document the cost when several ArchLens servers each own a worker.
+## M0 — feasibility evidence
 
-## M2 — source discovery and routing
+- [x] Package PSI and semantic analysis together. Resolve Kotlin overloads and a Java call. Preserve unrelated results with a missing target.
+- [x] Verify project disposal, global executor termination and host survival. Record classpath collisions and [loader retention](FACTS.md#loader-stress-test).
+- [x] Exercise the [standby worker](../../experiments/kotlin-m0/README.md#standby-worker) through 100 alternating scans, source edits, interruption, process death, pipe loss and mixed graph reload.
+- [x] Compare fresh and warm worker output on MQTT Discover. [Warm calls averaged 17.95 seconds versus 28.01 seconds fresh](ACCEPTANCE.md#standby-worker-comparison). The small fixture worker held about 382 MiB RSS after two idle seconds.
 
-1. Start in [BuildMetadataServiceTest](../../src/test/java/dev/dominikbreu/archlens/build/BuildMetadataServiceTest.java). Add fixtures under `src/test/resources/testprojects/` for Kotlin-only Gradle with plugin aliases, mixed Java/Kotlin, and Maven Kotlin. Assert that tests, load tests, build output and Gradle scripts are excluded. Keep Java-only and standalone source fallback tests.
-2. Inspect [BuildModule](../../src/main/java/dev/dominikbreu/archlens/build/BuildModule.java) and the [build detectors](../../src/main/java/dev/dominikbreu/archlens/build/). Track the languages present in each source root. Discover existing production roots under both `src/main/java` and `src/main/kotlin` without executing Gradle. Check source extensions too, since mixed projects can place Kotlin in Java roots.
-3. Guard [SpoonScanner](../../src/main/java/dev/dominikbreu/archlens/scanner/SpoonScanner.java). Today an empty source-root list falls back to the module directory. Skip Spoon for Kotlin-only modules. Preserve the existing standalone Java fallback and avoid scanning a whole Gradle checkout when no Java roots exist.
-4. Isolate the Java path in [ArchitectureExtractor](../../src/main/java/dev/dominikbreu/archlens/extractor/ArchitectureExtractor.java). Both pass1Scan and pass2Enrichment assume a Spoon CtModel. The second pass rebuilds a missing model, so guard both. Keep module registration and resource processing shared. Leave shared registration to M3.
-5. Run the focused tests below, then the full suite. Update [ARCHITECTURE.md](../ARCHITECTURE.md) if package responsibilities change.
+The experiment accepts trusted source directories and sends a limited set of fixture facts. Its adapter runs outside the production server. The remaining production checks belong to M1, M2, M6, M8, M9 and M10. The prototype's heap cap, framing limits and deadlines are experimental values.
+
+## M1 — freeze the Java baseline
+
+- [ ] Add Java characterization cases alongside `ArchitectureExtractorTest` for plain Java, Spring, Quarkus and Java EE. Reuse existing [test projects](../../src/test/resources/testprojects/). Capture expected components, dependencies, entrypoints, calls, workflows and data-flow paths.
+- [ ] Project and reload each case. Compare normalized graph and MCP results, preserving edge direction, identities and source locations. Run twice to prove deterministic assertions.
+- [ ] Build the unmodified production JAR. Record revision, environment, startup, artifact size, cold and warm Java indexing time, peak heap and RSS in [compatibility](COMPATIBILITY.md). Define numerical Java regression limits before changing the production path.
+
+**Exit** — Reviewed expectations and repeatable measurements can identify a Java regression. Record the baseline commit for comparisons in M5 and M10.
+
+## M2 — discover and route production sources
+
+- [ ] Extend `BuildMetadataServiceTest` with Maven Kotlin, Gradle Kotlin DSL with plugin aliases, mixed roots, standalone sources, empty modules and Java-only fallback. Include Kotlin in Java roots and Java in Kotlin roots.
+- [ ] Update `build/BuildModule` and Maven, Gradle and unknown-build detectors to list production inputs once per module by extension. Exclude scripts, tests, load tests, generated output and disallowed links. Extend `IndexReadContainmentTest`.
+- [ ] Guard `scanner/SpoonScanner` and both `pass1Scan` and `pass2Enrichment` in `extractor/ArchitectureExtractor`. Register applications and process resources once even when Java input is empty.
+
+**Exit** — At MQTT Discover revision `2e61ec0`, discover 202 production Kotlin files and exclude 173 other tracked Kotlin files. No Kotlin-only module enters Spoon. No Java-only module requires a Kotlin worker.
+
+## M3 — define the shared extraction contract
+
+- [ ] Introduce a Java frontend interface, immutable per-module inputs and plain declaration, reference and diagnostic records under a proposed `extractor/frontend/` package. Include language, module visibility, relative locations, fingerprints, settings and explicit classpath inputs.
+- [ ] Build a workspace-scoped symbol registry for types, callables, properties and aliases. Register all successful declarations before linking. Keep failed units separate. Check existing `extractor/sourcefacts/` responsibilities before adding parallel representations.
+- [ ] Test serialization round trips, reversed discovery order, identical names in different modules, missing modules and cleanup after an exception.
+
+**Exit** — Two fixture frontends can exchange facts without compiler types. Swapping registration order leaves results unchanged. No registry is retained after projection.
+
+## M4 — preserve identity through the graph
+
+- [ ] Define canonical callable identities from module, owner, name, receiver and signature. Keep source locations separate from identity. Map JVM aliases to the same declaration and preserve collisions as ambiguous.
+- [ ] Update `model/CallEdge`, `cache/GraphProjector` and `cache/GraphQuery` together. Retain readable method names and add typed identity lookups. Test constructors, overloaded methods, extensions and separate call sites.
+- [ ] Update `cache/ModelCache` compatibility checks and `ModelCacheSchemaVersionTest`. Detect incompatible v1 data and report that reindexing is required. Test new GraphSON round trips.
+
+**Exit** — Caller queries distinguish overloads before and after reload. An alias never produces a second target. Existing simple-name queries remain usable.
+
+## M5 — migrate Spoon behind the contract
+
+- [ ] Adapt Java declaration extraction first, then dependency and call evidence in `DependencyExtractor` and `CallGraphExtractor`. Preserve source locations, parameter mappings, receiver evidence and existing workflow inputs.
+- [ ] Compare every M1 case after each migration. Document intentional corrections with focused tests. Verify module registration, resource processing and Java-only startup.
+
+**Exit** — All Java characterization checks pass or have an explicitly reviewed correction. No Kotlin process is started.
+
+## M6 — ship the worker boundary and Kotlin declarations
+
+- [ ] Package a separate worker artifact into the standard JAR via the Maven build. Keep compiler dependencies off the server classpath. Test the actual packaged server from an isolated working directory without experiment scripts.
+- [ ] Add a server-owned client with one lazy process, a version handshake, one active job, bounded frames, request IDs and deadlines. Keep worker traffic separate from MCP stdout. Send approved file lists, module visibility and settings. Replace tab-separated fixture rows with the M3 records.
+- [ ] Give the worker one runtime and fresh project state per job. Support source-only and explicitly supplied dependencies. Dispose sessions on every exit. On cancellation request cleanup, retire an unresponsive worker and discard incomplete replies. Close global services and reap the child on shutdown or pipe loss.
+- [ ] Extract named types, file owners, companions, constructors, properties, functions and nested callable identities using [language semantics](LANGUAGE_SEMANTICS.md). Discover all valid production mains. Use applicable build metadata to mark a primary main.
+- [ ] Run Kotlin A → mixed B → Java-only → edited A, including removed files, identical qualified names and changed classpaths. Check one PID across healthy Kotlin jobs, zero launches on a fresh Java-only server and clean recovery after invalid frames, timeout, cancellation and parent loss.
+- [ ] Measure 100 production jobs, idle RSS, peak combined parent and child RSS, retained heap, thread counts, startup and concurrent-server cost. Set performance budgets and record the idle eviction or recycling policy before release testing. Keep forced GC out of latency runs.
+
+**Exit** — Normal `index_workspace` discovers Kotlin declarations in the packaged JAR. Source locations, primary and alternate mains, updated declarations and workspace isolation survive graph reload.
+
+## M7 — extract properties and dependencies
+
+- [ ] Preserve property ownership, constructor origin, storage, mutability, delegation, accessors and read/write evidence. Distinguish constructor, property, parameter, instantiation and invocation origins.
+- [ ] Represent proven external types separately from workspace components. Expose dependencies through typed graph queries and allow external types to be filtered from diagrams.
+- [ ] Test `SubscriptionManager` with and without a classpath supplying `CoroutineScope`. Preserve the workspace dependency on `ConnectionManager` in both cases.
+
+**Exit** — No inferred execution from a type reference, fabricated external component from an unresolved name or duplicate component for a companion.
+
+## M8 — link across languages
+
+- [ ] Resolve direct and constructor calls in both directions. Cover inferred types, default arguments, extension receivers, accessors, `@JvmName`, `@JvmStatic`, file facades and overloads.
+- [ ] Preserve resolved, inferred, ambiguous and unresolved evidence. Traverse confirmed targets by default. Allow inferred relationships by explicit request. Distinguish an interface call from runtime dispatch.
+- [ ] Build the equivalent Java, Kotlin and mixed fixtures in [test strategy](TEST_STRATEGY.md). Check Java → Kotlin → Java and Java → top-level Kotlin paths in queries and diagrams after restart.
+
+**Exit** — Equivalent applications yield the expected directed edges. Duplicate names, missing libraries and callback registration produce no false confirmed paths.
+
+## M9 — publish safely and report coverage
+
+- [ ] Stage, validate and atomically persist candidates before activation. Replace early clearing in `IndexWorkspaceTool` and direct overwrite in `ModelCache`. Retain the latest complete and latest usable partial snapshot per workspace.
+- [ ] Implement the [snapshot selection contract](INDEXING_LIFECYCLE.md). Return attempted and active IDs. Verify complete → partial → partial → complete across restarts. On failure or cancellation, preserve the prior state.
+- [ ] Persist per-module and per-language coverage, timings, frontend versions, classpath availability and resolution counts. Add `get_index_diagnostics` through `GraphQuery`. Extend existing MCP schemas additively. Support language filters and progress notifications without truncating mixed paths.
+- [ ] Inject malformed files, worker loss, interrupted writes, stale replies and cancellation at each stage. Verify module-level recovery and explicit selection of a retained snapshot without changing the default.
+
+**Exit** — Readers see only intact graphs. Unresolved references alone never mark a fully processed workspace partial. Failed production inputs remain visible through diagnostics.
+
+## M10 — first release gate
+
+- [ ] Run the [test matrix](TEST_STRATEGY.md) and [live acceptance procedure](ACCEPTANCE.md) against the packaged server. Exercise existing and new MCP clients. Verify diagrams, graph reload and mixed queries through the normal tool path.
+- [ ] Record tested Kotlin language versions, JVM targets, build layouts and classpath combinations. Compare Java results with M1 and resource measurements with M6. Measure MQTT Discover on the Windows mount and Linux-local storage separately.
+- [ ] Update shipped documentation, known limitations and the capability matrix. Record failures and residual risks with revision and reproduction steps.
+
+**Release only when** all M1–M10 checks pass, measured budgets are met and the normal distribution works independently of the experiment. No production support claim follows from M0 alone.
+
+## After the first release
+
+- [ ] **M11 — Object and data flow.** Extend `extractor/objectflow/` and `DataFlowTracer` for receivers, scope functions and delegates. Assert expected sources and sinks and absence of unrelated flows.
+- [ ] **M12 — Asynchronous execution.** Distinguish launch, suspension, registration, callback execution, Flow and StateFlow. Test workflow continuation across pipeline, use-case and runtime views. Registration alone must never imply immediate delivery.
+- [ ] **M13 — Framework detectors.** Add Compose UI and HiveMQ extraction. Verify UI entrypoints, MQTT 3 and 5 callback and publish paths separately against fixtures and the read-only checkout.
+
+Incremental indexing, automatic dependency discovery, build-assisted indexing, custom Gradle source sets, Android-specific semantics and non-JVM targets remain outside the first release.
+
+## Verification gates
+
+Run the focused tests for the changed area first. The first discovery check is `mvn -Dtest=BuildMetadataServiceTest,IndexReadContainmentTest test`. Run the full suite for MCP changes and verification at completed integration milestones and release.
 
 ```sh
-mvn -Dtest=BuildMetadataServiceTest test
 mvn test
+mvn verify
 python3 scripts/check-public-javadoc.py --base HEAD
+python3 scripts/check-public-javadoc.py --base main --head HEAD
 ```
 
-**M2 exit condition** — production discovery finds all 202 Kotlin files at the measured revision, excludes nonproduction files, and routes only Java sources to Spoon. Production graph extraction for Kotlin begins in M6.
+Run the first Javadoc check before each Java commit and the second before branch completion. Keep Spotless and SpotBugs enabled. Use the actual base branch if it changes. Follow the mandatory sequential MCP handshake in [AGENTS.md](../../AGENTS.md).
+
+Update [architecture](../ARCHITECTURE.md) for package responsibility changes and [tools](../TOOLS.md) for MCP changes. For graph labels, workflow semantics and data flow, apply the linked repository rules for typed records, reachability, catalogs, tests and [llms.txt](../../llms.txt). Record the command, outcome, revision and remaining limits for each milestone.

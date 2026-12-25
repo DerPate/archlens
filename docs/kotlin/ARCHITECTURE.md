@@ -4,13 +4,13 @@
 
 Use [Kotlin PSI and the Kotlin Analysis API together](../adr/0002-kotlin-frontend.md) from the first prototype. PSI supplies structure and locations. Semantic resolution uses the Analysis API. Missing dependencies may limit resolution, but useful source facts should survive.
 
-Keep Spoon and Kotlin compiler objects inside their frontends. Both register declarations before [shared JVM linking](../adr/0003-shared-jvm-linking.md) resolves relationships across languages. Keep shared contracts and core code in Java. Kotlin is an option inside the isolated frontend if M0 shows a meaningful integration benefit.
+Keep Spoon and Kotlin compiler objects inside their frontends. Both register declarations before [shared JVM linking](../adr/0003-shared-jvm-linking.md) resolves relationships across languages. Keep shared contracts and core code in Java. Use Java for the initial isolated worker, as in the M0 experiment.
 
 Both frontends contribute to the extraction-side `ArchitectureModel`. Reuse `GraphProjector`, TinkerGraph and `GraphQuery`. Tools and renderers read only through the existing graph boundary.
 
 ## Frontend lifecycle and registration
 
-Define a language-neutral frontend contract in Java. Implement only Java and Kotlin for now. Keep serializable results independent of compiler sessions. The proposed Kotlin frontend delegates analysis to a [standby JVM](#standby-kotlin-jvm).
+Define a language-neutral frontend contract in Java. Implement only Java and Kotlin for now. Keep serializable results independent of compiler sessions. The planned Kotlin frontend delegates analysis to a [standby JVM](#standby-kotlin-jvm).
 
 ## Data flow
 
@@ -27,11 +27,11 @@ Check persisted graph schema compatibility explicitly. Invalidate incompatible d
 
 ## Distribution and performance
 
-Ship one `archlens.jar` with lazy Kotlin initialization, subject to M0 packaging and resource checks. Start with full indexing. Design deterministic identities, source fingerprints, module boundaries and dependency tracking for later incremental updates. Keep the graph as the sole persisted architecture representation.
+Ship one `archlens.jar` with lazy Kotlin initialization, subject to M6 packaging and resource checks. Start with full indexing. Design deterministic identities, source fingerprints, module boundaries and dependency tracking for later incremental updates. Keep the graph as the sole persisted architecture representation.
 
 ## Standby Kotlin JVM
 
-[ADR 0006](../adr/0006-kotlin-runtime-lifecycle.md) proposes one lazy child process per ArchLens server. Keep the worker JAR inside the distribution with a private classpath. The server owns the process and extracts the nested JAR once for reuse. The worker owns one Kotlin runtime and processes one job at a time.
+[ADR 0006](../adr/0006-kotlin-runtime-lifecycle.md) specifies one lazy child process per ArchLens server. Keep the worker JAR inside the distribution with a private classpath. The server owns the process and extracts the nested JAR once for reuse. The worker owns one Kotlin runtime and processes one job at a time.
 
 | Input | Behavior |
 | --- | --- |

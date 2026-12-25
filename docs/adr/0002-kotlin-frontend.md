@@ -10,7 +10,7 @@ The first release needs source locations, inferred types, overload resolution an
 
 ## Decision
 
-Use PSI for syntax and locations and the Kotlin Analysis API for semantic evidence from M0 onward. Keep compiler sessions inside a lazily initialized frontend. Start in-process in the standard JAR and close sessions after indexing.
+Use PSI for syntax and locations and the Kotlin Analysis API for semantic evidence from M0 onward. Keep compiler sessions inside a lazily initialized frontend. The original in-process packaging choice is superseded by [ADR 0006](0006-kotlin-runtime-lifecycle.md). Close project sessions after each job.
 
 ## Alternatives considered
 
