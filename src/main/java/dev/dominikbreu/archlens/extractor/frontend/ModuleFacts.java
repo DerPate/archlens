@@ -1,0 +1,62 @@
+package dev.dominikbreu.archlens.extractor.frontend;
+
+import java.util.List;
+import java.util.stream.Stream;
+
+/**
+ * What one frontend found in one module. Files that could not be processed are listed apart from the
+ * declarations, which remain valid for the others.
+ *
+ * @param module id of the module
+ * @param language language of the frontend
+ * @param types type declarations
+ * @param callables callable declarations
+ * @param properties property and field declarations
+ * @param references uses of other declarations
+ * @param failedSources paths of the files that could not be processed
+ * @param diagnostics problems and limitations
+ */
+public record ModuleFacts(
+        String module,
+        Language language,
+        List<TypeDeclaration> types,
+        List<CallableDeclaration> callables,
+        List<PropertyDeclaration> properties,
+        List<SymbolReference> references,
+        List<String> failedSources,
+        List<FrontendDiagnostic> diagnostics) {
+    /** Copies the lists. */
+    public ModuleFacts {
+        types = List.copyOf(types);
+        callables = List.copyOf(callables);
+        properties = List.copyOf(properties);
+        references = List.copyOf(references);
+        failedSources = List.copyOf(failedSources);
+        diagnostics = List.copyOf(diagnostics);
+    }
+
+    /**
+     * Describes a module none of whose files in a language could be processed.
+     *
+     * @param module the module
+     * @param language language that failed
+     * @param reason explanation for people
+     * @return facts without declarations
+     */
+    static ModuleFacts failed(FrontendModule module, Language language, String reason) {
+        return new ModuleFacts(
+                module.id(),
+                language,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                module.pathsIn(language),
+                List.of(new FrontendDiagnostic(Severity.ERROR, "frontend-failure", reason, null)));
+    }
+
+    /** Returns all declarations. */
+    Stream<Declaration> declarations() {
+        return Stream.of(types, callables, properties).flatMap(List::stream);
+    }
+}

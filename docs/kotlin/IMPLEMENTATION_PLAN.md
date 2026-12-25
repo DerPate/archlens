@@ -10,7 +10,7 @@
 
 **Spec** — [Feature scope](../KOTLIN_INDEXING.md) · [Architecture](ARCHITECTURE.md) · [Decisions](../adr/README.md) · [Glossary](../../GLOSSARY.md)
 
-**Continue with M3.** M0 established feasibility at `b30eb1e`. Production indexing still follows the Java path. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
+**Continue with M4.** M0 established feasibility at `b30eb1e`. Production indexing still follows the Java path. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
 
 ## Global constraints
 
@@ -61,9 +61,11 @@ Evidence — `ProductionSourceDiscoveryTest`, `SourceRoutingTest`, `Architecture
 
 ## M3 — define the shared extraction contract
 
-- [ ] Introduce a Java frontend interface, immutable per-module inputs and plain declaration, reference and diagnostic records under a proposed `extractor/frontend/` package. Include language, module visibility, relative locations, fingerprints, settings and explicit classpath inputs.
-- [ ] Build a workspace-scoped symbol registry for types, callables, properties and aliases. Register all successful declarations before linking. Keep failed units separate. Check existing `extractor/sourcefacts/` responsibilities before adding parallel representations.
-- [ ] Test serialization round trips, reversed discovery order, identical names in different modules, missing modules and cleanup after an exception.
+- [x] Introduce a Java frontend interface, immutable per-module inputs and plain declaration, reference and diagnostic records under a proposed `extractor/frontend/` package. Include language, module visibility, relative locations, fingerprints, settings and explicit classpath inputs.
+- [x] Build a workspace-scoped symbol registry for types, callables, properties and aliases. Register all successful declarations before linking. Keep failed units separate. Check existing `extractor/sourcefacts/` responsibilities before adding parallel representations.
+- [x] Test serialization round trips, reversed discovery order, identical names in different modules, missing modules and cleanup after an exception.
+
+Evidence — `FrontendContractTest`, `SymbolRegistryTest`, `ExtractionSessionTest` and `FrontendModulesTest`. [Contract and its limits](ARCHITECTURE.md#frontend-contract). Production indexing does not use it before M5.
 
 **Exit** — Two fixture frontends can exchange facts without compiler types. Swapping registration order leaves results unchanged. No registry is retained after projection.
 

@@ -12,6 +12,19 @@ Both frontends contribute to the extraction-side `ArchitectureModel`. Reuse `Gra
 
 Define a language-neutral frontend contract in Java. Implement only Java and Kotlin for now. Keep serializable results independent of compiler sessions. The planned Kotlin frontend delegates analysis to a [standby JVM](#standby-kotlin-jvm).
 
+### Frontend contract
+
+Implemented in M3 as [extractor/frontend](../../src/main/java/dev/dominikbreu/archlens/extractor/frontend/package-info.java), not yet used by production indexing.
+
+- `FrontendModule` is the immutable input: approved files with language, relative path and SHA-256, visible modules, explicit classpath and compiler settings. `ModuleFacts` is the output: declarations, references, failed files and diagnostics. Both consist of records, enums, strings, numbers and lists only.
+- `SymbolKey` names declarations, their JVM aliases and reference targets alike. It includes parameter types and receiver and excludes locations. A module id and a key identify a declaration. M4 settles the canonical form of owners and type names.
+- `SymbolRegistry` is built from all facts at once, so linking cannot start early. A module's own declaration hides visible ones, as on a compiler classpath. Several matches stay ambiguous, in an order independent of discovery. Resolution by name without a signature belongs to M8.
+- `ExtractionSession` skips frontends without sources, closes frontends before linking and the registry after it, on success and failure. A frontend exception fails that language's modules only.
+
+Two inputs are approximations. Build files are not searched for module dependencies, so each module sees all others of its project. This can make a reference ambiguous. Compiler settings are always unknown so far. M6 needs the language version.
+
+`extractor/sourcefacts` remains internal to the Java analysis. It stores method bodies as text and finds types by qualified name alone, which cannot separate equal names in different modules.
+
 ## Data flow
 
 1. Discover production files once per module. Keep resource processing and application registration shared.

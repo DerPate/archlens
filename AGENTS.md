@@ -24,6 +24,8 @@ Important paths:
 - `src/main/java/dev/dominikbreu/archlens/extractor/`: Java/Spoon architecture extraction.
 - `src/main/java/dev/dominikbreu/archlens/extractor/objectflow/`: source-derived
   receiver and object-flow analysis used by call graph and field access extraction.
+- `src/main/java/dev/dominikbreu/archlens/extractor/frontend/`: plain-value contract between
+  language frontends and shared JVM linking. No Spoon or Kotlin compiler types may appear in it.
 - `src/main/java/dev/dominikbreu/archlens/workflow/`: shared workflow traversal and
   linking semantics used by pipeline, use-case, runtime-flow, and graph projections.
 - `src/main/java/dev/dominikbreu/archlens/model/`: extraction-side data model only.
