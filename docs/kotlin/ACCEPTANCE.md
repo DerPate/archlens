@@ -1,0 +1,61 @@
+# MQTT Discover acceptance record
+
+[Kotlin indexing](../KOTLIN_INDEXING.md) · Design target
+
+## Assessment workspaces
+
+| Workspace | Path | HEAD at assessment |
+| --- | --- | --- |
+| ArchLens | `/home/dominik/archlens` | `84fcea6` |
+| MQTT Discover | `/mnt/c/Users/domin/git/mqtt-discover` | `2e61ec0` |
+
+Windows location is `C:\Users\domin\git\mqtt-discover`. Run commands from ArchLens in WSL using Java 25 and Maven. Check local changes before starting.
+
+## Baseline
+
+MQTT Discover is a single-module Kotlin/JVM 2.4.21 Compose Desktop application targeting Java 25. It uses Gradle Kotlin DSL, plugin aliases in `gradle/libs.versions.toml`, and HiveMQ MQTT 3 and 5 clients. The desktop main class is `app.mqttdiscover.MainKt`. Other Gradle tasks specify load-test main classes, so selecting the first mainClass assignment would pick the wrong entrypoint.
+
+The existing packaged JAR exceeded a 30-second timeout on the Windows checkout. The cause was not established. A local copy of the real sources and Gradle configuration without build output completed successfully. The MCP results were:
+
+| Measurement | Observed |
+| --- | --- |
+| Production Kotlin files | 202 |
+| Tracked Kotlin files outside production | 165 test, 7 loadtest, 1 loadtestTest |
+| list_apps | mqtt-discover, unknown technology and packaging |
+| Components, entrypoints, interfaces, runtime flows | 0 each |
+| query_architecture_graph summary | 1 Application vertex, 0 edges |
+
+This measured an existing JAR. Rebuild before comparing changes. File counts may change with the external checkout.
+
+## Live acceptance checks
+
+Rebuild with `mvn package`. Use the sequential MCP handshake in [AGENTS.md](../../AGENTS.md) for every run. Run the JAR by absolute path in a temporary working directory to isolate the cache. Use subprocess.Popen with stderr inherited or sent to a file. Send initialize, notifications/initialized, then one request at a time. Inspect structuredContent and check isError. Pass workspaceId when returned.
+
+Try the real checkout first. To reproduce the smaller Linux-local baseline use:
+
+```bash
+project=/mnt/c/Users/domin/git/mqtt-discover
+snapshot="$(mktemp -d)/mqtt-discover"
+mkdir -p "$snapshot"
+cp -r "$project"/{src,gradle,build.gradle.kts,settings.gradle.kts,gradle.properties} "$snapshot/"
+find "$snapshot/src/main" -type f -name '*.kt' | wc -l
+```
+
+Pass the absolute checkout or snapshot directory in the paths array of index_workspace. Keep the external checkout out of automated tests. Use small independent fixtures for regression coverage.
+
+| MCP check | Expected evidence by M10 unless marked later |
+| --- | --- |
+| list_apps and query_architecture_graph summary | One Kotlin/JVM application with components and relationships |
+| find_entrypoints | Production Main.kt main() at line 40 in the measured checkout, excluding load-test runners |
+| find_components | AppGraph, ConnectionManager, SubscriptionManager, MqttConnection and both HiveMQ implementations |
+| get_component_dependencies | SubscriptionManager depends on ConnectionManager and, with the appropriate explicit classpath, CoroutineScope |
+| call_flow | main calls Logging.configureProviders, ConfigLocation.logDirectory, DisplayScale.apply and constructs AppGraph |
+| find_entrypoints and call_flow | M13 — HiveMq5Connection.kt client.publishes callback at line 71 forwards a MessageRecord to listener.onMessage |
+| trace_data_flow | M13 — Outbound publish reaches client.publish at line 168 in HiveMq5Connection.kt. Check MQTT 3 separately |
+| render_architecture_view | A usable architecture diagram backed by graph queries |
+
+These are acceptance targets. Only the baseline above has been measured. Record the next run's revision, elapsed time, file counts, graph counts and unresolved cases here.
+
+## Run record
+
+For each run record both revisions, dirty working trees, platform, filesystem, classpath mode, JAR build, elapsed time, memory, discovered and failed files, graph counts, diagnostics and the evidence for each check. Recheck source locations when the external revision changes. Keep timeouts as separate observations. A Linux-local success does not explain a Windows-mount timeout.
