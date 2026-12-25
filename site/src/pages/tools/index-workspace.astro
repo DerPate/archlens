@@ -67,7 +67,9 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
         runtime flows, plus deployments when found, and a <code>workspaceId</code>. Pass that
         id to other tools when several tasks share a server; calls run one at a time, in
         arrival order. <code>structuredContent</code> carries the id and the application,
-        component and entrypoint counts. The graph is cached in your user cache directory,
+        component and entrypoint counts, the <code>status</code> of the run and what it covers per
+        module and language. If some file has a problem the run is <code>partial</code>, and queries
+        keep using the last complete result unless you pass its <code>snapshotId</code>. The graph is cached in your user cache directory,
         separately for each working directory, so later calls don't re-index.
       </p>
 

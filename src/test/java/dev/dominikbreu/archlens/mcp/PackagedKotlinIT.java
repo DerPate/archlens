@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.BeforeEach;
@@ -253,6 +254,20 @@ class PackagedKotlinIT {
                             "Start.kt#begin(CharSequence,Int) -> OrderStore#save(String)",
                             "Start.kt#begin(CharSequence,Int) -> OrderStore#getOwner()",
                             "Start.kt#(CharSequence).toStore() -> OrderStore#<init>(int)");
+            // The filter selects where to start. What starts there still crosses languages.
+            assertThat(restarted
+                            .tool("find_entrypoints", Map.of("language", "java"))
+                            .toString())
+                    .contains("p.Launcher");
+            assertThat(restarted
+                            .tool("find_entrypoints", Map.of("language", "kotlin"))
+                            .toString())
+                    .doesNotContain("p.Launcher");
+            assertThat(restarted
+                            .tool("find_components", Map.of("language", "kotlin"))
+                            .toString())
+                    .contains("p.Start.kt")
+                    .doesNotContain("p.OrderStore");
             String diagram = restarted
                     .tool("call_flow", Map.of("entrypointId", restarted.entrypoint()))
                     .toString();
@@ -326,6 +341,121 @@ class PackagedKotlinIT {
         }
     }
 
+    @Test
+    void readersKeepTheLatestCompleteResultAcrossRestarts() throws Exception {
+        Path app = temp.resolve("app");
+        write(app, "src/main/kotlin/p/A.kt", "package p\nclass A");
+        write(app, "src/main/java/p/B.java", "package p; public class B {}");
+        JsonNode complete;
+        try (Server server = new Server()) {
+            complete = server.run(app);
+        }
+        assertThat(complete.path("status").asString()).isEqualTo("complete");
+        assertThat(complete.path("activePredatesRequest").asBoolean(true)).isFalse();
+
+        write(app, "src/main/kotlin/p/A.kt", "package p\nclass A\nclass C\nfun broken( {");
+        JsonNode partial;
+        try (Server server = new Server()) {
+            partial = server.run(app);
+            assertThat(server.components()).containsExactly("p.A:2", "p.B:1");
+        }
+        assertThat(partial.path("status").asString()).isEqualTo("partial");
+        assertThat(partial.path("activeSnapshotId")).isEqualTo(complete.path("snapshotId"));
+        assertThat(partial.path("activePredatesRequest").asBoolean()).isTrue();
+
+        write(app, "src/main/java/p/B.java", "package p; public class B { void");
+        JsonNode second;
+        try (Server server = new Server()) {
+            second = server.run(app);
+        }
+        try (Server restarted = new Server()) {
+            assertThat(restarted.components()).containsExactly("p.A:2", "p.B:1");
+            String replaced = partial.path("snapshotId").asString();
+            assertThat(restarted
+                            .tool("find_components", Map.of("snapshotId", replaced))
+                            .toString())
+                    .contains("Unknown snapshotId", second.path("snapshotId").asString());
+            Map<String, Object> selected =
+                    Map.of("snapshotId", second.path("snapshotId").asString());
+            assertThat(restarted.tool("find_components", selected).toString()).contains("p.C");
+            assertThat(restarted.components()).containsExactly("p.A:2", "p.B:1");
+
+            JsonNode report = restarted.tool("get_index_diagnostics", selected).path("structuredContent");
+            assertThat(report.path("status").asString()).isEqualTo("partial");
+            assertThat(report.path("versions").path("kotlin-compiler").asString())
+                    .isEqualTo("2.5.0");
+            assertThat(report.path("diagnostics").findValuesAsString("file"))
+                    .containsExactlyInAnyOrder("src/main/kotlin/p/A.kt", "src/main/java/p/B.java");
+            assertThat(report.path("snapshots").findValuesAsString("status")).containsExactly("complete", "partial");
+        }
+
+        write(app, "src/main/kotlin/p/A.kt", "package p\nclass A\nclass D(val x: missing.Library)");
+        write(app, "src/main/java/p/B.java", "package p; public class B {}");
+        try (Server server = new Server()) {
+            JsonNode last = server.run(app);
+            // Something unresolved alone does not make a result partial.
+            assertThat(last.path("status").asString()).isEqualTo("complete");
+            assertThat(last.path("coverage").findValue("unresolved").asInt()).isPositive();
+            assertThat(server.components()).containsExactly("p.A:2", "p.B:1", "p.D:3");
+        }
+    }
+
+    @Test
+    void aCancelledRunIsNotAnsweredAndChangesNothing() throws Exception {
+        Path app = temp.resolve("app");
+        write(app, "src/main/kotlin/p/A.kt", "package p\nclass A");
+        try (Server server = new Server()) {
+            server.index(app);
+            write(app, "src/main/kotlin/p/A.kt", "package p\nclass Changed");
+            List<Long> worker = server.workers();
+
+            int run = server.start(app);
+            assertThat(server.awaitProgress("Analyzing")).isEqualTo(2);
+            server.cancel(run);
+
+            // The next reply belongs to the next request.
+            assertThat(server.components()).containsExactly("p.A:2");
+            server.index(app);
+            assertThat(server.components()).containsExactly("p.Changed:2");
+            assertThat(server.workers()).isEqualTo(worker);
+        }
+    }
+
+    @Test
+    void aWorkerLostMidwayCostsOnlyKotlinAndNotTheLastCompleteResult() throws Exception {
+        Path app = temp.resolve("app");
+        write(app, "src/main/kotlin/p/A.kt", "package p\nclass A");
+        write(app, "src/main/java/p/B.java", "package p; public class B {}");
+        try (Server server = new Server()) {
+            server.start(app);
+            server.awaitProgress("Analyzing");
+            // One that dies before the job is sent is replaced, so this goes on until the run is over.
+            AtomicBoolean over = new AtomicBoolean();
+            Thread killer = Thread.ofPlatform().start(() -> {
+                while (!over.get()) {
+                    server.workers().forEach(pid -> ProcessHandle.of(pid).ifPresent(ProcessHandle::destroyForcibly));
+                    Thread.onSpinWait();
+                }
+            });
+            JsonNode lost;
+            try {
+                lost = server.reply().path("structuredContent");
+            } finally {
+                over.set(true);
+                killer.join();
+            }
+            assertThat(lost.path("status").asString()).isEqualTo("partial");
+            assertThat(server.components()).containsExactly("p.B:1");
+            assertThat(server.tool("get_index_diagnostics", Map.of("language", "kotlin", "severity", "error"))
+                            .toString())
+                    .contains("frontend-failure");
+
+            assertThat(server.run(app).path("status").asString()).isEqualTo("complete");
+            assertThat(server.components()).containsExactly("p.A:2", "p.B:1");
+            assertThat(server.workers()).hasSize(1);
+        }
+    }
+
     private Path library() throws IOException {
         Path source = temp.resolve("lib/lib/Lib.java");
         Files.createDirectories(source.getParent());
@@ -371,6 +501,48 @@ class PackagedKotlinIT {
                             "clientInfo",
                             Map.of("name", "test", "version", "1")));
             send(Map.of("jsonrpc", "2.0", "method", "notifications/initialized", "params", Map.of()));
+        }
+
+        /** Indexes and returns the structured result. */
+        private JsonNode run(Path project) throws IOException {
+            return tool("index_workspace", Map.of("paths", List.of(project.toString())))
+                    .path("structuredContent");
+        }
+
+        /** Starts indexing with progress and returns the request's id without waiting. */
+        private int start(Path project) throws IOException {
+            Map<String, Object> params = Map.of(
+                    "name",
+                    "index_workspace",
+                    "arguments",
+                    Map.of("paths", List.of(project.toString())),
+                    "_meta",
+                    Map.of("progressToken", "index"));
+            send(Map.of("jsonrpc", "2.0", "id", ++id, "method", "tools/call", "params", params));
+            return id;
+        }
+
+        private void cancel(int request) throws IOException {
+            send(Map.of(
+                    "jsonrpc",
+                    "2.0",
+                    "method",
+                    "notifications/cancelled",
+                    "params",
+                    Map.of("requestId", request, "reason", "test")));
+        }
+
+        /** Waits for a progress message and returns its progress. */
+        private double awaitProgress(String message) throws IOException {
+            while (true) {
+                JsonNode received = JSON.readTree(replies.readLine());
+                assertThat(received.path("method").asString()).isEqualTo("notifications/progress");
+                JsonNode progress = received.path("params");
+                assertThat(progress.path("progressToken").asString()).isEqualTo("index");
+                if (progress.path("message").asString().startsWith(message)) {
+                    return progress.path("progress").asDouble();
+                }
+            }
         }
 
         private String index(Path project) throws IOException {
@@ -466,11 +638,21 @@ class PackagedKotlinIT {
 
         private JsonNode request(String method, Map<String, Object> params) throws IOException {
             send(Map.of("jsonrpc", "2.0", "id", ++id, "method", method, "params", params));
-            String reply = replies.readLine();
-            assertThat(reply)
-                    .as(() -> "No reply; see " + temp.resolve("stderr.log"))
-                    .isNotNull();
-            return JSON.readTree(reply).path("result");
+            return reply();
+        }
+
+        /** Reads the reply to the last request; progress may come before it. */
+        private JsonNode reply() throws IOException {
+            while (true) {
+                String line = replies.readLine();
+                assertThat(line)
+                        .as(() -> "No reply; see " + temp.resolve("stderr.log"))
+                        .isNotNull();
+                JsonNode received = JSON.readTree(line);
+                if (received.has("method")) continue;
+                assertThat(received.path("id").asInt()).isEqualTo(id);
+                return received.path("result");
+            }
         }
 
         private void send(Object message) throws IOException {

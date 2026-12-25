@@ -97,6 +97,7 @@ class GraphProjector {
         if (sourceModel == null) {
             return;
         }
+        store.report = GraphQuery.SnapshotReport.of(sourceModel).toJson();
 
         sourceModel.applications.forEach(this::addApplication);
         sourceModel.components.forEach(this::addComponent);

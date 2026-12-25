@@ -93,6 +93,8 @@ public final class KotlinWorker implements AutoCloseable {
         endWhenIdle();
     }
 
+    private volatile String compiler;
+
     /**
      * Analyzes the Kotlin files of a workspace. Interrupt the calling thread to cancel.
      *
@@ -108,6 +110,7 @@ public final class KotlinWorker implements AutoCloseable {
             long id = jobs.incrementAndGet();
             try {
                 current.awaitReady(limits.startup());
+                compiler = current.compiler;
                 return current.run(id, modules, limits.job());
             } catch (JobFailure failure) {
                 throw new IOException(failure.getMessage());
@@ -147,6 +150,15 @@ public final class KotlinWorker implements AutoCloseable {
         synchronized (state) {
             return session == null || !session.process.isAlive() ? 0 : session.process.pid();
         }
+    }
+
+    /**
+     * Returns the version of the Kotlin compiler.
+     *
+     * @return version the worker last announced, or {@code null} if it has not run
+     */
+    public String compilerVersion() {
+        return compiler;
     }
 
     /** Ends the process, also during a job, which fails. No further jobs are accepted. */
@@ -206,6 +218,8 @@ public final class KotlinWorker implements AutoCloseable {
         private final ExecutorService requests;
 
         private boolean ready;
+        /** Version of the Kotlin compiler, once the worker has announced it. */
+        private String compiler;
 
         private Session(List<String> command) throws IOException {
             process = new ProcessBuilder(command).start();
@@ -255,9 +269,11 @@ public final class KotlinWorker implements AutoCloseable {
             if (ready) return;
             Frame first = next(System.nanoTime() + limit.toNanos());
             if (first == null) throw new IOException("The Kotlin worker did not start within " + seconds(limit));
-            if (first.type() != Frame.Type.READY || !Frame.VERSION.equals(first.text())) {
+            String[] versions = first.text().split(" ", 2);
+            if (first.type() != Frame.Type.READY || !Frame.VERSION.equals(versions[0])) {
                 throw new ProtocolException("The Kotlin worker does not speak " + Frame.VERSION);
             }
+            if (versions.length > 1) compiler = versions[1];
             ready = true;
         }
 

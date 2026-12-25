@@ -2,12 +2,13 @@
 Indexed 1 project(s).
 Found 1 application(s), 2 component(s), 1 entrypoint(s), 0 interface(s), 1 runtime flow(s).
 Workspace ID: HASH-plain-java-sample
+Snapshot: SNAPSHOT (complete)
 
 App: plain-java-sample [java, jar]
   Root: $ROOT
   Components: 2
 --- structured
-{appCount=1, componentCount=2, entrypointCount=1, workspaceId=HASH-plain-java-sample}
+{activePredatesRequest=false, activeSnapshotId=SNAPSHOT, activeStatus=complete, appCount=1, classpathEntries=0, componentCount=2, coverage=[{discoveredFiles=2, failedFiles=0, language=java, module=plain-java-sample, parsedFiles=2}], durationMillis=N, entrypointCount=1, snapshotId=SNAPSHOT, startedAt=TIME, status=complete, versions={archlens=VERSION, spoon=11.5.0}, workspaceId=HASH-plain-java-sample}
 
 === list_apps {} error=false
 Applications (1):

@@ -2,6 +2,7 @@ package dev.dominikbreu.archlens.extractor;
 
 import dev.dominikbreu.archlens.extractor.frontend.CallableDeclaration;
 import dev.dominikbreu.archlens.extractor.frontend.CallableKind;
+import dev.dominikbreu.archlens.extractor.frontend.FrontendDiagnostic;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendModule;
 import dev.dominikbreu.archlens.extractor.frontend.Language;
 import dev.dominikbreu.archlens.extractor.frontend.LanguageFrontend;
@@ -38,6 +39,7 @@ import spoon.reflect.declaration.CtType;
  */
 final class JavaFrontend implements LanguageFrontend {
     private final Map<String, CtModel> models;
+    private final Map<String, List<FrontendDiagnostic>> problems;
 
     /**
      * Creates a frontend over models that are already built.
@@ -45,7 +47,19 @@ final class JavaFrontend implements LanguageFrontend {
      * @param models Spoon models by module id
      */
     JavaFrontend(Map<String, CtModel> models) {
+        this(models, Map.of());
+    }
+
+    /**
+     * Creates a frontend over models that are already built.
+     *
+     * @param models Spoon models by module id
+     * @param problems by module id, what kept files from being read completely; one without a location
+     *     concerns all files of the module
+     */
+    JavaFrontend(Map<String, CtModel> models, Map<String, List<FrontendDiagnostic>> problems) {
         this.models = Map.copyOf(models);
+        this.problems = Map.copyOf(problems);
     }
 
     /**
@@ -69,7 +83,7 @@ final class JavaFrontend implements LanguageFrontend {
         return modules.stream()
                 .filter(module -> models.containsKey(module.id())
                         && !module.pathsIn(Language.JAVA).isEmpty())
-                .map(module -> facts(module, models.get(module.id())))
+                .map(module -> facts(module, models.get(module.id()), problems.getOrDefault(module.id(), List.of())))
                 .toList();
     }
 
@@ -77,7 +91,7 @@ final class JavaFrontend implements LanguageFrontend {
     @Override
     public void close() {}
 
-    private static ModuleFacts facts(FrontendModule module, CtModel model) {
+    private static ModuleFacts facts(FrontendModule module, CtModel model, List<FrontendDiagnostic> problems) {
         Path root = Path.of(module.root());
         Set<CtType<?>> declared = new LinkedHashSet<>();
         model.getAllTypes().forEach(type -> collect(type, declared));
@@ -106,6 +120,23 @@ final class JavaFrontend implements LanguageFrontend {
                         location(field, type, root)));
             }
         }
+        List<FrontendDiagnostic> located = problems.stream()
+                .map(problem -> problem.location() == null
+                        ? problem
+                        : new FrontendDiagnostic(
+                                problem.severity(),
+                                problem.category(),
+                                problem.message(),
+                                new SourceLocation(
+                                        relative(Path.of(problem.location().file()), root),
+                                        problem.location().line())))
+                .toList();
+        List<String> failed = located.stream().anyMatch(problem -> problem.location() == null)
+                ? module.pathsIn(Language.JAVA)
+                : located.stream()
+                        .map(problem -> problem.location().file())
+                        .distinct()
+                        .toList();
         return new ModuleFacts(
                 module.id(),
                 Language.JAVA,
@@ -115,8 +146,8 @@ final class JavaFrontend implements LanguageFrontend {
                 List.of(),
                 ReferenceCounts.NONE,
                 List.of(),
-                List.of(),
-                List.of());
+                failed,
+                located);
     }
 
     /** Adds a type and the named types nested in it. */
@@ -179,8 +210,12 @@ final class JavaFrontend implements LanguageFrontend {
         var position = element.getPosition();
         if (!position.isValidPosition()) position = owner.getPosition();
         if (!position.isValidPosition() || position.getFile() == null) return new SourceLocation("unknown", 0);
-        Path file = position.getFile().toPath().toAbsolutePath().normalize();
+        return new SourceLocation(relative(position.getFile().toPath(), root), position.getLine());
+    }
+
+    private static String relative(Path source, Path root) {
+        Path file = source.toAbsolutePath().normalize();
         String path = file.startsWith(root) ? root.relativize(file).toString() : file.toString();
-        return new SourceLocation(path.replace('\\', '/'), position.getLine());
+        return path.replace('\\', '/');
     }
 }

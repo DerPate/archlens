@@ -28,7 +28,7 @@ public class FindEntrypointsTool {
     /**
      * Executes the entrypoint finder tool, returning entrypoints matching the filters.
      *
-     * @param args arguments containing optional appId, type, and httpMethod filters
+     * @param args arguments containing optional appId, type, httpMethod, path, and language filters
      * @return list of matching entrypoints
      */
     public ToolResult execute(Map<String, Object> args) {
@@ -40,6 +40,7 @@ public class FindEntrypointsTool {
             String typeFilter = ToolArgs.getString(args, "type");
             String methodFilter = ToolArgs.getString(args, "httpMethod");
             String pathFilter = ToolArgs.getString(args, "path");
+            String language = ToolArgs.getString(args, "language");
 
             Set<String> ownedComponentIds = appId == null
                     ? null
@@ -55,6 +56,11 @@ public class FindEntrypointsTool {
                                 && (en.componentId() == null
                                         || !ownedComponentIds.contains(
                                                 en.componentId().serialize()))) return false;
+                        if (language != null
+                                && !(en.componentId() != null
+                                        && graph.component(en.componentId())
+                                                instanceof GraphQuery.ComponentNode component
+                                        && language.equalsIgnoreCase(component.language()))) return false;
                         if (typeFilter != null
                                 && (en.type() == null
                                         || !typeFilter.equalsIgnoreCase(

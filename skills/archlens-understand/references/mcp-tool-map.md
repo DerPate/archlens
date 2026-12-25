@@ -7,6 +7,8 @@ packaged server (24 tools).
 
 - `index_workspace(paths)`: Analyze one or more Java roots. Run first unless the cache is known
   to be current.
+- `get_index_diagnostics(module?, language?, severity?, category?)`: Coverage, problems and known limits of
+  the indexed graph. Call it if indexing returned `partial` or something expected is missing.
 - `list_apps()`: Summarize applications/modules and extraction counts.
 - `find_entrypoints(appId?, type?, httpMethod?, path?)`: Resolve REST endpoints, messaging
   consumers/producers, schedulers, EJB methods, event bus, WebSocket, SSE, gRPC, entity-event

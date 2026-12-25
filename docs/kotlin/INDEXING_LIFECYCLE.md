@@ -1,6 +1,6 @@
 # Index publication and MCP behavior
 
-[Kotlin indexing](../KOTLIN_INDEXING.md) · Design target
+[Kotlin indexing](../KOTLIN_INDEXING.md) · Implemented in M9
 
 ## Snapshot publication
 
@@ -30,3 +30,14 @@ Keep the existing [workspace contract](../TOOLS.md). Use `workspaceId` to select
 ## Processing and resolution
 
 A complete run processes all intended production inputs. Unresolved library calls reduce semantic coverage without automatically making the run partial. A partial run has usable results but failed to process some intended input. An attempt with no usable result cannot replace a retained snapshot. Report excluded inputs separately from failures and include [capability limitations](COMPATIBILITY.md) in diagnostics.
+
+## Implementation
+
+- [SnapshotStore](../../src/main/java/dev/dominikbreu/archlens/cache/SnapshotStore.java) writes a candidate to a staging file, reads it back, compares it with the graph in memory, gives it its final name and then replaces `snapshots.v3.json`. That manifest names the latest complete and the latest partial snapshot. Only its replacement makes a result visible. The next publication removes whatever an interrupted one left.
+- A lock file excludes other servers that index the same workspace. A reader whose snapshot is replaced between reading the manifest and the graph starts over.
+- The report is one line before the graph in the same file. It is not a vertex, so no query, count or export can include it.
+- [IndexRun](../../src/main/java/dev/dominikbreu/archlens/extractor/IndexRun.java) carries progress and cancellation. A run checks at each stage and module. Waiting for the Kotlin worker is interrupted at once, and the worker drops the job. Building one module's Java model cannot be interrupted. The last point to cancel is just before the manifest changes.
+- [ToolCalls](../../src/main/java/dev/dominikbreu/archlens/mcp/ToolCalls.java) reads `notifications/cancelled` before the MCP SDK, which ignores it.
+- A file with a syntax error counts as failed, although its readable declarations stay in the graph. Java is parsed at language level 25. Level 21 rejects `_`, so current code would always have been partial. No recorded Java graph changed.
+- A module left out because its name is taken, and an unreadable deployment file, are reported as warnings and do not make a run partial.
+- Java references are not counted, because Spoon analyzes Java without libraries.

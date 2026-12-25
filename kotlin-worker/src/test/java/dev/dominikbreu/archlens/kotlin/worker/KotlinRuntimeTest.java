@@ -327,6 +327,7 @@ class KotlinRuntimeTest {
             assertThat(diagnostic.location().file()).isEqualTo("Broken.kt");
             assertThat(diagnostic.location().line()).isEqualTo(3);
         });
+        assertThat(facts.failedSources()).containsExactly("Broken.kt");
     }
 
     @Test

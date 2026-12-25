@@ -14,6 +14,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import kotlin.KotlinVersion;
 
 /**
  * Serves the jobs of one server until it asks to stop or disappears. The main thread listens, so that a
@@ -56,7 +57,7 @@ public final class WorkerMain {
     private boolean serve() throws InterruptedException {
         boolean asked = false;
         try {
-            channel.write(Frame.text(Frame.Type.READY, 0, Frame.VERSION));
+            channel.write(Frame.text(Frame.Type.READY, 0, Frame.VERSION + " " + KotlinVersion.CURRENT));
             for (Frame frame; !asked && (frame = channel.read()) != null; ) {
                 long id = frame.job();
                 byte[] body = frame.body();

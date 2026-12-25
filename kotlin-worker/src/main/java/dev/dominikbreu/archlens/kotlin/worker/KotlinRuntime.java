@@ -287,6 +287,8 @@ final class KotlinRuntime implements AutoCloseable {
         private void add(String file, FileFacts facts) {
             missing.remove(file);
             all.addAll(facts);
+            // What could be read is kept, but nobody must take the file for covered.
+            if (facts.diagnostics.stream().anyMatch(found -> found.severity() == Severity.ERROR)) failed.add(file);
         }
 
         /** Runs a step for one file, which alone is lost if it fails. */

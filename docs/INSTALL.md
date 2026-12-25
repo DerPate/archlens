@@ -204,7 +204,7 @@ There is no selectable cache backend. The server stores the indexed architecture
 3. `%LOCALAPPDATA%\archlens`
 4. `~/.cache/archlens`
 
-Versions before 3.0 wrote `.archlens-cache/` into the working directory. That directory is no longer read: run `index_workspace` again, then delete it. If your client runs the server without write access to the home directory, set `ARCHLENS_CACHE_DIR`.
+Versions before 3.0 wrote `.archlens-cache/` into the working directory. That directory is no longer read: run `index_workspace` again, then delete it. Each workspace keeps up to two graphs, the latest complete and the latest partial one. If your client runs the server without write access to the home directory, set `ARCHLENS_CACHE_DIR`.
 
 Older releases exposed `SPOON_MCP_CACHE_BACKEND` / `spoonmcp.cache.backend` while the graph cache was being introduced. Those settings are deprecated and no longer read by the server. If you are upgrading from a JSON-backed cache, run `index_workspace` again to create a fresh GraphSON snapshot.
 

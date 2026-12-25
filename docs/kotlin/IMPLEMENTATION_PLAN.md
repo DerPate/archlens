@@ -10,7 +10,7 @@
 
 **Spec** — [Feature scope](../KOTLIN_INDEXING.md) · [Architecture](ARCHITECTURE.md) · [Decisions](../adr/README.md) · [Glossary](../../GLOSSARY.md)
 
-**Continue with M9.** M0 established feasibility at `b30eb1e`. Production indexing covers Java and, since M8, Kotlin declarations, dependencies and calls. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
+**Continue with M10.** M0 established feasibility at `b30eb1e`. Production indexing covers Java and, since M8, Kotlin declarations, dependencies and calls. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
 
 ## Global constraints
 
@@ -117,10 +117,12 @@ Evidence — `JavaFrontendTest`, `CrossModuleIdentityTest`, `SourceRoutingTest` 
 
 ## M9 — publish safely and report coverage
 
-- [ ] Stage, validate and atomically persist candidates before activation. Replace early clearing in `IndexWorkspaceTool` and direct overwrite in `ModelCache`. Retain the latest complete and latest usable partial snapshot per workspace.
-- [ ] Implement the [snapshot selection contract](INDEXING_LIFECYCLE.md). Return attempted and active IDs. Verify complete → partial → partial → complete across restarts. On failure or cancellation, preserve the prior state.
-- [ ] Persist per-module and per-language coverage, timings, frontend versions, classpath availability and resolution counts. Add `get_index_diagnostics` through `GraphQuery`. Extend existing MCP schemas additively. Support language filters and progress notifications without truncating mixed paths.
-- [ ] Inject malformed files, worker loss, interrupted writes, stale replies and cancellation at each stage. Verify module-level recovery and explicit selection of a retained snapshot without changing the default.
+- [x] Stage, validate and atomically persist candidates before activation. Replace early clearing in `IndexWorkspaceTool` and direct overwrite in `ModelCache`. Retain the latest complete and latest usable partial snapshot per workspace.
+- [x] Implement the [snapshot selection contract](INDEXING_LIFECYCLE.md). Return attempted and active IDs. Verify complete → partial → partial → complete across restarts. On failure or cancellation, preserve the prior state.
+- [x] Persist per-module and per-language coverage, timings, frontend versions, classpath availability and resolution counts. Add `get_index_diagnostics` through `GraphQuery`. Extend existing MCP schemas additively. Support language filters and progress notifications without truncating mixed paths.
+- [x] Inject malformed files, worker loss, interrupted writes, stale replies and cancellation at each stage. Verify module-level recovery and explicit selection of a retained snapshot without changing the default.
+
+Evidence — `SnapshotPublicationTest`, `IndexCoverageTest`, `ToolCallsTest`, `KotlinWorkerTest` and `PackagedKotlinIT`. [How it works](INDEXING_LIFECYCLE.md#implementation).
 
 **Exit** — Readers see only intact graphs. Unresolved references alone never mark a fully processed workspace partial. Failed production inputs remain visible through diagnostics.
 

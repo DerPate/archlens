@@ -13,6 +13,8 @@ Important paths:
 - `src/main/java/dev/dominikbreu/archlens/mcp/tools/`: individual MCP tool adapters.
 - `src/main/java/dev/dominikbreu/archlens/cache/`: data-access layer for tools.
   - `ModelCache.java`: stores/loads the graph; exposes `graph()` which returns a `GraphQuery`.
+  - `SnapshotStore.java`: the retained snapshots of a workspace on disk. Files are written and checked before
+    a manifest names them. Not referenced by tools or renderers.
   - `GraphStore.java`: owns the TinkerPop `TinkerGraph` instance. Low-level vertex/edge CRUD
     and GraphSON serialization. Not referenced by tools or renderers.
   - `GraphProjector.java`: projects an `ArchitectureModel` into `GraphStore` during

@@ -2,12 +2,13 @@
 Indexed 1 project(s).
 Found 1 application(s), 4 component(s), 4 entrypoint(s), 3 interface(s), 4 runtime flow(s).
 Workspace ID: HASH-javaee-sample
+Snapshot: SNAPSHOT (complete)
 
 App: javaee-sample [javaee, unknown]
   Root: $ROOT
   Components: 4
 --- structured
-{appCount=1, componentCount=4, entrypointCount=4, workspaceId=HASH-javaee-sample}
+{activePredatesRequest=false, activeSnapshotId=SNAPSHOT, activeStatus=complete, appCount=1, classpathEntries=0, componentCount=4, coverage=[{discoveredFiles=4, failedFiles=0, language=java, module=javaee-sample, parsedFiles=4}], durationMillis=N, entrypointCount=4, snapshotId=SNAPSHOT, startedAt=TIME, status=complete, versions={archlens=VERSION, spoon=11.5.0}, workspaceId=HASH-javaee-sample}
 
 === list_apps {} error=false
 Applications (1):

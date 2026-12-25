@@ -4,6 +4,7 @@ The 24 tools ArchLens's [MCP server](../modules/mcp-server.md) exposes through `
 
 ## Indexing
 - [index_workspace](index-workspace.md) - build the architecture model from Java sources
+- [get_index_diagnostics](get-index-diagnostics.md) - coverage, problems and known limits of the indexed graph
 - [list_apps](list-apps.md) - list recognized applications/modules
 
 ## Lookup

@@ -104,7 +104,7 @@ The server is designed for consumption by LLM agents and MCP-capable clients
 
 ## MCP Tools
 
-`index_workspace`, `list_apps`, `find_entrypoints`, `find_components`,
+`index_workspace`, `get_index_diagnostics`, `list_apps`, `find_entrypoints`, `find_components`,
 `get_component_dependencies`, `infer_containers`, `render_mermaid_flowchart`,
 `call_flow`, `render_use_case_timeline`, `render_source_overview`,
 `render_dependency_map`, `render_component_dependency_diagram`,
@@ -171,7 +171,11 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   (technology `kotlin`; id `pkg.Outer$Inner`, or `pkg.File.kt` for a file). Main functions are
   entrypoints. `DEPENDS_ON` edges carry `origins` (how the target is used); only `call` and
   `construction` mean that it runs. Kotlin calls, also between Java and Kotlin, are `CALLS` edges.
-  Data flow through Kotlin is not extracted yet, so its absence proves nothing. Component nodes have `language` (`java`/`kotlin`). A `Warning:` line in the `index_workspace` text means Kotlin files are missing.
+  Data flow through Kotlin is not extracted yet, so its absence proves nothing. Component nodes have `language` (`java`/`kotlin`). 
+- `index_workspace` returns `status`. `partial` means that some source files have problems: call
+  `get_index_diagnostics` for them, for coverage per module and language, and for known limitations.
+  Queries use the latest complete snapshot; `activePredatesRequest: true` means that it is older than the run
+  you just made. Pass `snapshotId` to query the new, partial one. Failed and cancelled runs change nothing.
 - `ExternalType` nodes, linked by `USES_EXTERNAL_TYPE`, are types of libraries passed as `classpath`.
   They are not workspace components and appear in diagrams only with `includeExternalTypes: true`.
 - `primary: true` on a `MAIN_METHOD` entrypoint marks the one the build starts.
@@ -189,7 +193,9 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   `Component`, `DataFlowPath`, etc.) are extraction-only artifacts; they are never imported
   in `mcp/tools/` or `renderer/`. Only `model/ids/` value types are permitted as query
   parameters. `IndexWorkspaceTool` projects the model into the graph via `GraphProjector`
-  then persists it as GraphSON; no JSON model file is written.
+  then persists it as GraphSON; no JSON model file is written. `SnapshotStore` writes and checks each graph
+  file before a manifest names it, so readers see either the previous or the next state. The run's report
+  (`GraphQuery.report()`, `diagnostics(...)`) is a header line of that file, not a vertex.
 - `GraphQuery.GraphNode` is a sealed interface with 22 typed per-label records:
   `ComponentNode`, `EntrypointNode`, `ApplicationNode`, `InterfaceNode`, `ContainerNode`,
   `DeploymentNode`, `ExternalSystemNode`, `ExternalTypeNode`, `PersistenceUnitNode`, `DataSourceNode`,

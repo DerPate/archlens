@@ -26,7 +26,7 @@ public class FindComponentsTool {
     /**
      * Executes the component finder tool, returning components matching the filters.
      *
-     * @param args arguments containing optional appId, type, and technology filters
+     * @param args arguments containing optional appId, type, technology, and language filters
      * @return list of matching components
      */
     public ToolResult execute(Map<String, Object> args) {
@@ -41,10 +41,16 @@ public class FindComponentsTool {
             Map<String, String> filters = new LinkedHashMap<>();
             if (typeFilter != null) filters.put("type", typeFilter);
             if (techFilter != null) filters.put("technology", techFilter);
+            String language = ToolArgs.getString(args, "language");
 
-            List<GraphQuery.GraphNode> nodes = appId != null
+            List<GraphQuery.GraphNode> found = appId != null
                     ? applyFilters(graph.componentNodesOwnedByQuery(appId), typeFilter, techFilter)
                     : graph.findNodes("Component", null, filters, 0);
+            List<GraphQuery.GraphNode> nodes = found.stream()
+                    .filter(node -> language == null
+                            || node instanceof GraphQuery.ComponentNode component
+                                    && language.equalsIgnoreCase(component.language()))
+                    .toList();
 
             if (nodes.isEmpty()) {
                 return ToolResult.success("No components found matching the given criteria.", List.of());

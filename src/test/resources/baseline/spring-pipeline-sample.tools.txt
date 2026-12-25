@@ -2,12 +2,13 @@
 Indexed 1 project(s).
 Found 1 application(s), 8 component(s), 4 entrypoint(s), 4 interface(s), 4 runtime flow(s).
 Workspace ID: HASH-spring-pipeline-sample
+Snapshot: SNAPSHOT (complete)
 
 App: spring-pipeline-sample [spring-boot, boot-jar]
   Root: $ROOT
   Components: 8
 --- structured
-{appCount=1, componentCount=8, entrypointCount=4, workspaceId=HASH-spring-pipeline-sample}
+{activePredatesRequest=false, activeSnapshotId=SNAPSHOT, activeStatus=complete, appCount=1, classpathEntries=0, componentCount=8, coverage=[{discoveredFiles=8, failedFiles=0, language=java, module=spring-pipeline-sample, parsedFiles=8}], durationMillis=N, entrypointCount=4, snapshotId=SNAPSHOT, startedAt=TIME, status=complete, versions={archlens=VERSION, spoon=11.5.0}, workspaceId=HASH-spring-pipeline-sample}
 
 === list_apps {} error=false
 Applications (1):

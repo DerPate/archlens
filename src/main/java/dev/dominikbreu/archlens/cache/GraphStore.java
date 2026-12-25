@@ -3,6 +3,7 @@ package dev.dominikbreu.archlens.cache;
 import dev.dominikbreu.archlens.model.ids.GraphNodeId;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -38,6 +39,11 @@ class GraphStore {
     final Map<GraphNodeId, Vertex> verticesById = new LinkedHashMap<>();
     boolean projected = false;
 
+    /** Starts the line before the graph that holds {@link #report}. */
+    private static final char REPORT_MARK = '#';
+    /** How the graph came about, as JSON in one line, or {@code null}. No query can mistake it for a node. */
+    String report;
+
     boolean isEmpty() {
         return verticesById.isEmpty();
     }
@@ -64,17 +70,26 @@ class GraphStore {
         g = graph.traversal();
         verticesById.clear();
         projected = false;
+        report = null;
     }
 
     String serializeGraphSON() throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
+        if (report != null) out.writeBytes((REPORT_MARK + report + "\n").getBytes(StandardCharsets.UTF_8));
         graph.io(GraphSONIo.build(GraphSONVersion.V3_0)).writer().create().writeGraph(out, graph);
         return out.toString(StandardCharsets.UTF_8);
     }
 
     void loadFrom(String graphSON) throws Exception {
         clear();
-        ByteArrayInputStream in = new ByteArrayInputStream(graphSON.getBytes(StandardCharsets.UTF_8));
+        String nodes = graphSON;
+        if (!graphSON.isEmpty() && graphSON.charAt(0) == REPORT_MARK) {
+            int end = graphSON.indexOf('\n');
+            if (end < 0) throw new IOException("the file ends inside the report");
+            report = graphSON.substring(1, end);
+            nodes = graphSON.substring(end + 1);
+        }
+        ByteArrayInputStream in = new ByteArrayInputStream(nodes.getBytes(StandardCharsets.UTF_8));
         graph.io(GraphSONIo.build(GraphSONVersion.V3_0)).reader().create().readGraph(in, graph);
         g = graph.traversal();
         graph.vertices().forEachRemaining(v -> verticesById.put(GraphNodeId.of(v.id().toString()), v));
@@ -83,11 +98,7 @@ class GraphStore {
 
     static GraphStore deserializeGraphSON(String json) throws Exception {
         GraphStore store = new GraphStore();
-        ByteArrayInputStream in = new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
-        store.graph.io(GraphSONIo.build(GraphSONVersion.V3_0)).reader().create().readGraph(in, store.graph);
-        store.g = store.graph.traversal();
-        store.graph.vertices().forEachRemaining(v -> store.verticesById.put(GraphNodeId.of(v.id().toString()), v));
-        store.projected = true;
+        store.loadFrom(json);
         return store;
     }
 }

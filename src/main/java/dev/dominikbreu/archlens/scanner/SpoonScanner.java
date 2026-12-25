@@ -45,7 +45,7 @@ public class SpoonScanner {
         Launcher launcher = new Launcher();
         launcher.getEnvironment().setNoClasspath(true);
         launcher.getEnvironment().setAutoImports(true);
-        launcher.getEnvironment().setComplianceLevel(21);
+        launcher.getEnvironment().setComplianceLevel(25);
         launcher.getEnvironment().setShouldCompile(false);
 
         for (BuildModule module : modules) {

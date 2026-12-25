@@ -122,7 +122,7 @@ final class DeclarationExtractor {
         PsiErrorElement error = PsiTreeUtil.findChildOfType(file, PsiErrorElement.class);
         if (error != null) {
             facts.diagnostics.add(new FrontendDiagnostic(
-                    Severity.WARNING, "syntax", error.getErrorDescription(), locate(error.getTextOffset())));
+                    Severity.ERROR, "syntax", error.getErrorDescription(), locate(error.getTextOffset())));
         }
         return facts;
     }

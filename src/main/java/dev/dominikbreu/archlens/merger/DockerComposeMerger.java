@@ -41,6 +41,7 @@ public class DockerComposeMerger {
                         buildDeploymentEntry(String.valueOf(entry.getKey()), entry.getValue(), composeFile, model));
             }
         } catch (Exception _) {
+            DeploymentMerger.reportUnreadable(composeFile, model);
         }
     }
 

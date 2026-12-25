@@ -1,55 +1,89 @@
 package dev.dominikbreu.archlens.cache;
 
 import dev.dominikbreu.archlens.model.ArchitectureModel;
-import java.io.File;
+import dev.dominikbreu.archlens.model.IndexReport;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
- * Stores and loads the current workspace as a GraphSON file.
+ * Holds the graph that queries read and keeps the snapshots of all workspaces on disk.
  *
- * <p>The JSON model file is no longer written. The graph is persisted as
- * {@code architecture-graph.v2.graphson} and loaded back on demand. All tool
- * calls go through {@link #graph()} (GraphQuery) only.
+ * <p>A workspace retains its latest complete and its latest partial snapshot. Queries get the complete one
+ * if there is any. All tool calls go through {@link #graph()} only.
  */
 public class ModelCache {
 
-    private static final String GRAPH_FILE = "architecture-graph.v2.graphson";
-    /** Graph files of all versions. Version 2 added callable identities to calls and entrypoints. */
-    private static final Pattern ANY_GRAPH_FILE = Pattern.compile("architecture-graph\\.v\\d+\\.graphson");
-
     private static final String WORKSPACES_DIR = "workspaces";
     private static final String ACTIVE_WORKSPACE_FILE = "active-workspace.txt";
+    private static final DateTimeFormatter SNAPSHOT_TIME =
+            DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
 
     /** The only shape {@link #workspaceKey} produces: a hash, then one file-name-safe segment. */
     private static final Pattern WORKSPACE_KEY = Pattern.compile("[0-9a-f]{16}-[A-Za-z0-9._-]+");
 
     private final String cacheDir;
-    private final GraphStore store = new GraphStore();
 
     /** The graph a call selected through {@link #inWorkspace}, visible only inside that call. */
-    private final ScopedValue<GraphStore> selected = ScopedValue.newInstance();
+    private final ScopedValue<Held> selected = ScopedValue.newInstance();
 
-    /** Key of the workspace held in {@link #store}, or {@code null}. */
-    private String loadedKey;
+    /** Graph of the active workspace, empty until it is needed. */
+    private GraphStore store = new GraphStore();
+    /** Where {@link #store} came from, or {@code null}. */
+    private Location loaded;
 
-    /** Key of the workspace held in {@link #otherStore}, or {@code null}. */
-    private String otherKey;
-
-    /** The last explicitly selected non-active workspace, kept to avoid parsing it on every call. */
+    /** The last explicitly selected other graph, kept to avoid parsing it on every call. */
     private GraphStore otherStore;
 
-    private ArchitectureModel current;
+    private Location otherLoaded;
+    /** Whether {@link #otherStore} was the default snapshot of its workspace. */
+    private boolean otherIsDefault;
+
     private boolean inMemoryOnly = false;
+
+    /** Told about each step of publication, so that tests can end it anywhere. */
+    Consumer<SnapshotStore.Step> observer = _ -> {};
+    /** Runs between choosing a snapshot and reading it, so that tests can replace it meanwhile. */
+    Runnable beforeRead = () -> {};
+
+    /** A graph in memory and the workspace it belongs to. */
+    private record Held(GraphStore store, String workspace) {}
+
+    /** Names a snapshot of a workspace. */
+    private record Location(String workspace, String snapshot) {}
+
+    /**
+     * A retained result.
+     *
+     * @param id id, usable with {@link #inWorkspace(String, String, Supplier)}
+     * @param complete whether it covers all intended input
+     */
+    public record Snapshot(String id, boolean complete) {}
+
+    /**
+     * Outcome of a publication.
+     *
+     * @param workspaceId id of the workspace
+     * @param attempt the new snapshot
+     * @param active the snapshot that queries get by default; an older one if the new one is only partial
+     */
+    public record Publication(String workspaceId, Snapshot attempt, Snapshot active) {}
 
     /** Creates a cache in the user's cache directory for the current working directory. */
     public ModelCache() {
@@ -68,31 +102,58 @@ public class ModelCache {
     }
 
     /**
-     * Projects the model into the in-memory graph and writes the GraphSON file.
+     * Publishes a model and makes its workspace the active one.
      *
      * @param model architecture model to store
-     * @return workspace id, usable with {@link #inWorkspace}
+     * @return workspace id, usable with {@link #inWorkspace(String, Supplier)}
      * @throws IOException if the graph cannot be written
      */
     public String store(ArchitectureModel model) throws IOException {
-        this.current = model;
-        this.inMemoryOnly = false;
-        loadedKey = null;
-        otherKey = null;
+        return publish(model, () -> {}).workspaceId();
+    }
+
+    /**
+     * Stores a model as a snapshot of its workspace and makes the workspace the active one. The new
+     * snapshot becomes the default unless it is partial and the workspace has a complete one. If anything
+     * fails or gives up on the way, all previous results stay as they were.
+     *
+     * @param model architecture model with its report
+     * @param beforeActivation runs once the snapshot is safe on disk; may throw to give up
+     * @return what was stored and what queries get now
+     * @throws IOException if the graph cannot be written
+     */
+    public Publication publish(ArchitectureModel model, Runnable beforeActivation) throws IOException {
+        boolean complete = model.report.status(!model.components.isEmpty()) == IndexReport.Status.COMPLETE;
+        String id = SNAPSHOT_TIME.format(Instant.now()) + "-"
+                + HexFormat.of().toHexDigits(ThreadLocalRandom.current().nextInt());
+        model.report.snapshotId = id;
+        GraphStore candidate = new GraphStore();
+        new GraphProjector().project(model, candidate);
+
+        String workspace = workspaceKey(model);
+        Path directory = workspaceDir(workspace);
+        createPrivateDirectories(directory);
+        SnapshotStore.Manifest retained = new SnapshotStore(directory).publish(id, complete, candidate, step -> {
+            observer.accept(step);
+            if (step == SnapshotStore.Step.PLACED) beforeActivation.run();
+        });
+        SnapshotStore.replace(activeWorkspaceFile(), workspace);
+
+        Location active = new Location(workspace, retained.active());
+        inMemoryOnly = false;
+        otherLoaded = null;
         otherStore = null;
-        store.clear();
-        new GraphProjector().project(model, store);
-        File dir = workspaceDir(model);
-        createPrivateDirectories(dir.toPath());
-        try {
-            Files.writeString(new File(dir, GRAPH_FILE).toPath(), store.serializeGraphSON(), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            throw new IOException("Failed to serialize graph: " + e.getMessage(), e);
+        if (id.equals(retained.active())) {
+            store = candidate;
+            loaded = active;
+        } else if (!active.equals(loaded)) {
+            store = new GraphStore();
+            loaded = null;
         }
-        String key = workspaceKey(model);
-        writeActiveWorkspace(key);
-        loadedKey = key;
-        return key;
+        return new Publication(
+                workspace,
+                new Snapshot(id, complete),
+                new Snapshot(retained.active(), retained.active().equals(retained.complete())));
     }
 
     /**
@@ -103,33 +164,10 @@ public class ModelCache {
      * @param model architecture model to index
      */
     public void indexInMemory(ArchitectureModel model) {
-        this.current = model;
-        this.inMemoryOnly = true;
-        loadedKey = null;
-        store.clear();
+        inMemoryOnly = true;
+        loaded = null;
+        store = new GraphStore();
         if (model != null) new GraphProjector().project(model, store);
-    }
-
-    /**
-     * Clears the active in-memory and on-disk workspace pointer.
-     *
-     * @throws IOException if the active pointer cannot be removed
-     */
-    public void clearActive() throws IOException {
-        this.current = null;
-        this.inMemoryOnly = false;
-        loadedKey = null;
-        store.clear();
-        Files.deleteIfExists(activeWorkspaceFile().toPath());
-    }
-
-    /**
-     * Returns the in-memory model without reading from disk.
-     *
-     * @return current model, or null if none has been loaded or stored
-     */
-    public ArchitectureModel getCurrent() {
-        return current;
     }
 
     /**
@@ -144,15 +182,23 @@ public class ModelCache {
      */
     public GraphQuery graph() throws IOException {
         if (selected.isBound()) {
-            return new GraphQuery(selected.get());
+            Held held = selected.get();
+            return new GraphQuery(held.store(), () -> retained(held.workspace()));
         }
         if (store.isEmpty() && !inMemoryOnly) {
-            String key = readActiveWorkspace();
-            if (key != null && load(key, store)) {
-                loadedKey = key;
-            }
+            String workspace = readActiveWorkspace();
+            if (workspace != null) loaded = load(workspace, null, store);
         }
-        return new GraphQuery(store);
+        String workspace = loaded == null ? null : loaded.workspace();
+        return new GraphQuery(store, () -> workspace == null ? List.of() : retained(workspace));
+    }
+
+    private List<Snapshot> retained(String workspace) {
+        try {
+            return snapshots(workspace);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
     }
 
     /**
@@ -166,45 +212,87 @@ public class ModelCache {
      * @throws IOException if the workspace cannot be read
      */
     public <T> Optional<T> inWorkspace(String workspaceId, Supplier<T> action) throws IOException {
+        return inWorkspace(workspaceId, null, action);
+    }
+
+    /**
+     * Runs an action with {@link #graph()} bound to one snapshot. Neither the active workspace nor its
+     * default snapshot is changed.
+     *
+     * @param workspaceId id of the workspace, or {@code null} for the active one
+     * @param snapshotId id of a retained snapshot, or {@code null} for the default one
+     * @param action action to run; must not return {@code null}
+     * @param <T> action result type
+     * @return the action's result, or empty when the workspace has no such snapshot
+     * @throws IOException if the snapshot cannot be read
+     */
+    public <T> Optional<T> inWorkspace(String workspaceId, String snapshotId, Supplier<T> action) throws IOException {
+        String workspace = workspaceId != null ? workspaceId : readActiveWorkspace();
         // The id reaches the file system, so only keys this class could have produced are accepted.
-        if (!WORKSPACE_KEY.matcher(workspaceId).matches()) {
-            return Optional.empty();
-        }
+        if (workspace == null || !WORKSPACE_KEY.matcher(workspace).matches()) return Optional.empty();
         GraphStore target;
-        if (workspaceId.equals(loadedKey)) {
+        if (holds(loaded, true, workspace, snapshotId)) {
             target = store;
-        } else if (workspaceId.equals(otherKey)) {
+        } else if (holds(otherLoaded, otherIsDefault, workspace, snapshotId)) {
             target = otherStore;
         } else {
             target = new GraphStore();
-            if (!load(workspaceId, target)) {
-                return Optional.empty();
-            }
-            otherKey = workspaceId;
+            Location found = load(workspace, snapshotId, target);
+            if (found == null) return Optional.empty();
+            // A partial snapshot must not answer for the workspace as such.
+            otherLoaded = found;
             otherStore = target;
+            otherIsDefault = snapshotId == null;
         }
-        return Optional.of(ScopedValue.where(selected, target).call(action::get));
+        return Optional.of(
+                ScopedValue.where(selected, new Held(target, workspace)).call(action::get));
     }
 
-    /** Loads a workspace's graph file into a store, returning whether the file exists. */
-    private boolean load(String key, GraphStore target) throws IOException {
-        File directory = new File(new File(cacheDir, WORKSPACES_DIR), key);
-        File file = new File(directory, GRAPH_FILE);
-        if (!file.exists()) {
-            String[] others =
-                    directory.list((_, name) -> ANY_GRAPH_FILE.matcher(name).matches());
-            if (others != null && others.length > 0) {
-                throw new IOException("Workspace '" + key + "' was indexed by another ArchLens version whose graph"
-                        + " format is incompatible. Run index_workspace again.");
-            }
-            return false;
+    /** Tells whether a graph in memory is the one asked for; no snapshot id asks for the default one. */
+    private static boolean holds(Location held, boolean isDefault, String workspace, String snapshot) {
+        if (held == null || !held.workspace().equals(workspace)) return false;
+        return snapshot == null ? isDefault : snapshot.equals(held.snapshot());
+    }
+
+    /**
+     * Lists the retained snapshots of a workspace.
+     *
+     * @param workspaceId id of the workspace, or {@code null} for the active one
+     * @return at most one complete and one partial snapshot; queries get the first by default
+     * @throws IOException if they cannot be determined
+     */
+    public List<Snapshot> snapshots(String workspaceId) throws IOException {
+        String workspace = workspaceId != null ? workspaceId : readActiveWorkspace();
+        if (workspace == null || !WORKSPACE_KEY.matcher(workspace).matches()) return List.of();
+        SnapshotStore.Manifest manifest = new SnapshotStore(workspaceDir(workspace)).manifest();
+        List<Snapshot> snapshots = new ArrayList<>();
+        if (manifest.complete() != null) snapshots.add(new Snapshot(manifest.complete(), true));
+        if (manifest.partial() != null) snapshots.add(new Snapshot(manifest.partial(), false));
+        return snapshots;
+    }
+
+    /** Loads a snapshot, or the default one, returning which it was or {@code null} if there is none. */
+    private Location load(String workspace, String snapshot, GraphStore target) throws IOException {
+        SnapshotStore snapshots = new SnapshotStore(workspaceDir(workspace));
+        // Another server may replace the snapshot between the two reads; its successor is there then.
+        for (int attempt = 0; attempt < 5; attempt++) {
+            SnapshotStore.Manifest manifest = snapshots.manifest();
+            String id = snapshot != null ? snapshot : manifest.active();
+            if (id == null || !manifest.retains(id)) return null;
+            beforeRead.run();
+            if (snapshots.load(id, target)) return new Location(workspace, id);
         }
-        try {
-            target.loadFrom(Files.readString(file.toPath(), StandardCharsets.UTF_8));
-            return true;
-        } catch (Exception e) {
-            throw new IOException("Failed to load graph: " + e.getMessage(), e);
-        }
+        throw new IOException("The graph of workspace '" + workspace + "' is missing. Run index_workspace again.");
+    }
+
+    /**
+     * Finds the workspace a run over some paths belongs to.
+     *
+     * @param workspacePath path as recorded in the model
+     * @return workspace id, whether or not it was indexed before
+     */
+    public static String workspaceId(String workspacePath) {
+        return workspaceKey(new ArchitectureModel(workspacePath));
     }
 
     /**
@@ -216,11 +304,11 @@ public class ModelCache {
         return cacheDir;
     }
 
-    private File workspaceDir(ArchitectureModel model) {
-        return new File(new File(cacheDir, WORKSPACES_DIR), workspaceKey(model));
+    private Path workspaceDir(String workspace) {
+        return Path.of(cacheDir, WORKSPACES_DIR, workspace);
     }
 
-    private String workspaceKey(ArchitectureModel model) {
+    private static String workspaceKey(ArchitectureModel model) {
         String workspacePath;
         if (model != null && model.workspacePath != null) {
             workspacePath = model.workspacePath;
@@ -240,22 +328,15 @@ public class ModelCache {
         return hash + "-" + suffix;
     }
 
-    private void writeActiveWorkspace(String key) throws IOException {
-        createPrivateDirectories(Path.of(cacheDir));
-        Files.writeString(activeWorkspaceFile().toPath(), key, StandardCharsets.UTF_8);
-    }
-
     private String readActiveWorkspace() throws IOException {
-        File active = activeWorkspaceFile();
-        if (!active.exists()) {
-            return null;
-        }
-        String key = Files.readString(active.toPath(), StandardCharsets.UTF_8).trim();
+        Path active = activeWorkspaceFile();
+        if (!Files.exists(active)) return null;
+        String key = Files.readString(active).trim();
         return WORKSPACE_KEY.matcher(key).matches() ? key : null;
     }
 
-    private File activeWorkspaceFile() {
-        return new File(cacheDir, ACTIVE_WORKSPACE_FILE);
+    private Path activeWorkspaceFile() {
+        return Path.of(cacheDir, ACTIVE_WORKSPACE_FILE);
     }
 
     /** Creates missing directories readable only by the owner, as the cache describes private source code. */

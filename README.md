@@ -122,6 +122,7 @@ Every tool is available through both MCP and the terminal dashboard.
 ### Discover
 
 - `index_workspace` — analyze one or more Java or Kotlin/JVM project roots (Kotlin: components, main functions, dependencies and calls so far)
+- `get_index_diagnostics` — see how complete the graph is, what failed, and what the analysis does not cover
 - `list_apps` — list applications, modules, packaging, and graph counts
 - `find_entrypoints` — find architectural entrypoints with combinable filters
 - `find_components` — find services, repositories, entities, clients, and other components

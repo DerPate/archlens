@@ -16,6 +16,17 @@ answered while a tool runs.
 Pass it whenever several agents or tasks share one server, and pass the same id to
 `answer_architecture_question` and `compile_architecture_question_to_okf`.
 
+Each run that finds something stores a snapshot. A workspace keeps its latest complete and its latest
+partial one, also across restarts. Every tool except `index_workspace` accepts `snapshotId`:
+
+- Omitted: the latest complete snapshot, or the latest partial one if there is no complete one.
+- Given: that snapshot, without changing the default. An id that a newer run has replaced is an error,
+  which names the retained ones.
+
+A client can cancel a call with `notifications/cancelled`. A cancelled call is not answered, and a cancelled
+`index_workspace` changes nothing. `index_workspace` sends `notifications/progress` for each stage and module
+if the request's `_meta` has a `progressToken`.
+
 ## Response Shape
 
 Every `tools/call` response carries the same human-readable text shown in the "Sample output"
@@ -90,6 +101,21 @@ Example:
 { "paths": ["/path/to/java/project"] }
 ```
 
+Besides `workspaceId` and the application, component and entrypoint counts, `structuredContent` has:
+
+- `status`: `complete` if every production source file was processed, `partial` if some file has a problem,
+  such as a syntax error. What could be read in such a file is kept. References that stay unresolved do not
+  make a run partial. If no file gave a result, the call is an error with status `failed`.
+- `snapshotId` of this run, and `activeSnapshotId` with `activeStatus` for what queries use by default.
+  `activePredatesRequest` is true if an earlier complete snapshot stays the default because this run is
+  partial.
+- `coverage` per module and language: `discoveredFiles`, `parsedFiles`, `failedFiles` and, for Kotlin,
+  `references` counted as `resolved`, `inferred`, `ambiguous` and `unresolved`.
+- `startedAt`, `durationMillis`, `versions` and `classpathEntries`.
+
+A failed or cancelled run leaves all earlier results as they were. `get_index_diagnostics` has the reasons for
+a partial one.
+
 Indexing only reads inside the given roots and the Git checkout enclosing each of them (a checkout
 at or above your home directory does not count). Symbolic links, Maven modules and Gradle includes
 that resolve elsewhere are skipped with a warning on stderr. To include them, pass their directory
@@ -97,8 +123,8 @@ as another path. A root that leaves its checkout through a symbolic link is reje
 
 Production Kotlin sources are analyzed by a separate JVM that is part of `archlens.jar`. It starts
 with the first workspace containing such sources, serves later calls and ends after ten idle minutes
-or with the server. Java-only workspaces never start it. If it fails, Java results are kept and the
-summary contains a line starting with `Warning:`.
+or with the server. Java-only workspaces never start it. If it fails, Java results are kept, the run is
+`partial` and the summary contains a line starting with `Warning:`.
 
 From Kotlin sources ArchLens extracts components, main functions, dependencies and calls, including
 calls between Kotlin and Java in both directions. Data flow through Kotlin code is not extracted yet.
@@ -108,6 +134,38 @@ A call from Java to Kotlin is found wherever it appears: functions of a file, co
 objects, `@JvmName`, `@JvmStatic` and `@JvmOverloads`. If it is inside a Java lambda or anonymous
 class it is `inferred`. Between Java types, constructor calls, static calls and calls on a local
 variable of the same type still yield no edge.
+
+---
+
+## `get_index_diagnostics`
+
+Report how complete the indexed graph is and why something may be missing. Use it before concluding from a
+missing component or edge that it does not exist. None of this appears in graph queries.
+
+Arguments (all optional):
+
+- `module` string. Only this module, by exact name. Applies to coverage and diagnostics.
+- `language` string. `java` or `kotlin`. Applies to coverage and diagnostics.
+- `severity` string. `error`, `warning` or `info`.
+- `category` string:
+  - `syntax`: the file has a syntax error; what could be read is in the graph
+  - `source-failure`: a single file could not be read or analyzed
+  - `frontend-failure`: a language's analysis failed for the module, for example because the Kotlin worker ended
+  - `excluded-module`: left out because another module has the same name
+  - `deployment-file`: a Docker Compose or Ansible file could not be read
+  - `language-version`: analyzed as another Kotlin version than the build declares
+- `limit` integer. Maximum diagnostics, default 200, at most 5000.
+
+Only the first three make a run partial. `structuredContent` contains `snapshotId`, `status`, `startedAt`,
+`durationMillis`, `stageMillis`, `versions`, `classpathEntries`, `snapshots` (the retained ones, the default
+first), `coverage`, `diagnostics`, `diagnosticCount` and `limitations`. The limitations say what the analysis
+does not do for the languages found.
+
+Example, everything that went wrong in Kotlin files:
+
+```json
+{ "language": "kotlin", "severity": "error" }
+```
 
 ---
 
@@ -142,6 +200,7 @@ Arguments:
   `/customer/{id}`, `/customer/{id}/address/{aid}`, …; `/customer/{id}` returns
   `/customer/{id}`, `/customer/{id}/address/{aid}`, … but not the bare `/customer`
   collection endpoint.
+- `language` string, optional. `java` or `kotlin`, the language of the declaring component.
 
 `primary` is present and `true` on a `MAIN_METHOD` that the build names as the one it starts (Maven
 packaging plugins or `start-class`, Gradle `application`, Compose Desktop or Spring Boot). Other main
@@ -224,6 +283,8 @@ Arguments:
   `HTTP_CLIENT`, `CDI_EVENT_CONSUMER`, `CDI_EVENT_PRODUCER`, `REMOTE_SERVICE`, `UTILITY`,
   `UNKNOWN`.
 - `technology` string, optional. For example `spring`, `quarkus`, `javaee`, or `jpa`.
+- `language` string, optional. `java` or `kotlin`. It selects components only; follow-up calls such as
+  `call_flow` or `query_architecture_graph` with `paths` still cross languages.
 
 ---
 
@@ -835,7 +896,7 @@ Arguments:
   `limit` returns all matching nodes; every other action defaults to 256. When a limit cuts the
   result, the text ends with a `Truncated:` line and `structuredContent` has `truncated: true`.
 - Common shorthand filters are also accepted as top-level args:
-  `type`, `technology`, `module`, `packageName`, `entrypointReachable`,
+  `type`, `technology`, `language` (components), `module`, `packageName`, `entrypointReachable`,
   `workflowRelevant`, `businessRelevant`, `infrastructureRole`, `primaryRole`,
   `supportRole`, `agentCategory`, `classificationEvidence`, `isCrossModule`,
   `isRuntimeRelevant`, and `isCondensable`.
@@ -1424,7 +1485,8 @@ Arguments:
 
 - `app` string, optional. Application name or id.
 - `view` string, optional. View kind. Currently `component`.
-- `maxNodes` integer, optional. Maximum selected component nodes. Default `18`.
+- `maxNodes` integer, optional. Maximum selected component nodes. Default `500`.
+  About `20` gives a diagram that people can read; the most relevant components come first.
 - `includeExternalTypes` boolean, optional. Add the types of supplied libraries that the selected
   components use. Default `false`.
 

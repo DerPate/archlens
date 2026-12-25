@@ -62,12 +62,12 @@ public class AnsibleMerger {
     private void parseIniInventories(List<File> files, ArchitectureModel model) {
         Map<String, DeploymentEntry> groups = new LinkedHashMap<>();
         for (File file : files) {
-            parseIniInventory(file, groups);
+            parseIniInventory(file, groups, model);
         }
         model.deployments.addAll(groups.values());
     }
 
-    private void parseIniInventory(File f, Map<String, DeploymentEntry> groups) {
+    private void parseIniInventory(File f, Map<String, DeploymentEntry> groups, ArchitectureModel model) {
         if (!ReadBoundary.allows(f)) return;
         try {
             List<String> lines = Files.readAllLines(f.toPath());
@@ -95,6 +95,7 @@ public class AnsibleMerger {
                 }
             }
         } catch (Exception _) {
+            DeploymentMerger.reportUnreadable(f, model);
         }
     }
 
@@ -120,6 +121,7 @@ public class AnsibleMerger {
                 if (de != null) model.deployments.add(de);
             }
         } catch (Exception _) {
+            DeploymentMerger.reportUnreadable(f, model);
         }
     }
 

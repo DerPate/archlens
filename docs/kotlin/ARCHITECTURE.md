@@ -40,7 +40,7 @@ Implemented in M4 as [CallableId](../../src/main/java/dev/dominikbreu/archlens/m
 - `Symbol.callable` derives the identity from the declaration, never from the name used at a call, so aliases cannot create a second target.
 - `CALLS` edges carry `fromCallable` and `toCallable`, entrypoints `callable`. `GraphQuery.callersOf`, `calleesOf` and `callables` look them up exactly.
 - Data-flow, runtime-flow and use-case traversal compare identities where both sides are known and names otherwise. An unidentified call therefore still reaches every overload, as before.
-- Graph files are now `architecture-graph.v2.graphson`. A workspace that only has another version reports that `index_workspace` must run again. The old file is left in place.
+- Graph files carry a format version, `v3` since M9. A workspace that only has another version reports that `index_workspace` must run again. The old file is left in place.
 
 ## Data flow
 
@@ -53,7 +53,7 @@ Implemented in M4 as [CallableId](../../src/main/java/dev/dominikbreu/archlens/m
 
 Capture Java-only characterization tests before shared changes. Migrate Java registration and callable identity incrementally behind the shared contract before integrating the production Kotlin frontend. Compare Java results at each step and document intentional correctness changes.
 
-Check persisted graph schema compatibility explicitly. Invalidate incompatible disposable caches and tell the caller to reindex. `ModelCacheSchemaVersionTest` covers this against the former `architecture-graph.v1.graphson` format.
+Check persisted graph schema compatibility explicitly. Invalidate incompatible disposable caches and tell the caller to reindex. `ModelCacheSchemaVersionTest` covers this against the former `v1` and `v2` files.
 
 ## Distribution and performance
 

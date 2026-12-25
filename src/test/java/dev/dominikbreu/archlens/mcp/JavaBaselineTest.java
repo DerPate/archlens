@@ -148,7 +148,11 @@ class JavaBaselineTest {
 
     private static String normalize(String text, Path root) {
         return text.replace(root.toString(), "$ROOT")
-                .replaceAll("[0-9a-f]{16}-(?=" + root.getFileName() + ")", "HASH-");
+                .replaceAll("[0-9a-f]{16}-(?=" + root.getFileName() + ")", "HASH-")
+                .replaceAll("\\d{8}T\\d{6}Z-[0-9a-f]{8}", "SNAPSHOT")
+                .replaceAll("durationMillis=\\d+", "durationMillis=N")
+                .replaceAll("startedAt=[^,}]+", "startedAt=TIME")
+                .replace("archlens=" + McpServer.SERVER_VERSION, "archlens=VERSION");
     }
 
     private static void assertMatchesBaseline(String name, String actual) throws IOException {

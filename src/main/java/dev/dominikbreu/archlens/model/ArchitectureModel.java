@@ -72,6 +72,9 @@ public class ArchitectureModel {
     @JsonProperty("config_properties")
     public List<ConfigProperty> configProperties = new ArrayList<>();
 
+    /** How the indexing run went. */
+    public IndexReport report = new IndexReport();
+
     /** Problems of this indexing run that make the model incomplete, for the caller only. */
     public List<String> warnings = new ArrayList<>();
 

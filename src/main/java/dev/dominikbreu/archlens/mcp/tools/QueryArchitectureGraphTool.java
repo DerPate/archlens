@@ -529,6 +529,7 @@ public class QueryArchitectureGraphTool {
         }
         addDirectFilter(args, filters, "type");
         addDirectFilter(args, filters, "technology");
+        addDirectFilter(args, filters, "language");
         addDirectFilter(args, filters, "module");
         addDirectFilter(args, filters, "packageName");
         addDirectFilter(args, filters, "entrypointReachable");

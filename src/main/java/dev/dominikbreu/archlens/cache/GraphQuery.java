@@ -9,6 +9,7 @@ import dev.dominikbreu.archlens.model.DataFlowSink;
 import dev.dominikbreu.archlens.model.DataFlowStep;
 import dev.dominikbreu.archlens.model.Entrypoint;
 import dev.dominikbreu.archlens.model.EntrypointType;
+import dev.dominikbreu.archlens.model.IndexReport;
 import dev.dominikbreu.archlens.model.MessagingBroker;
 import dev.dominikbreu.archlens.model.SourceInfo;
 import dev.dominikbreu.archlens.model.ids.AppId;
@@ -18,6 +19,7 @@ import dev.dominikbreu.archlens.model.ids.DataFlowPathId;
 import dev.dominikbreu.archlens.model.ids.EntrypointId;
 import dev.dominikbreu.archlens.model.ids.GraphNodeId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -30,8 +32,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
 import org.apache.tinkerpop.gremlin.process.traversal.PBiPredicate;
@@ -41,6 +45,7 @@ import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
 import org.apache.tinkerpop.gremlin.structure.Direction;
 import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Read-only query API over the architecture graph.
@@ -86,7 +91,15 @@ public class GraphQuery {
     /** Guards all reads of {@link #store} against concurrent re-indexing. */
     private final ReentrantLock lock = new ReentrantLock();
 
+    /** Lists the snapshots of the graph's workspace; there are none if it was never stored. */
+    private final Supplier<List<ModelCache.Snapshot>> snapshots;
+
     GraphQuery(GraphStore store) {
+        this(store, List::of);
+    }
+
+    GraphQuery(GraphStore store, Supplier<List<ModelCache.Snapshot>> snapshots) {
+        this.snapshots = snapshots;
         this.store = store;
     }
 
@@ -1060,7 +1073,173 @@ public class GraphQuery {
         }
     }
 
+    /**
+     * How the graph came about. This is not part of the graph itself.
+     *
+     * @param snapshotId id of the snapshot, or {@code null} if it was never stored
+     * @param status {@code complete}, {@code partial} or {@code failed}
+     * @param startedAt when the run started, in ISO format, or {@code null}
+     * @param durationMillis time until publication
+     * @param stageMillis time per stage
+     * @param versions versions of the server and of the analyses
+     * @param classpathEntries number of supplied libraries
+     * @param coverage results per module and language
+     * @param diagnostics problems and notes
+     * @param limitations what the analysis does not do for the languages found
+     */
+    public record SnapshotReport(
+            String snapshotId,
+            String status,
+            String startedAt,
+            long durationMillis,
+            Map<String, Long> stageMillis,
+            Map<String, String> versions,
+            int classpathEntries,
+            List<Coverage> coverage,
+            List<Diagnostic> diagnostics,
+            List<String> limitations) {
+        private static final JsonMapper JSON = JsonMapper.builder().build();
+
+        /** Copies the collections. */
+        public SnapshotReport {
+            stageMillis = Collections.unmodifiableMap(new TreeMap<>(stageMillis));
+            versions = Collections.unmodifiableMap(new TreeMap<>(versions));
+            coverage = List.copyOf(coverage);
+            diagnostics = List.copyOf(diagnostics);
+            limitations = List.copyOf(limitations);
+        }
+
+        static SnapshotReport of(ArchitectureModel model) {
+            IndexReport report = model.report;
+            return new SnapshotReport(
+                    report.snapshotId,
+                    report.status(!model.components.isEmpty()).name().toLowerCase(Locale.ROOT),
+                    report.startedAt,
+                    report.durationMillis,
+                    report.stageMillis,
+                    report.versions,
+                    report.classpathEntries,
+                    report.coverage.stream().map(Coverage::of).toList(),
+                    report.diagnostics.stream().map(Diagnostic::of).toList(),
+                    report.limitations);
+        }
+
+        String toJson() {
+            return JSON.writeValueAsString(this);
+        }
+
+        static SnapshotReport fromJson(String json) {
+            return JSON.readValue(json, SnapshotReport.class);
+        }
+    }
+
+    /**
+     * What one language's files in one module contributed.
+     *
+     * @param module name of the module
+     * @param language language in lower case
+     * @param languageVersion version the build declares, or {@code null}
+     * @param discovered intended files
+     * @param parsed files that were processed completely
+     * @param failed files with a problem
+     * @param references uses by outcome ({@code resolved}, {@code inferred}, {@code ambiguous},
+     *     {@code unresolved}); empty if they are not counted for this language
+     */
+    public record Coverage(
+            String module,
+            String language,
+            String languageVersion,
+            int discovered,
+            int parsed,
+            int failed,
+            Map<String, Integer> references) {
+        /** Copies the counts. */
+        public Coverage {
+            references = Collections.unmodifiableMap(new LinkedHashMap<>(references));
+        }
+
+        private static Coverage of(IndexReport.Coverage from) {
+            Map<String, Integer> references = new LinkedHashMap<>();
+            if (from.references() != null) {
+                references.put("resolved", from.references().resolved());
+                references.put("inferred", from.references().inferred());
+                references.put("ambiguous", from.references().ambiguous());
+                references.put("unresolved", from.references().unresolved());
+            }
+            return new Coverage(
+                    from.module(),
+                    from.language(),
+                    from.languageVersion(),
+                    from.discovered(),
+                    from.parsed(),
+                    from.failed(),
+                    references);
+        }
+    }
+
+    /**
+     * Something worth knowing about the analysis.
+     *
+     * @param module name of the module, or {@code null} for the run as a whole
+     * @param language language in lower case, or {@code null}
+     * @param severity {@code error}, {@code warning} or {@code info}
+     * @param category short machine-readable category
+     * @param message explanation for people
+     * @param file affected file relative to its module, or {@code null}
+     * @param line affected line, or 0
+     */
+    public record Diagnostic(
+            String module, String language, String severity, String category, String message, String file, int line) {
+        private static Diagnostic of(IndexReport.Diagnostic from) {
+            return new Diagnostic(
+                    from.module(),
+                    from.language(),
+                    from.severity(),
+                    from.category(),
+                    from.message(),
+                    from.file(),
+                    from.line());
+        }
+    }
+
     // --- query methods ---
+
+    /**
+     * Returns how the graph came about.
+     *
+     * @return the report, or empty when nothing is indexed
+     */
+    public Optional<SnapshotReport> report() {
+        return Optional.ofNullable(store.report).map(SnapshotReport::fromJson);
+    }
+
+    /**
+     * Lists the snapshots that can be selected in the graph's workspace.
+     *
+     * @return at most one complete and one partial snapshot; queries get the first by default
+     * @throws java.io.UncheckedIOException if they cannot be determined
+     */
+    public List<ModelCache.Snapshot> retainedSnapshots() {
+        return snapshots.get();
+    }
+
+    /**
+     * Finds diagnostics of the indexing run.
+     *
+     * @param module exact module name, or {@code null} for any
+     * @param language language, or {@code null} for any
+     * @param severity {@code error}, {@code warning} or {@code info}, or {@code null} for any
+     * @param category exact category, or {@code null} for any
+     * @return matching diagnostics in the order they were found
+     */
+    public List<Diagnostic> diagnostics(String module, String language, String severity, String category) {
+        return report().map(SnapshotReport::diagnostics).orElse(List.of()).stream()
+                .filter(found -> module == null || module.equals(found.module()))
+                .filter(found -> language == null || language.equalsIgnoreCase(found.language()))
+                .filter(found -> severity == null || severity.equalsIgnoreCase(found.severity()))
+                .filter(found -> category == null || category.equalsIgnoreCase(found.category()))
+                .toList();
+    }
 
     /**
      * Returns per-label node and edge counts for the whole graph.

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.dominikbreu.archlens.cache.ModelCache;
 import dev.dominikbreu.archlens.extractor.ArchitectureExtractor;
+import dev.dominikbreu.archlens.extractor.IndexRun;
 import dev.dominikbreu.archlens.model.ArchitectureModel;
 import dev.dominikbreu.archlens.model.Component;
 import dev.dominikbreu.archlens.model.ComponentType;
@@ -17,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 class IndexWorkspaceToolTest {
 
     @Test
-    void failedIndexClearsPreviouslyActiveWorkspace(@TempDir Path tempDir) throws Exception {
+    void aFailedIndexKeepsThePreviousWorkspace(@TempDir Path tempDir) throws Exception {
         ModelCache cache = new ModelCache(tempDir.toString());
         cache.store(model("previous-workspace", "PreviousService"));
 
@@ -28,7 +29,9 @@ class IndexWorkspaceToolTest {
 
         assertThat(result.text()).contains("Error indexing workspace: boom");
         assertThat(result.error()).isTrue();
-        assertThat(cache.graph().isIndexed()).isFalse();
+        assertThat(cache.graph().findNodes("Component", "PreviousService", Map.of(), 10))
+                .hasSize(1);
+        assertThat(new ModelCache(tempDir.toString()).graph().isIndexed()).isTrue();
     }
 
     @Test
@@ -92,10 +95,11 @@ class IndexWorkspaceToolTest {
          *
          * @param projectPaths ignored
          * @param classpath ignored
+         * @param run ignored
          * @return the model
          */
         @Override
-        public ArchitectureModel extract(List<String> projectPaths, List<String> classpath) {
+        public ArchitectureModel extract(List<String> projectPaths, List<String> classpath, IndexRun run) {
             return model;
         }
     }
@@ -106,10 +110,11 @@ class IndexWorkspaceToolTest {
          *
          * @param projectPaths ignored
          * @param classpath ignored
+         * @param run ignored
          * @return never
          */
         @Override
-        public ArchitectureModel extract(List<String> projectPaths, List<String> classpath) {
+        public ArchitectureModel extract(List<String> projectPaths, List<String> classpath, IndexRun run) {
             throw new IllegalStateException("boom");
         }
     }
