@@ -70,3 +70,9 @@ On 2026-12-25 the [worker](../../experiments/kotlin-m0/README.md) scanned MQTT D
 | Linux-local copy under /tmp | 11.08 s | 202 | 130 |
 
 Maximum child RSS across both runs was approximately 557 MiB. The counts cover files and zero-parameter member targets found inside top-level functions. They do not measure total call coverage. These single observations exclude build detection, the parent JVM, projection and MCP. The original full-checkout timeout remains unexplained.
+
+## Repeated source scans with Kotlin 2.5.0
+
+Using the Windows-mounted production source directory from the earlier run, the isolated benchmark processed five requests in one JVM with a 512 MiB heap limit. Scan times were 26.05, 19.33, 19.62, 15.52 and 15.14 seconds. Heap after requested collection rose from 23.99 to 24.15 MiB. All five runs emitted 3,542 CALL lines and the JVM exited normally.
+
+These lines include unresolved call expressions inside top-level functions. The earlier worker count covered only selected resolved targets. These counts use different definitions. Concurrent diagnostic work also limits timing comparisons.

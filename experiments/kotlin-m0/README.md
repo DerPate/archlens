@@ -41,3 +41,22 @@ set -o pipefail
 java -Xmx512m -jar target/kotlin-m0.jar --worker "$SOURCE_ROOT" |
   awk -F '\t' '{ count[$1]++ } END { for (kind in count) print kind, count[kind] }'
 ```
+
+## Loader stress test
+
+After building both JARs, run from this directory on Linux with Java 25.
+
+```sh
+mkdir -p target/full/demo
+cp fixture/demo/* optional/demo/* target/full/demo/
+javac -d target AnalysisThread.java LifecycleStress.java
+timeout 150 java -Xmx512m -cp target:../../target/archlens.jar LifecycleStress "$PWD/target/full"
+```
+
+The test alternates complete and incomplete sources for 100 scans, then starts four more isolated runtimes for two scans each. It checks call targets, waits for each executor to terminate and tracks all five loaders with weak references. An assertion reports loaders still reachable after repeated collection requests. The JVM may retain soft references beyond that short window. Repeat with the following diagnostic policy to distinguish this behavior from persistent strong references.
+
+```sh
+timeout 150 java -XX:SoftRefLRUPolicyMSPerMB=0 -Xmx512m -cp target:../../target/archlens.jar LifecycleStress "$PWD/target/full"
+```
+
+Keep these GC settings in the test harness. The proposed server owns one runtime for its lifetime and closes it only at shutdown.

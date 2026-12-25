@@ -46,3 +46,19 @@ The [M0 prototype](IMPLEMENTATION_PLAN.md) must establish version compatibility,
 Using [JetBrains standalone artifacts](https://analysis-api.kotlinlang.org/topics/Standalone/) at 2.5.0, both the global disposal helper and the target executor shutdown method exist. The [embedded check](../../experiments/kotlin-m0/Integration.java) observed the pool open after two project disposals and verified termination within five seconds of closing the runtime. The host continued through graph persistence and reload. The process returned naturally.
 
 **F12 — Classpath check.** With the 2.5.0 probe, placing the ArchLens JAR first on the same classpath still triggered the missing Caffeine method from F9. Both the isolated platform-parent loader and nested worker passed the same mixed graph and MCP assertions in separate caches. See [ADR 0006](../adr/0006-kotlin-runtime-lifecycle.md).
+
+## Loader stress test
+
+**F13 — Retaining paths.** Diagnostic heap dumps of the synthetic fixture showed a reference from AWT AppContext to the first loader via contextClassLoader. Leaving the context loader alone still left IntelliJ InstalledThreadContext and MessageQueue instances in the host thread's thread-local map. The original host-thread approach retained both loaders in a two-runtime control even with aggressive soft-reference clearing.
+
+**F14 — Dedicated analysis thread.** The [stress test](../../experiments/kotlin-m0/README.md#loader-stress-test) used Java 25 with a 512 MiB heap. The revised adapter leaves the host context loader unchanged and ends the dedicated thread when its runtime closes. All 108 alternating fixture scans returned the expected Java targets and each of five executors terminated. Both embedded and worker integration tests still passed.
+
+| Measurement | Default soft-reference policy | Aggressive clearing in diagnostic JVM |
+| --- | ---: | ---: |
+| Heap after collection at scans 10 and 100 | 23.75 → 24.02 MiB | 23.34 → 23.15 MiB |
+| Live threads at scans 10 and 100 | 12 → 12 | 12 → 12 |
+| Closed loaders still reachable after five cycles | 5 | 0 |
+| Heap after final close | 51.17 MiB | 7.65 MiB |
+| Non-heap after final close | 353.19 MiB | 16.01 MiB |
+
+Default-policy prompt reclamation failed within the test window. The diagnostic run unloaded 50,882 classes. This shows reclamation is possible without proving immediate release under normal GC. Prefer a single server-lifetime runtime and avoid repeated loader creation. For deterministic resource release between runs, retain the worker option.

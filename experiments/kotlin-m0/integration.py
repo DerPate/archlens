@@ -66,10 +66,11 @@ def query(cache_env, cwd):
 
 
 with tempfile.TemporaryDirectory() as work:
-    subprocess.run(["javac", "-cp", server, "-d", work, root / "Integration.java"], check=True)
+    subprocess.run(["javac", "-cp", server, "-d", work, root / "AnalysisThread.java", root / "Integration.java"], check=True)
     shutil.copyfile(server, bundle)
     with zipfile.ZipFile(bundle, "a") as jar:
-        jar.write(Path(work) / "Integration.class", "Integration.class")
+        for name in ("Integration.class", "AnalysisThread.class"):
+            jar.write(Path(work) / name, name)
         jar.write(target / "kotlin-m0.jar", "worker/kotlin-m0.jar")
     for embedded in ("true", "false"):
         env = dict(os.environ, ARCHLENS_CACHE_DIR=str(Path(work) / ("cache-" + embedded)))

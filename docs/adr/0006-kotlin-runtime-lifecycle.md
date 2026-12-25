@@ -10,7 +10,7 @@ The original compiler and detekt combination left a non-daemon IntelliJ pool act
 
 ## Decision
 
-Use the [official standalone distribution](https://analysis-api.kotlinlang.org/topics/Standalone/) and give the Kotlin frontend exclusive ownership of an isolated runtime. Prefer testing an in-process class loader with the platform loader as parent. Load it lazily, restore the caller's context loader after use and exchange plain data across the boundary.
+Use the [official standalone distribution](https://analysis-api.kotlinlang.org/topics/Standalone/) and give the Kotlin frontend exclusive ownership of an isolated runtime. Prefer testing an in-process class loader with the platform loader as parent. Load it lazily on a dedicated analysis thread. Leave the host context class loader unchanged and exchange plain data across the boundary. Reuse the runtime across requests and end its thread after global cleanup. See [retention evidence](../kotlin/FACTS.md#loader-stress-test).
 
 Dispose each project in a finally block. Keep application services alive across scans. Once the owner stops accepting jobs and outstanding sessions finish, call `disposeGlobalStandaloneApplicationServices()` once before closing the loader. Never call System.exit from the frontend.
 

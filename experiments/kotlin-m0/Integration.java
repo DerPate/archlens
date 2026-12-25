@@ -94,7 +94,15 @@ final class Integration extends ArchitectureExtractor {
         Path jar = Files.createTempFile("kotlin-worker", ".jar");
         try (var nested = Integration.class.getResourceAsStream("/worker/kotlin-m0.jar")) {
             Files.copy(nested, jar, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            if (Boolean.getBoolean("probe.embedded")) return embedded(jar, root);
+            if (Boolean.getBoolean("probe.embedded")) {
+                try {
+                    return AnalysisThread.run(() -> embedded(jar, root));
+                } catch (InterruptedException interrupted) {
+                    throw interrupted;
+                } catch (Exception failure) {
+                    throw new java.io.IOException("Isolated analysis failed", failure);
+                }
+            }
             var process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                     "-Xmx512m", "-cp", jar.toString(), "Probe", "--worker", root.toString())
                     .redirectError(ProcessBuilder.Redirect.INHERIT)
@@ -114,12 +122,9 @@ final class Integration extends ArchitectureExtractor {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<String> embedded(Path jar, Path root) throws java.io.IOException {
-        var thread = Thread.currentThread();
-        var original = thread.getContextClassLoader();
+    private static List<String> embedded(Path jar, Path root) throws Exception {
         try (var loader = new java.net.URLClassLoader(
                 new java.net.URL[] {jar.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
-            thread.setContextClassLoader(loader);
             Object probe = loader.loadClass("Probe").getConstructor().newInstance();
             List<String> facts;
             java.util.concurrent.ExecutorService pool;
@@ -139,10 +144,6 @@ final class Integration extends ArchitectureExtractor {
             }
             System.out.println("Embedded executor terminated, host still running");
             return facts;
-        } catch (Exception failure) {
-            throw new java.io.IOException("Isolated analysis failed", failure);
-        } finally {
-            thread.setContextClassLoader(original);
         }
     }
 }
