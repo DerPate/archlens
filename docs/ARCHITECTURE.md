@@ -36,6 +36,15 @@ that Java code calls, for `CallGraphExtractor`. `WorkspaceSymbols` resolves name
 one identity. See
 [Standby Kotlin JVM](kotlin/ARCHITECTURE.md#standby-kotlin-jvm).
 
+## Index Publication
+
+`IndexWorkspaceTool` drives a run, which `extractor/IndexRun` lets a client watch and cancel. `ModelCache`
+publishes the result through `SnapshotStore`: the graph file is written and checked before a manifest names it.
+Each workspace retains its latest complete and its latest partial snapshot. `RunCoverage` turns the frontends'
+results into the report stored with the graph, which `GraphQuery.report()` and `diagnostics(...)` return.
+`mcp/ToolCalls` connects the client's cancellation with the call it means. See
+[Index publication](kotlin/INDEXING_LIFECYCLE.md).
+
 ## Diagram Templates
 
 `renderer/` prepares presentation data for Mermaid (including its C4 dialect) and LikeC4.

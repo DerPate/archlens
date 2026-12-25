@@ -1,6 +1,6 @@
 # MQTT Discover acceptance record
 
-[Kotlin indexing](../KOTLIN_INDEXING.md) · Design target
+[Kotlin indexing](../KOTLIN_INDEXING.md) · First release checks passed in M10
 
 ## Assessment workspaces
 
@@ -54,7 +54,7 @@ Pass the absolute checkout or snapshot directory in the paths array of index_wor
 | trace_data_flow | M13 — Outbound publish reaches client.publish at line 168 in HiveMq5Connection.kt. Check MQTT 3 separately |
 | render_architecture_view | A usable architecture diagram backed by graph queries |
 
-These are acceptance targets. Only the baseline above has been measured. Record the next run's revision, elapsed time, file counts, graph counts and unresolved cases here.
+The checks due by M10 pass, see [M10](#m10-release-gate). `scripts/check-kotlin-acceptance.py` runs them.
 
 ## Run record
 
@@ -109,3 +109,36 @@ On 2026-12-25 the packaged server indexed the Windows-mounted checkout at `92c3b
 | --- | ---: | ---: | ---: |
 | Second call | 23.1 s | 335 MiB | 796 MiB |
 | Third call | 21.9 s | 336 MiB | 855 MiB |
+
+## M10 release gate
+
+On 2026-12-25 the packaged server passed every check due by M10 against `92c3b57`, before and after a restart. The Linux-local copy came from `git archive`. The checkout was only read.
+
+```sh
+python3 scripts/check-kotlin-acceptance.py target/archlens.jar /mnt/c/Users/domin/git/mqtt-discover
+python3 scripts/check-kotlin-acceptance.py target/archlens.jar "$snapshot" kotlinx-coroutines-core-jvm-1.11.0.jar
+```
+
+| Measurement | Windows mount | Linux-local | Linux-local with coroutines |
+| --- | ---: | ---: | ---: |
+| First index, including worker start | 47.9 s | 26.7 s | 30.5 s |
+| Second index | 30.2 s | 11.5 s | 13.9 s |
+| Of it, analyzing Kotlin | 23.0 s | 10.0 s | 12.3 s |
+| Of it, finding sources | 4.1 s | 0.02 s | 0.03 s |
+| Kotlin files processed | 202 of 202 | 202 of 202 | 202 of 202 |
+| Components / nodes / edges | 572 / 615 / 6,560 | 572 / 615 / 6,560 | 572 / 638 / 6,754 |
+| References resolved | 22,096 | 22,096 | 23,178 |
+| Inferred / ambiguous / unresolved | 231 / 477 / 5,817 | 231 / 477 / 5,817 | 204 / 393 / 4,906 |
+| Server / worker RSS after the second index | 520 / 944 MiB | 500 / 892 MiB | 760 / 912 MiB |
+
+Storage changes the time but not the graph. Each figure is one run.
+
+### Residual risks
+
+- A client that gives a call less than about a minute can time out on the first index of a project of this size on a Windows mount. Progress is reported, but not every client extends its limit. A second call is faster, because the worker is then running.
+- `render_architecture_view` shows up to 500 components by default. For this project that is a diagram of 2,940 lines. `maxNodes: 18` gave a readable one.
+- About a fifth of the references stay unresolved without libraries, mostly Compose and HiveMQ. Calls through them are missing from the graph, and `get_index_diagnostics` reports the count.
+- The [worker budgets of M6](COMPATIBILITY.md#m10-check-against-the-worker-budgets) are exceeded.
+- Only Linux under WSL2 was tested. The server has not been run natively on Windows or macOS.
+- MCP clients were simulated at protocol level for four protocol versions. No third-party client was driven.
+- The worker's dependencies are not covered by Dependabot, the dependency check or the SBOM of the main build.

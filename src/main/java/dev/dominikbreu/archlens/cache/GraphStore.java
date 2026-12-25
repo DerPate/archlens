@@ -1,9 +1,11 @@
 package dev.dominikbreu.archlens.cache;
 
 import dev.dominikbreu.archlens.model.ids.GraphNodeId;
-import java.io.ByteArrayInputStream;
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -73,32 +75,29 @@ class GraphStore {
         report = null;
     }
 
-    String serializeGraphSON() throws Exception {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        if (report != null) out.writeBytes((REPORT_MARK + report + "\n").getBytes(StandardCharsets.UTF_8));
+    /** Writes the report and the graph. The stream stays open. */
+    void writeTo(OutputStream out) throws IOException {
+        if (report != null) out.write((REPORT_MARK + report + "\n").getBytes(StandardCharsets.UTF_8));
         graph.io(GraphSONIo.build(GraphSONVersion.V3_0)).writer().create().writeGraph(out, graph);
-        return out.toString(StandardCharsets.UTF_8);
     }
 
-    void loadFrom(String graphSON) throws Exception {
+    /** Replaces the content with what {@link #writeTo} wrote. */
+    void readFrom(InputStream source) throws IOException {
         clear();
-        String nodes = graphSON;
-        if (!graphSON.isEmpty() && graphSON.charAt(0) == REPORT_MARK) {
-            int end = graphSON.indexOf('\n');
-            if (end < 0) throw new IOException("the file ends inside the report");
-            report = graphSON.substring(1, end);
-            nodes = graphSON.substring(end + 1);
+        InputStream in = new BufferedInputStream(source, 1 << 16);
+        in.mark(1);
+        if (in.read() == REPORT_MARK) {
+            ByteArrayOutputStream line = new ByteArrayOutputStream();
+            for (int next; (next = in.read()) != '\n'; line.write(next)) {
+                if (next < 0) throw new IOException("the file ends inside the report");
+            }
+            report = line.toString(StandardCharsets.UTF_8);
+        } else {
+            in.reset();
         }
-        ByteArrayInputStream in = new ByteArrayInputStream(nodes.getBytes(StandardCharsets.UTF_8));
         graph.io(GraphSONIo.build(GraphSONVersion.V3_0)).reader().create().readGraph(in, graph);
         g = graph.traversal();
         graph.vertices().forEachRemaining(v -> verticesById.put(GraphNodeId.of(v.id().toString()), v));
         projected = true;
-    }
-
-    static GraphStore deserializeGraphSON(String json) throws Exception {
-        GraphStore store = new GraphStore();
-        store.loadFrom(json);
-        return store;
     }
 }

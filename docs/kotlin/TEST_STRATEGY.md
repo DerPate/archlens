@@ -1,6 +1,6 @@
 # Kotlin indexing test strategy
 
-[Kotlin indexing](../KOTLIN_INDEXING.md) · Design target
+[Kotlin indexing](../KOTLIN_INDEXING.md) · Implemented through M10
 
 ## Regression baseline
 

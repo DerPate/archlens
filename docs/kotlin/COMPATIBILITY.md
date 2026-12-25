@@ -1,8 +1,8 @@
 # Kotlin compatibility and capability matrix
 
-[Kotlin indexing](../KOTLIN_INDEXING.md) · Design target
+[Kotlin indexing](../KOTLIN_INDEXING.md) · Tested through M10
 
-No production Kotlin version range has been verified yet. The [Java baseline](#m1-java-baseline-on-2026-12-25) sets the regression limits for Java indexing. MQTT Discover's reported Kotlin version and JVM target describe one acceptance project. Record exact passing versions and failed combinations before claiming a range.
+The [M10 record](#m10-tested-combinations) lists the tested Kotlin versions, layouts and libraries. The [Java baseline](#m1-java-baseline-on-2026-12-25) sets the regression limits for Java indexing. MQTT Discover's reported Kotlin version and JVM target describe one acceptance project.
 
 ## Environment checks
 
@@ -17,7 +17,7 @@ No production Kotlin version range has been verified yet. The [Java baseline](#m
 
 ## Capability targets
 
-Java entries describe the existing broad capability. M1 captures the exact behavior. Kotlin milestones are planned gates. Update this table and MCP diagnostic limitations together as evidence becomes available.
+Java entries describe the existing broad capability. M1 captures the exact behavior. Kotlin entries without "Implemented" are planned. Update this table and MCP diagnostic limitations together as evidence becomes available.
 
 | Capability | Java baseline | Kotlin target |
 | --- | --- | --- |
@@ -27,7 +27,8 @@ Java entries describe the existing broad capability. M1 captures the exact behav
 | Types of supplied libraries | Not recognized | Implemented in M7 |
 | Basic invocation graph | Existing, without static, constructor and local-variable calls between Java types | Implemented in M8 |
 | Cross-language calls | Java to Kotlin implemented in M8 | Kotlin to Java implemented in M8 |
-| Coverage reporting | Planned M9–M10 | M9–M10 |
+| Framework entrypoints, persistence, messaging, transactions | Existing | Not planned before M13, which covers Compose and HiveMQ only |
+| Coverage reporting | Files implemented in M9, references not counted | Implemented in M9 |
 | Object and data flow | Existing | M11 |
 | Coroutine and Flow semantics | Outside Java language scope | M12 |
 | Compose and HiveMQ detectors | Share applicable rules when implemented | M13 |
@@ -152,3 +153,52 @@ Measured once on 2026-12-25 with [benchmark-kotlin-indexing.py](../../scripts/be
 Memory and threads level off after about ten jobs, so the worker is not recycled by job count. It ends after ten idle minutes, because the memory it holds is compiler code and metadata that a collection cannot free. The next job then takes as long as a first one.
 
 The worker uses G1 with periodic collection. With the serial collector the same input peaked at 1,887 MiB for both processes and the worker held 792 MiB when idle, at the same speed.
+
+## M10 tested combinations
+
+Tested on 2026-12-25 with the packaged server on Linux under WSL2, Java 25 and the Kotlin compiler 2.5.0. [PackagedCompatibilityIT](../../src/test/java/dev/dominikbreu/archlens/mcp/PackagedCompatibilityIT.java) repeats all of it except the real libraries. Each case indexes a Java controller, a Kotlin service and a Java repository and expects the same two calls.
+
+| Dimension | Tested | Result |
+| --- | --- | --- |
+| Declared language version | 2.2, 2.3, 2.4, 2.5, 2.6 | Used as declared |
+| | 1.4, 1.8, 1.9, 2.0, 2.1 | Analyzed as 2.2, with an `info` diagnostic. Code that only an older compiler accepts may be misread |
+| | 3.0 | Analyzed as the newest stable version, with an `info` diagnostic |
+| Layout | Gradle Kotlin DSL with `kotlin("jvm")` and with a catalog alias, Gradle Groovy DSL, Maven, Kotlin in `src/main/java`, Java in `src/main/kotlin`, no build file, Gradle and Maven with several modules | Same graph |
+| Library class files | Java 8, 11, 17, 21 and 25, each as JAR and as directory | Types recognized |
+| Real Kotlin library | kotlinx-coroutines-core-jvm 1.11.0 | `CoroutineScope` recognized in MQTT Discover |
+| No library | | Status `complete`; types of libraries stay unresolved |
+| MCP protocol | 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25 | Text and earlier fields unchanged |
+
+The JVM target a build declares has no influence, because no bytecode is generated. A library compiled for a newer Java version than 25 has not been tested.
+
+### M10 check against the Java limits
+
+Same machine and procedure as M1. Medians with ranges. All are within the limits.
+
+| Measurement | M1 | M10 | Limit |
+| --- | ---: | ---: | ---: |
+| Startup | 0.71 s | 0.65 s (0.64–0.69) | 1.0 s |
+| Cold index | 9.50 s | 9.35 s (9.34–9.57) | 11.0 s |
+| Warm index | 5.30 s | 5.27 s (4.71–5.81) | 6.4 s |
+| Peak heap | 385 MiB | 379 MiB (363–396) | 512 MiB |
+| Peak RSS | 743 MiB | 843 MiB (813–886) | 900 MiB |
+
+### M10 check against the worker budgets
+
+**The M6 budgets are not all met.** M6 only read declarations. Since M7 and M8 the worker also resolves the code of every function, 12,200 references in the measured module. That takes 1.96 s of a warm job of about 2.3 s; linking takes 0.13 s.
+
+| Measurement | M6 | M10 | M6 budget | Proposed budget |
+| --- | ---: | ---: | ---: | ---: |
+| JAR size | 126.4 MB | 126.5 MB | 135 MB | 135 MB |
+| Server startup, no worker | 0.66 s | 0.67 s | 1.0 s | 1.0 s |
+| First job, including worker start | 12.5 s | 14.8–15.8 s | **15 s** | 19 s |
+| Second job | 4.2 s | 5.0–5.6 s | **5.5 s** | 6.5 s |
+| Jobs 11–100, median / 95th percentile | 1.37 / 1.56 s | 2.28 / 2.46 s | **1.8 / 2.2 s** | 2.9 / 3.1 s |
+| Peak RSS of both processes | 1,252 MiB | 1,551 MiB | **1,500 MiB** | 1,850 MiB |
+| Worker RSS after job 100 / idle | 683 / 659 MiB | 683 / 685 MiB | 850 / 800 MiB | unchanged |
+| Retained heap, server / worker | 21.6 / 20.5 MiB | 26.2 / 20.7 MiB | 40 / 40 MiB | unchanged |
+| Threads after job 100, server / worker | 47 / 47 | 47 / 47 | 60 / 60 | unchanged |
+| Three servers, slowest first job | 19.1 s | 24.1–25.2 s | **25 s** | 30 s |
+| Three servers, summed RSS | 2,658 MiB | 3,350–3,478 MiB | **3,300 MiB** | 4,100 MiB |
+
+Bold budgets were exceeded in at least one run. The proposed ones allow about 20% above the highest observation and need the maintainer's consent. Memory and threads still level off after ten jobs, so nothing accumulates. The long run came from the build before graphs were streamed to disk. Ranges include three shorter runs, two of them with streaming, which made no clear difference to memory. Analyzing files in parallel could shorten jobs. It was not tried, because concurrent use of the standalone Analysis API has not been verified here.

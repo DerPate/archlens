@@ -121,7 +121,7 @@ Every tool is available through both MCP and the terminal dashboard.
 
 ### Discover
 
-- `index_workspace` — analyze one or more Java or Kotlin/JVM project roots (Kotlin: components, main functions, dependencies and calls so far)
+- `index_workspace` — analyze one or more Java or Kotlin/JVM project roots (see [Kotlin support](#kotlin-support))
 - `get_index_diagnostics` — see how complete the graph is, what failed, and what the analysis does not cover
 - `list_apps` — list applications, modules, packaging, and graph counts
 - `find_entrypoints` — find architectural entrypoints with combinable filters
@@ -188,6 +188,22 @@ Mermaid rendering uses broadly compatible flowcharts by default. Set
 
 Component, entrypoint, and dependency IDs are stable bare strings shared across all tools. Re-run
 `index_workspace` after source changes or when upgrading from an older cache format.
+
+## Kotlin Support
+
+ArchLens indexes Kotlin/JVM sources next to Java, in one graph. It finds components, main functions,
+dependencies and calls, including calls between the two languages. Compiler and analysis are part of the JAR
+and start only if a workspace has Kotlin sources.
+
+- Kotlin 2.2 to 2.6 is analyzed as declared, older code as 2.2. See the
+  [tested combinations](docs/kotlin/COMPATIBILITY.md#m10-tested-combinations).
+- Framework entrypoints, persistence, messaging and data flow are found in Java code only.
+- Types of libraries are recognized if you pass the JARs as `classpath`. ArchLens never runs your build.
+- Multiplatform, Android build variants and custom Gradle source sets are not supported.
+- The first Kotlin index of a session starts a second JVM. It takes 15 to 50 seconds, depending on the size of
+  the project and its storage, and needs up to about 950 MB more memory until ten minutes after the last one.
+
+`get_index_diagnostics` lists what was covered and what was not.
 
 ## How It Works
 

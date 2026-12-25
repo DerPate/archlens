@@ -86,7 +86,7 @@ class Server:
     """One server process, driven one request at a time as AGENTS.md requires."""
 
     def __init__(self, jar, directory, options=()):
-        directory.mkdir()
+        directory.mkdir(exist_ok=True)
         started = time.monotonic()
         self.errors = open(directory / "stderr.log", "w")
         self.process = subprocess.Popen(

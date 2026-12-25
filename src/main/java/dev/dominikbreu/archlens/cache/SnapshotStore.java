@@ -1,7 +1,10 @@
 package dev.dominikbreu.archlens.cache;
 
+import java.io.BufferedOutputStream;
 import java.io.IOException;
-import java.nio.ByteBuffer;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
@@ -80,6 +83,12 @@ final class SnapshotStore {
         }
     }
 
+    /** Something that can be written to a file. */
+    @FunctionalInterface
+    private interface Content {
+        void writeTo(OutputStream out) throws IOException;
+    }
+
     private final Path directory;
 
     /**
@@ -134,9 +143,12 @@ final class SnapshotStore {
 
     private static void writeAndValidate(Path staged, GraphStore graph, Consumer<Step> observer) throws IOException {
         try {
-            write(staged, graph.serializeGraphSON());
+            write(staged, graph::writeTo);
             observer.accept(Step.WRITTEN);
-            GraphStore stored = GraphStore.deserializeGraphSON(Files.readString(staged));
+            GraphStore stored = new GraphStore();
+            try (InputStream in = Files.newInputStream(staged)) {
+                stored.readFrom(in);
+            }
             if (stored.vertexCount() != graph.vertexCount()
                     || stored.edgeCount() != graph.edgeCount()
                     || !Objects.equals(stored.report, graph.report)) {
@@ -213,7 +225,9 @@ final class SnapshotStore {
      */
     boolean load(String id, GraphStore target) throws IOException {
         try {
-            target.loadFrom(Files.readString(file(id)));
+            try (InputStream in = Files.newInputStream(file(id))) {
+                target.readFrom(in);
+            }
             return true;
         } catch (NoSuchFileException _) {
             return false;
@@ -264,7 +278,7 @@ final class SnapshotStore {
     static void replace(Path file, String content) throws IOException {
         Path next = Files.createTempFile(Objects.requireNonNull(file.getParent()), STAGING_PREFIX, null);
         try {
-            write(next, content);
+            write(next, out -> out.write(content.getBytes(StandardCharsets.UTF_8)));
             try {
                 Files.move(next, file, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException _) {
@@ -276,11 +290,12 @@ final class SnapshotStore {
     }
 
     /** Writes a file and waits until it is on the disk, so that a later rename cannot overtake it. */
-    private static void write(Path file, String content) throws IOException {
+    private static void write(Path file, Content content) throws IOException {
         try (FileChannel channel = FileChannel.open(
                 file, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
-            ByteBuffer bytes = ByteBuffer.wrap(content.getBytes(StandardCharsets.UTF_8));
-            while (bytes.hasRemaining()) channel.write(bytes);
+            OutputStream out = new BufferedOutputStream(Channels.newOutputStream(channel), 1 << 16);
+            content.writeTo(out);
+            out.flush();
             channel.force(true);
         }
     }

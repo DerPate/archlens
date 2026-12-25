@@ -10,7 +10,7 @@
 
 **Spec** — [Feature scope](../KOTLIN_INDEXING.md) · [Architecture](ARCHITECTURE.md) · [Decisions](../adr/README.md) · [Glossary](../../GLOSSARY.md)
 
-**Continue with M10.** M0 established feasibility at `b30eb1e`. Production indexing covers Java and, since M8, Kotlin declarations, dependencies and calls. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
+**M1–M10 are implemented. Decide on the [worker budgets](COMPATIBILITY.md#m10-check-against-the-worker-budgets) before releasing, then continue with M11.** M0 established feasibility at `b30eb1e`. Production indexing covers Java and, since M8, Kotlin declarations, dependencies and calls. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
 
 ## Global constraints
 
@@ -128,9 +128,13 @@ Evidence — `SnapshotPublicationTest`, `IndexCoverageTest`, `ToolCallsTest`, `K
 
 ## M10 — first release gate
 
-- [ ] Run the [test matrix](TEST_STRATEGY.md) and [live acceptance procedure](ACCEPTANCE.md) against the packaged server. Exercise existing and new MCP clients. Verify diagrams, graph reload and mixed queries through the normal tool path.
-- [ ] Record tested Kotlin language versions, JVM targets, build layouts and classpath combinations. Compare Java results with M1 and resource measurements with M6. Measure MQTT Discover on the Windows mount and Linux-local storage separately.
-- [ ] Update shipped documentation, known limitations and the capability matrix. Record failures and residual risks with revision and reproduction steps.
+- [x] Run the [test matrix](TEST_STRATEGY.md) and [live acceptance procedure](ACCEPTANCE.md) against the packaged server. Exercise existing and new MCP clients. Verify diagrams, graph reload and mixed queries through the normal tool path.
+- [x] Record tested Kotlin language versions, JVM targets, build layouts and classpath combinations. Compare Java results with M1 and resource measurements with M6. Measure MQTT Discover on the Windows mount and Linux-local storage separately.
+- [x] Update shipped documentation, known limitations and the capability matrix. Record failures and residual risks with revision and reproduction steps.
+
+Evidence — `PackagedCompatibilityIT`, [tested combinations and budgets](COMPATIBILITY.md#m10-tested-combinations), [live run and residual risks](ACCEPTANCE.md#m10-release-gate).
+
+**Open** — The worker exceeds four kinds of M6 budgets (first and later jobs, combined memory, three servers), because it now resolves function bodies. The release waits for a decision on the [proposed budgets](COMPATIBILITY.md#m10-check-against-the-worker-budgets).
 
 **Release only when** all M1–M10 checks pass, measured budgets are met and the normal distribution works independently of the experiment. No production support claim follows from M0 alone.
 

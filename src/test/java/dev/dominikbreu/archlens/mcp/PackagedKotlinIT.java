@@ -2,19 +2,13 @@ package dev.dominikbreu.archlens.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.stream.Stream;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,13 +17,10 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /** Kotlin indexing through the packaged server, run from a directory that contains nothing else. */
 @Timeout(120)
 class PackagedKotlinIT {
-    private static final JsonMapper JSON = JsonMapper.builder().build();
-
     @TempDir
     Path temp;
 
@@ -62,7 +53,7 @@ class PackagedKotlinIT {
         write(shop, "src/test/kotlin/app/MainTest.kt", "package app\nclass MainTest\nfun main() {}");
 
         String indexed;
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             indexed = server.index(shop);
             assertThat(server.components()).containsExactly("app.Load.kt:1", "app.Main.kt:1", "app.Pricing:3");
         }
@@ -70,7 +61,7 @@ class PackagedKotlinIT {
         // The worker's private copy goes with the server.
         assertThat(files).isEmptyDirectory();
 
-        try (Server restarted = new Server()) {
+        try (PackagedServer restarted = new PackagedServer(temp)) {
             assertThat(restarted.components()).containsExactly("app.Load.kt:1", "app.Main.kt:1", "app.Pricing:3");
             assertThat(restarted.mains()).containsExactly("app.Load.kt:2 false", "app.Main.kt:7 true");
             // Queries do not need the compiler.
@@ -90,7 +81,7 @@ class PackagedKotlinIT {
         Path java = temp.resolve("java");
         write(java, "src/main/java/p/Service.java", "package p; class Service {}");
 
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             server.index(a);
             assertThat(server.components()).containsExactly("p.OnlyInA:3", "p.Removed:2", "p.Service:2");
             List<Long> worker = server.workers();
@@ -118,7 +109,7 @@ class PackagedKotlinIT {
         write(java, "src/main/java/p/Service.java", "package p; class Service {}");
         write(java, "src/test/kotlin/p/ServiceTest.kt", "package p\nclass ServiceTest");
 
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             server.index(java);
             assertThat(server.components()).containsExactly("p.Service:1");
             assertThat(server.workers()).isEmpty();
@@ -134,7 +125,7 @@ class PackagedKotlinIT {
         write(app, "src/main/kotlin/p/Main.kt", "package p\nimport lib.Lib\nfun main() = Lib.nothing()");
         write(app, "src/main/kotlin/p/Main2.kt", "package p2\nfun main() = Unit");
 
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             server.index(app);
             assertThat(server.mains()).containsExactly("p2.Main2.kt:2 false");
             server.index(List.of(library.toString()), app);
@@ -166,7 +157,7 @@ class PackagedKotlinIT {
                 }
                 """);
 
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             server.index(app);
             assertThat(server.dependencies("p.SubscriptionManager"))
                     .contains("ConnectionManager")
@@ -181,10 +172,10 @@ class PackagedKotlinIT {
     @ParameterizedTest
     @ValueSource(strings = {"equivalent-java", "equivalent-kotlin", "equivalent-mixed"})
     void equivalentApplicationsHaveTheSameRolesAndCalls(String project) throws Exception {
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             server.index(Path.of("src/test/resources/testprojects", project).toAbsolutePath());
         }
-        try (Server restarted = new Server()) {
+        try (PackagedServer restarted = new PackagedServer(temp)) {
             assertThat(restarted.roles())
                     .containsExactly(
                             "com.example.NotificationClient HTTP_CLIENT",
@@ -244,10 +235,10 @@ class PackagedKotlinIT {
                 }
                 """);
 
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             server.index(app);
         }
-        try (Server restarted = new Server()) {
+        try (PackagedServer restarted = new PackagedServer(temp)) {
             assertThat(restarted.calls())
                     .contains(
                             "Launcher#main(String[]) -> Start.kt#begin(CharSequence,Int)",
@@ -297,7 +288,7 @@ class PackagedKotlinIT {
                 }
                 """);
 
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             server.index(app);
             assertThat(server.calls())
                     .containsExactly(
@@ -312,7 +303,7 @@ class PackagedKotlinIT {
         Path a = temp.resolve("a");
         write(a, "src/main/kotlin/p/A.kt", "package p\nclass A");
 
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             server.index(a);
             ProcessHandle worker = ProcessHandle.of(server.workers().getFirst()).orElseThrow();
             worker.destroyForcibly();
@@ -329,7 +320,7 @@ class PackagedKotlinIT {
         Path a = temp.resolve("a");
         write(a, "src/main/kotlin/p/A.kt", "package p\nclass A");
 
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             server.index(a);
             ProcessHandle worker = ProcessHandle.of(server.workers().getFirst()).orElseThrow();
             assertThat(files).isNotEmptyDirectory();
@@ -347,7 +338,7 @@ class PackagedKotlinIT {
         write(app, "src/main/kotlin/p/A.kt", "package p\nclass A");
         write(app, "src/main/java/p/B.java", "package p; public class B {}");
         JsonNode complete;
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             complete = server.run(app);
         }
         assertThat(complete.path("status").asString()).isEqualTo("complete");
@@ -355,7 +346,7 @@ class PackagedKotlinIT {
 
         write(app, "src/main/kotlin/p/A.kt", "package p\nclass A\nclass C\nfun broken( {");
         JsonNode partial;
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             partial = server.run(app);
             assertThat(server.components()).containsExactly("p.A:2", "p.B:1");
         }
@@ -365,10 +356,10 @@ class PackagedKotlinIT {
 
         write(app, "src/main/java/p/B.java", "package p; public class B { void");
         JsonNode second;
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             second = server.run(app);
         }
-        try (Server restarted = new Server()) {
+        try (PackagedServer restarted = new PackagedServer(temp)) {
             assertThat(restarted.components()).containsExactly("p.A:2", "p.B:1");
             String replaced = partial.path("snapshotId").asString();
             assertThat(restarted
@@ -391,7 +382,7 @@ class PackagedKotlinIT {
 
         write(app, "src/main/kotlin/p/A.kt", "package p\nclass A\nclass D(val x: missing.Library)");
         write(app, "src/main/java/p/B.java", "package p; public class B {}");
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             JsonNode last = server.run(app);
             // Something unresolved alone does not make a result partial.
             assertThat(last.path("status").asString()).isEqualTo("complete");
@@ -404,7 +395,7 @@ class PackagedKotlinIT {
     void aCancelledRunIsNotAnsweredAndChangesNothing() throws Exception {
         Path app = temp.resolve("app");
         write(app, "src/main/kotlin/p/A.kt", "package p\nclass A");
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             server.index(app);
             write(app, "src/main/kotlin/p/A.kt", "package p\nclass Changed");
             List<Long> worker = server.workers();
@@ -426,7 +417,7 @@ class PackagedKotlinIT {
         Path app = temp.resolve("app");
         write(app, "src/main/kotlin/p/A.kt", "package p\nclass A");
         write(app, "src/main/java/p/B.java", "package p; public class B {}");
-        try (Server server = new Server()) {
+        try (PackagedServer server = new PackagedServer(temp)) {
             server.start(app);
             server.awaitProgress("Analyzing");
             // One that dies before the job is sent is replaced, so this goes on until the run is over.
@@ -469,205 +460,5 @@ class PackagedKotlinIT {
         Path file = root.resolve(path);
         Files.createDirectories(file.getParent());
         Files.writeString(file, content);
-    }
-
-    /** A client of one packaged server process. */
-    private final class Server implements AutoCloseable {
-        private final Process process;
-        private final BufferedReader replies;
-        private final OutputStream requests;
-        private int id;
-
-        private Server() throws IOException {
-            ProcessBuilder builder = new ProcessBuilder(
-                    Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                    "-Djava.io.tmpdir=" + files,
-                    "-jar",
-                    System.getProperty("archlens.jar"));
-            builder.directory(temp.resolve("run").toFile());
-            builder.environment()
-                    .put("ARCHLENS_CACHE_DIR", temp.resolve("cache").toString());
-            builder.redirectError(temp.resolve("stderr.log").toFile());
-            process = builder.start();
-            replies = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
-            requests = process.getOutputStream();
-            request(
-                    "initialize",
-                    Map.of(
-                            "protocolVersion",
-                            "2025-11-25",
-                            "capabilities",
-                            Map.of(),
-                            "clientInfo",
-                            Map.of("name", "test", "version", "1")));
-            send(Map.of("jsonrpc", "2.0", "method", "notifications/initialized", "params", Map.of()));
-        }
-
-        /** Indexes and returns the structured result. */
-        private JsonNode run(Path project) throws IOException {
-            return tool("index_workspace", Map.of("paths", List.of(project.toString())))
-                    .path("structuredContent");
-        }
-
-        /** Starts indexing with progress and returns the request's id without waiting. */
-        private int start(Path project) throws IOException {
-            Map<String, Object> params = Map.of(
-                    "name",
-                    "index_workspace",
-                    "arguments",
-                    Map.of("paths", List.of(project.toString())),
-                    "_meta",
-                    Map.of("progressToken", "index"));
-            send(Map.of("jsonrpc", "2.0", "id", ++id, "method", "tools/call", "params", params));
-            return id;
-        }
-
-        private void cancel(int request) throws IOException {
-            send(Map.of(
-                    "jsonrpc",
-                    "2.0",
-                    "method",
-                    "notifications/cancelled",
-                    "params",
-                    Map.of("requestId", request, "reason", "test")));
-        }
-
-        /** Waits for a progress message and returns its progress. */
-        private double awaitProgress(String message) throws IOException {
-            while (true) {
-                JsonNode received = JSON.readTree(replies.readLine());
-                assertThat(received.path("method").asString()).isEqualTo("notifications/progress");
-                JsonNode progress = received.path("params");
-                assertThat(progress.path("progressToken").asString()).isEqualTo("index");
-                if (progress.path("message").asString().startsWith(message)) {
-                    return progress.path("progress").asDouble();
-                }
-            }
-        }
-
-        private String index(Path project) throws IOException {
-            return index(List.of(), project);
-        }
-
-        private String index(List<String> classpath, Path project) throws IOException {
-            JsonNode result =
-                    tool("index_workspace", Map.of("paths", List.of(project.toString()), "classpath", classpath));
-            String text = result.path("content").get(0).path("text").asString();
-            assertThat(result.path("isError").asBoolean()).as(text).isFalse();
-            return text;
-        }
-
-        private List<String> components() throws IOException {
-            List<String> found = new ArrayList<>();
-            tool("find_components", Map.of())
-                    .path("structuredContent")
-                    .path("components")
-                    .forEach(node -> found.add(node.path("id").asString() + ":" + property(node, "sourceLine")));
-            return found.stream().sorted().toList();
-        }
-
-        private List<String> mains() throws IOException {
-            List<String> found = new ArrayList<>();
-            tool("find_entrypoints", Map.of("type", "MAIN_METHOD"))
-                    .path("structuredContent")
-                    .path("entrypoints")
-                    .forEach(node -> found.add(property(node, "componentId") + ":" + property(node, "sourceLine") + " "
-                            + node.path("properties").path("primary").asBoolean(false)));
-            return found.stream().sorted().toList();
-        }
-
-        private List<String> roles() throws IOException {
-            List<String> found = new ArrayList<>();
-            tool("find_components", Map.of())
-                    .path("structuredContent")
-                    .path("components")
-                    .forEach(node -> found.add(node.path("id").asString() + " " + property(node, "type")));
-            return found.stream().sorted().toList();
-        }
-
-        /** Lists the calls without packages, which makes both languages' names for common types agree. */
-        private List<String> calls() throws IOException {
-            List<String> found = new ArrayList<>();
-            tool("query_architecture_graph", Map.of("action", "find_edges", "label", "CALLS"))
-                    .path("structuredContent")
-                    .path("edges")
-                    .forEach(edge -> {
-                        String resolution = property(edge, "resolution");
-                        found.add(method(edge, "from") + " -> " + method(edge, "to")
-                                + ("resolved".equals(resolution) ? "" : " " + resolution));
-                    });
-            return found.stream().sorted().toList();
-        }
-
-        private static String method(JsonNode edge, String end) {
-            String callable = property(edge, end + "Callable");
-            return (callable.isEmpty()
-                            ? edge.path(end + "Id").asString() + "#" + property(edge, end + "Method")
-                            : callable)
-                    .replaceAll("^.*\\|", "")
-                    .replaceAll("[a-z]+\\.(?=[A-Za-z])(?!kt)", "");
-        }
-
-        private String entrypoint() throws IOException {
-            return tool("find_entrypoints", Map.of("type", "MAIN_METHOD"))
-                    .path("structuredContent")
-                    .path("entrypoints")
-                    .get(0)
-                    .path("id")
-                    .asString();
-        }
-
-        private String dependencies(String component) throws IOException {
-            return tool("get_component_dependencies", Map.of("componentId", component))
-                    .toString();
-        }
-
-        private static String property(JsonNode node, String name) {
-            return node.path("properties").path(name).asString();
-        }
-
-        private List<Long> workers() {
-            try (Stream<ProcessHandle> children = process.toHandle().descendants()) {
-                return children.map(ProcessHandle::pid).toList();
-            }
-        }
-
-        private JsonNode tool(String name, Map<String, Object> arguments) throws IOException {
-            return request("tools/call", Map.of("name", name, "arguments", arguments));
-        }
-
-        private JsonNode request(String method, Map<String, Object> params) throws IOException {
-            send(Map.of("jsonrpc", "2.0", "id", ++id, "method", method, "params", params));
-            return reply();
-        }
-
-        /** Reads the reply to the last request; progress may come before it. */
-        private JsonNode reply() throws IOException {
-            while (true) {
-                String line = replies.readLine();
-                assertThat(line)
-                        .as(() -> "No reply; see " + temp.resolve("stderr.log"))
-                        .isNotNull();
-                JsonNode received = JSON.readTree(line);
-                if (received.has("method")) continue;
-                assertThat(received.path("id").asInt()).isEqualTo(id);
-                return received.path("result");
-            }
-        }
-
-        private void send(Object message) throws IOException {
-            requests.write((JSON.writeValueAsString(message) + "\n").getBytes(StandardCharsets.UTF_8));
-            requests.flush();
-        }
-
-        /** Ends the session the way a client does. */
-        @Override
-        public void close() throws Exception {
-            requests.close();
-            if (!process.waitFor(20, TimeUnit.SECONDS)) {
-                process.destroyForcibly();
-                throw new AssertionError("The server did not exit");
-            }
-        }
     }
 }
