@@ -14,6 +14,13 @@ import java.util.Set;
  * actual {@code CtInvocation} nodes in the source rather than injection annotations.
  */
 public class CallEdge {
+    /** {@link #resolution} of a call whose target is known. */
+    public static final String RESOLVED = "resolved";
+    /** {@link #resolution} of a call whose target is an assumption. */
+    public static final String INFERRED = "inferred";
+    /** {@link #resolution} of a call that fits several targets. */
+    public static final String AMBIGUOUS = "ambiguous";
+
     /** Source-level control-flow context for the call site. */
     public enum ControlFlowKind {
         /** Call site not guarded by any branch. */
@@ -80,6 +87,16 @@ public class CallEdge {
     public double receiverConfidence;
     /** True when this edge is weak evidence and should not be used by default workflow traversal. */
     public boolean ambiguous;
+    /**
+     * How certain the target is: {@code resolved}, {@code inferred} or {@code ambiguous}. Any but the
+     * first makes the edge {@link #ambiguous}.
+     */
+    public String resolution = RESOLVED;
+    /**
+     * {@code interface} if the call names an interface method, {@code implementation} if this edge leads
+     * from there to the method assumed to run, or {@code null}.
+     */
+    public String dispatch;
     /** True when polymorphic expansion was capped for this receiver. */
     public boolean receiverExpansionCapped;
     /**

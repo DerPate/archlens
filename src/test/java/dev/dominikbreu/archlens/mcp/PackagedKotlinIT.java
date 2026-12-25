@@ -19,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -175,6 +177,121 @@ class PackagedKotlinIT {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"equivalent-java", "equivalent-kotlin", "equivalent-mixed"})
+    void equivalentApplicationsHaveTheSameRolesAndCalls(String project) throws Exception {
+        try (Server server = new Server()) {
+            server.index(Path.of("src/test/resources/testprojects", project).toAbsolutePath());
+        }
+        try (Server restarted = new Server()) {
+            assertThat(restarted.roles())
+                    .containsExactly(
+                            "com.example.NotificationClient HTTP_CLIENT",
+                            "com.example.OrderController UNKNOWN",
+                            "com.example.OrderRepository REPOSITORY",
+                            "com.example.OrderService SERVICE");
+            assertThat(restarted.calls())
+                    .filteredOn(call -> !call.contains("<init>") && !call.contains("#main("))
+                    .containsExactly(
+                            "OrderController#place(String) -> OrderService#place(String)",
+                            "OrderService#place(String) -> NotificationClient#send(String)",
+                            "OrderService#place(String) -> OrderRepository#save(String)");
+            assertThat(restarted
+                            .tool(
+                                    "query_architecture_graph",
+                                    Map.of(
+                                            "action",
+                                            "paths",
+                                            "fromId",
+                                            "com.example.OrderController",
+                                            "toId",
+                                            "com.example.OrderRepository"))
+                            .toString())
+                    .contains("CALLS");
+        }
+    }
+
+    @Test
+    void aFlowCrossesBothLanguagesTwice() throws Exception {
+        Path app = temp.resolve("app");
+        write(app, "src/main/java/p/Launcher.java", """
+                package p;
+                public class Launcher {
+                    public static void main(String[] args) { Orders.begin(args[0]); }
+                }
+                """);
+        write(app, "src/main/kotlin/p/Start.kt", """
+                @file:JvmName("Orders")
+                package p
+
+                fun start(item: String) { begin(item) }
+                @JvmName("begin") fun begin(item: String, urgent: Boolean = false) = Unit
+                @JvmOverloads fun begin(item: CharSequence, times: Int = 1) {
+                    val store = item.toStore()
+                    store.save(item.toString())
+                    store.owner
+                }
+                private fun CharSequence.toStore() = OrderStore(length)
+                """);
+        write(app, "src/main/java/p/OrderStore.java", """
+                package p;
+                public class OrderStore {
+                    public OrderStore(int size) {}
+                    public void save(String item) {}
+                    public void save(Object item) {}
+                    public String getOwner() { return ""; }
+                }
+                """);
+
+        try (Server server = new Server()) {
+            server.index(app);
+        }
+        try (Server restarted = new Server()) {
+            assertThat(restarted.calls())
+                    .contains(
+                            "Launcher#main(String[]) -> Start.kt#begin(CharSequence,Int)",
+                            "Start.kt#begin(CharSequence,Int) -> OrderStore#save(String)",
+                            "Start.kt#begin(CharSequence,Int) -> OrderStore#getOwner()",
+                            "Start.kt#(CharSequence).toStore() -> OrderStore#<init>(int)");
+            String diagram = restarted
+                    .tool("call_flow", Map.of("entrypointId", restarted.entrypoint()))
+                    .toString();
+            assertThat(diagram)
+                    .containsSubsequence("Launcher->>+Start_kt: begin", "Start_kt->>+OrderStore: ")
+                    .contains("OrderStore: save", "OrderStore: getOwner");
+        }
+    }
+
+    @Test
+    void nothingUncertainBecomesAConfirmedPath() throws Exception {
+        Path app = temp.resolve("app");
+        write(app, "src/main/kotlin/p/Work.kt", """
+                package p
+
+                import com.missing.Bus
+
+                class Audit { fun note(text: String) {}; fun note(number: Int) {}; fun later() {} }
+                interface Port { fun send() }
+                class Mail : Port { override fun send() {} }
+                class Work(private val audit: Audit, private val port: Port, private val bus: Bus) {
+                    fun run() {
+                        bus.subscribe { audit.later() }
+                        audit.note(bus.next())
+                        port.send()
+                    }
+                }
+                """);
+
+        try (Server server = new Server()) {
+            server.index(app);
+            assertThat(server.calls())
+                    .containsExactly(
+                            "Port#send() -> Mail#send() inferred",
+                            "Work#run$lambda1() -> Audit#later()",
+                            "Work#run() -> Port#send()");
+        }
+    }
+
     @Test
     void aKilledWorkerIsReplaced() throws Exception {
         Path a = temp.resolve("a");
@@ -285,6 +402,47 @@ class PackagedKotlinIT {
                     .forEach(node -> found.add(property(node, "componentId") + ":" + property(node, "sourceLine") + " "
                             + node.path("properties").path("primary").asBoolean(false)));
             return found.stream().sorted().toList();
+        }
+
+        private List<String> roles() throws IOException {
+            List<String> found = new ArrayList<>();
+            tool("find_components", Map.of())
+                    .path("structuredContent")
+                    .path("components")
+                    .forEach(node -> found.add(node.path("id").asString() + " " + property(node, "type")));
+            return found.stream().sorted().toList();
+        }
+
+        /** Lists the calls without packages, which makes both languages' names for common types agree. */
+        private List<String> calls() throws IOException {
+            List<String> found = new ArrayList<>();
+            tool("query_architecture_graph", Map.of("action", "find_edges", "label", "CALLS"))
+                    .path("structuredContent")
+                    .path("edges")
+                    .forEach(edge -> {
+                        String resolution = property(edge, "resolution");
+                        found.add(method(edge, "from") + " -> " + method(edge, "to")
+                                + ("resolved".equals(resolution) ? "" : " " + resolution));
+                    });
+            return found.stream().sorted().toList();
+        }
+
+        private static String method(JsonNode edge, String end) {
+            String callable = property(edge, end + "Callable");
+            return (callable.isEmpty()
+                            ? edge.path(end + "Id").asString() + "#" + property(edge, end + "Method")
+                            : callable)
+                    .replaceAll("^.*\\|", "")
+                    .replaceAll("[a-z]+\\.(?=[A-Za-z])(?!kt)", "");
+        }
+
+        private String entrypoint() throws IOException {
+            return tool("find_entrypoints", Map.of("type", "MAIN_METHOD"))
+                    .path("structuredContent")
+                    .path("entrypoints")
+                    .get(0)
+                    .path("id")
+                    .asString();
         }
 
         private String dependencies(String component) throws IOException {

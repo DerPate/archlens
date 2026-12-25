@@ -156,7 +156,7 @@ public class RuntimeFlowInferrer {
             if (!traversalPolicy.canTraverseInline(edge)) continue;
             dfsCallGraph(
                     new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable),
-                    edge.toMethod,
+                    WorkflowTraversalPolicy.readableMethod(edge.toMethod),
                     nextFromCompId,
                     depth + 1,
                     maxDepth,

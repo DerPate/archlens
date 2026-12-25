@@ -1,5 +1,6 @@
 package dev.dominikbreu.archlens.extractor;
 
+import dev.dominikbreu.archlens.extractor.frontend.Language;
 import dev.dominikbreu.archlens.extractor.objectflow.ObjectFlowIndex;
 import dev.dominikbreu.archlens.extractor.objectflow.ReceiverTarget;
 import dev.dominikbreu.archlens.extractor.sourcefacts.SourceFactIndex;
@@ -17,6 +18,7 @@ import io.opentelemetry.api.trace.Tracer;
 import java.util.*;
 import java.util.stream.Collectors;
 import spoon.reflect.CtModel;
+import spoon.reflect.code.CtAbstractInvocation;
 import spoon.reflect.code.CtAbstractSwitch;
 import spoon.reflect.code.CtAssignment;
 import spoon.reflect.code.CtBlock;
@@ -30,12 +32,14 @@ import spoon.reflect.code.CtFieldRead;
 import spoon.reflect.code.CtFieldWrite;
 import spoon.reflect.code.CtIf;
 import spoon.reflect.code.CtInvocation;
+import spoon.reflect.code.CtLambda;
 import spoon.reflect.code.CtLiteral;
 import spoon.reflect.code.CtLocalVariable;
 import spoon.reflect.code.CtReturn;
 import spoon.reflect.code.CtTry;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.code.CtVariableWrite;
+import spoon.reflect.declaration.CtAnonymousExecutable;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtExecutable;
 import spoon.reflect.declaration.CtField;
@@ -276,6 +280,7 @@ public class CallGraphExtractor {
                 Component fromComp = ctx.components.get(fromId);
                 if (fromComp == null) continue;
 
+                Set<CtElement> kotlinCalls = extractKotlinCalls(type, fromComp, model, ctx);
                 Map<String, Component> fieldToComp = buildFieldMap(type, fromId, ctx);
                 Set<String> sharedStateFields = ctx.sharedStateFieldsFor(type, this::buildSharedStateFieldSet);
 
@@ -284,6 +289,7 @@ public class CallGraphExtractor {
 
                 for (CtMethod<?> method : type.getMethods()) {
                     MethodScan scan = scanMethod(method);
+                    scan.invocations().removeIf(kotlinCalls::contains);
                     MethodRef from =
                             new MethodRef(fromId, method.getSimpleName(), JavaCallables.id(method, fromComp.module));
                     extractFromMethod(scan, from, fromComp, fieldToComp, model, ctx);
@@ -300,6 +306,75 @@ public class CallGraphExtractor {
         } finally {
             span.end();
         }
+    }
+
+    /**
+     * Adds the calls of a type that reach Kotlin. Java offers more ways into Kotlin than the field and
+     * parameter receivers followed below: functions of a file, companions, objects and constructors.
+     *
+     * @return the calls handled here
+     */
+    private Set<CtElement> extractKotlinCalls(
+            CtType<?> type, Component fromComp, ArchitectureModel model, ExtractionContext ctx) {
+        Set<CtElement> handled = Collections.newSetFromMap(new IdentityHashMap<>());
+        String module = symbols.module(fromComp.module);
+        if (module == null || !symbols.registry().contains(Language.KOTLIN)) return handled;
+        KotlinCallees callees = new KotlinCallees(symbols, module, type);
+        for (var member : type.getTypeMembers()) {
+            if (member instanceof CtType<?>) continue;
+            // Initializers run with whichever constructor is called.
+            MethodRef from = member instanceof CtExecutable<?> executable && !(member instanceof CtAnonymousExecutable)
+                    ? new MethodRef(
+                            fromComp.id, executable.getSimpleName(), JavaCallables.id(executable, fromComp.module))
+                    : new MethodRef(fromComp.id, "<init>");
+            for (CtAbstractInvocation<?> call :
+                    ((CtElement) member).getElements(new TypeFilter<>(CtAbstractInvocation.class))) {
+                KotlinCallees.Callee callee = callees.of(call);
+                if (callee == null) continue;
+                handled.add(call);
+                emitKotlinCall(call, from, callee, isDeferred(call, type), model, ctx);
+            }
+        }
+        return handled;
+    }
+
+    /** Tells whether code belongs to a lambda or anonymous class, which may run later or never. */
+    private static boolean isDeferred(CtElement code, CtType<?> type) {
+        for (CtElement parent = code.getParent(); parent != null && parent != type; parent = parent.getParent()) {
+            if (parent instanceof CtLambda<?> || parent instanceof CtType<?>) return true;
+        }
+        return false;
+    }
+
+    private void emitKotlinCall(
+            CtAbstractInvocation<?> call,
+            MethodRef from,
+            KotlinCallees.Callee callee,
+            boolean deferred,
+            ArchitectureModel model,
+            ExtractionContext ctx) {
+        Component target = ctx.components.get(callee.component());
+        if (target == null) return;
+        String resolution = callee.ambiguous() ? CallEdge.AMBIGUOUS : deferred ? CallEdge.INFERRED : CallEdge.RESOLVED;
+        BranchContext branch = branchContext(call);
+        String edgeId = callEdgeId(from, target, callee.method(), callee.callable(), branch)
+                + (CallEdge.RESOLVED.equals(resolution) ? "" : "@" + resolution);
+        if (addCallSite(call, edgeId, ctx)) return;
+        CallEdge edge = newCallEdge(call, edgeId, ctx);
+        edge.fromComponentId = from.component();
+        edge.fromMethod = from.method();
+        edge.fromCallable = from.callable();
+        edge.toComponentId = target.id;
+        edge.toMethod = callee.method();
+        edge.toCallable = callee.callable();
+        edge.callKind = DIRECT;
+        edge.source = buildSource(call);
+        applyBranchContext(edge, branch);
+        edge.receiverEvidence = deferred ? "kotlin-declaration-in-callback" : "kotlin-declaration";
+        edge.receiverConfidence = CallEdge.RESOLVED.equals(resolution) ? 0.9 : 0.5;
+        edge.resolution = resolution;
+        edge.ambiguous = !CallEdge.RESOLVED.equals(resolution);
+        model.callEdges.add(edge);
     }
 
     /**
@@ -889,6 +964,7 @@ public class CallGraphExtractor {
         edge.receiverLocalName = resolveReceiverLocalName(inv);
         edge.receiverConfidence = receiverConfidence;
         edge.ambiguous = "accessor-name-fallback".equals(receiverEvidence);
+        if (edge.ambiguous) edge.resolution = CallEdge.INFERRED;
         edge.receiverExpansionCapped = receiverExpansionCapped;
         buildParamMapping(inv, edge);
         edge.assignedToVar = resolveAssignedToVar(inv);
@@ -899,7 +975,7 @@ public class CallGraphExtractor {
     }
 
     /** Adds a further call site to an edge that already exists, returning whether it does. */
-    private static boolean addCallSite(CtInvocation<?> inv, String edgeId, ExtractionContext ctx) {
+    private static boolean addCallSite(CtElement inv, String edgeId, ExtractionContext ctx) {
         if (ctx.addSeenId(edgeId)) return false;
         CallEdge edge = ctx.callEdges.get(edgeId);
         int line = sourceLineOf(inv.getPosition());
@@ -908,7 +984,7 @@ public class CallGraphExtractor {
     }
 
     /** Creates and registers an edge for its first call site. */
-    private static CallEdge newCallEdge(CtInvocation<?> inv, String edgeId, ExtractionContext ctx) {
+    private static CallEdge newCallEdge(CtElement inv, String edgeId, ExtractionContext ctx) {
         CallEdge edge = new CallEdge();
         edge.id = edgeId;
         int line = sourceLineOf(inv.getPosition());
@@ -979,7 +1055,7 @@ public class CallGraphExtractor {
      * @param invocation the invocation to classify
      * @return the enclosing branch context, or {@code null} if the call isn't inside one
      */
-    private BranchContext branchContext(CtInvocation<?> invocation) {
+    private BranchContext branchContext(CtElement invocation) {
         CtElement cursor = invocation;
         while (cursor != null) {
             CtElement parent = cursor.getParent();
@@ -1011,7 +1087,7 @@ public class CallGraphExtractor {
      * @param ctIf the enclosing {@code if} statement
      * @return the then/else branch context, or {@code null} if {@code invocation} is in neither block
      */
-    private BranchContext ifBranchContext(CtInvocation<?> invocation, CtIf ctIf) {
+    private BranchContext ifBranchContext(CtElement invocation, CtIf ctIf) {
         SourceInfo source = buildControlSource(ctIf);
         String groupId = branchId("if", ctIf);
         String cond = conditionLabel(ctIf.getCondition());
@@ -1033,7 +1109,7 @@ public class CallGraphExtractor {
      * @param conditional the enclosing ternary expression
      * @return the then/else branch context, or {@code null} if {@code invocation} is in neither side
      */
-    private BranchContext ternaryBranchContext(CtInvocation<?> invocation, CtConditional<?> conditional) {
+    private BranchContext ternaryBranchContext(CtElement invocation, CtConditional<?> conditional) {
         SourceInfo source = buildControlSource(conditional);
         String groupId = branchId("ternary", conditional);
         String cond = conditionLabel(conditional.getCondition());
@@ -1810,7 +1886,7 @@ public class CallGraphExtractor {
      * @param inv the call site
      * @return source info for a call edge, evidence label {@code "invocation"}
      */
-    private SourceInfo buildSource(CtInvocation<?> inv) {
+    private SourceInfo buildSource(CtElement inv) {
         var pos = inv.getPosition();
         String file;
         if (pos.isValidPosition() && pos.getFile() != null) {

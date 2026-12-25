@@ -20,8 +20,11 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jetbrains.kotlin.analysis.api.KaSession;
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotated;
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue;
@@ -65,6 +68,7 @@ import org.jetbrains.kotlin.psi.KtTypeReference;
 final class DeclarationExtractor {
     static final String CONSTRUCTOR = "<init>";
     private static final ClassId JVM_NAME = ClassId.fromString("kotlin/jvm/JvmName");
+    private static final ClassId JVM_OVERLOADS = ClassId.fromString("kotlin/jvm/JvmOverloads");
     private static final ClassId JVM_STATIC = ClassId.fromString("kotlin/jvm/JvmStatic");
     private static final ClassId JVM_FIELD = ClassId.fromString("kotlin/jvm/JvmField");
 
@@ -255,10 +259,13 @@ final class DeclarationExtractor {
         KaConstructorSymbol symbol = session.getSymbol(constructor);
         SymbolKey key = SymbolKey.callable(owner.name(), CONSTRUCTOR, null, parameterTypes(symbol, constructor, false));
         declared.add(constructor, key);
-        SymbolKey alias = SymbolKey.callable(owner.name(), CONSTRUCTOR, null, jvmParameterTypes(symbol, constructor));
+        List<SymbolKey> aliases = new ArrayList<>();
+        for (List<String> overload : overloads(symbol, constructor, jvmParameterTypes(symbol, constructor))) {
+            aliases.addAll(aliases(key, SymbolKey.callable(owner.name(), CONSTRUCTOR, null, overload)));
+        }
         facts.callables.add(new CallableDeclaration(
                 key,
-                aliases(key, alias),
+                aliases,
                 CallableKind.CONSTRUCTOR,
                 null,
                 parameterNames(symbol),
@@ -274,7 +281,9 @@ final class DeclarationExtractor {
         declared.add(parameter, key);
         facts.properties.add(new PropertyDeclaration(
                 key,
-                property == null ? List.of() : propertyAliases(key, property, parameter, owner),
+                property == null
+                        ? List.of()
+                        : propertyAliases(key, property, parameter, owner).all(),
                 names.name(
                         property == null ? symbol.getReturnType() : property.getReturnType(),
                         parameter.getTypeReference(),
@@ -285,17 +294,46 @@ final class DeclarationExtractor {
     }
 
     private void property(KtProperty property, SymbolKey key, Owner owner) {
-        List<SymbolKey> aliases = session.getSymbol(property) instanceof KaPropertySymbol symbol
+        String type = names.name(session.getSymbol(property).getReturnType(), property.getTypeReference(), false);
+        PropertyAliases names = session.getSymbol(property) instanceof KaPropertySymbol symbol
                 ? propertyAliases(key, symbol, property, owner)
-                : List.of();
+                : new PropertyAliases(null, null, null);
+        List<PropertyTrait> traits = traits(property);
+        boolean delegated = traits.contains(PropertyTrait.DELEGATED);
+        List<SymbolKey> aliases = new ArrayList<>();
+        if (names.field() != null) aliases.add(names.field());
+        if (delegated || traits.contains(PropertyTrait.CUSTOM_GETTER)) {
+            SymbolKey getter = SymbolKey.getter(key);
+            accessor(property, property.getGetter(), key, getter, names.getter(), type);
+        } else if (names.getter() != null) {
+            aliases.add(names.getter());
+        }
+        if (property.isVar() && (delegated || traits.contains(PropertyTrait.CUSTOM_SETTER))) {
+            accessor(property, property.getSetter(), key, SymbolKey.setter(key, type), names.setter(), null);
+        } else if (names.setter() != null) {
+            aliases.add(names.setter());
+        }
         facts.properties.add(new PropertyDeclaration(
-                key,
-                aliases,
-                names.name(session.getSymbol(property).getReturnType(), property.getTypeReference(), false),
-                property.isVar(),
-                traits(property),
-                locate(property.getTextOffset())));
+                key, aliases, type, property.isVar(), traits, locate(property.getTextOffset())));
         code(property, key, owner, property.getName());
+    }
+
+    private void accessor(
+            KtProperty property,
+            KtPropertyAccessor written,
+            SymbolKey enclosing,
+            SymbolKey key,
+            SymbolKey alias,
+            String type) {
+        declared.addAccessor(property, key, type != null);
+        facts.callables.add(new CallableDeclaration(
+                key,
+                alias == null ? List.of() : List.of(alias),
+                CallableKind.ACCESSOR,
+                enclosing,
+                type != null ? List.of() : List.of("value"),
+                type,
+                locate((written == null ? property : written).getTextOffset())));
     }
 
     private List<PropertyTrait> traits(KtProperty property) {
@@ -316,10 +354,15 @@ final class DeclarationExtractor {
         KaFunctionSymbol symbol = session.getSymbol(function);
         List<String> parameters = jvmParameterTypes(symbol, function);
         String jvmName = jvmName(symbol, function.getName());
-        List<SymbolKey> aliases =
-                new ArrayList<>(aliases(key, SymbolKey.callable(owner.jvmName(), jvmName, null, parameters)));
+        List<SymbolKey> aliases = new ArrayList<>();
+        List<List<String>> overloads = overloads(symbol, function, parameters);
+        for (List<String> overload : overloads) {
+            aliases.addAll(aliases(key, SymbolKey.callable(owner.jvmName(), jvmName, null, overload)));
+        }
         if (owner.outer() != null && isAnnotated(symbol, JVM_STATIC)) {
-            aliases.add(SymbolKey.callable(owner.outer(), jvmName, null, parameters));
+            for (List<String> overload : overloads) {
+                aliases.add(SymbolKey.callable(owner.outer(), jvmName, null, overload));
+            }
         }
         facts.callables.add(new CallableDeclaration(
                 key,
@@ -475,6 +518,29 @@ final class DeclarationExtractor {
         return types;
     }
 
+    /** Lists the parameter types of all methods the compiler generates for a function or constructor. */
+    private static List<List<String>> overloads(
+            KaFunctionSymbol symbol, KtCallableDeclaration source, List<String> jvmTypes) {
+        List<KtParameter> written = source.getValueParameters();
+        List<Integer> optional = IntStream.range(0, written.size())
+                .filter(i -> written.get(i).hasDefaultValue())
+                .boxed()
+                .toList();
+        List<List<String>> overloads = new ArrayList<>(List.of(jvmTypes));
+        if (isAnnotated(symbol, JVM_OVERLOADS)) {
+            // Context parameters and the receiver come first and are never left out.
+            int first = symbol.getContextParameters().size() + (symbol.getReceiverParameter() == null ? 0 : 1);
+            List<String> types = new ArrayList<>(jvmTypes);
+            for (int parameter : optional.reversed()) {
+                types.remove(first + parameter);
+                overloads.add(List.copyOf(types));
+            }
+        } else if (source instanceof KtPrimaryConstructor && !written.isEmpty() && optional.size() == written.size()) {
+            overloads.add(List.of());
+        }
+        return overloads;
+    }
+
     private KaType typeOf(KaValueParameterSymbol parameter) {
         KaType array = parameter.isVararg() ? session.getVarargArrayType(parameter) : null;
         return array != null ? array : parameter.getReturnType();
@@ -489,31 +555,40 @@ final class DeclarationExtractor {
         return parameters;
     }
 
-    /** Lists the accessors and fields under which Java reaches a property. */
-    private List<SymbolKey> propertyAliases(
+    /**
+     * Names under which Java reaches a property, each {@code null} if there is none.
+     *
+     * @param field field Java accesses directly
+     * @param getter method returning the value
+     * @param setter method changing the value
+     */
+    private record PropertyAliases(SymbolKey field, SymbolKey getter, SymbolKey setter) {
+        List<SymbolKey> all() {
+            return Stream.of(field, getter, setter).filter(Objects::nonNull).toList();
+        }
+    }
+
+    private PropertyAliases propertyAliases(
             SymbolKey key, KaPropertySymbol property, KtCallableDeclaration source, Owner owner) {
-        List<SymbolKey> aliases = new ArrayList<>();
         boolean field = isAnnotated(property, JVM_FIELD)
                 || source.hasModifier(org.jetbrains.kotlin.lexer.KtTokens.CONST_KEYWORD);
         if (field) {
-            aliases.addAll(aliases(
-                    key, SymbolKey.property(owner.outer() == null ? owner.jvmName() : owner.outer(), key.name())));
-            return aliases;
+            SymbolKey alias = SymbolKey.property(owner.outer() == null ? owner.jvmName() : owner.outer(), key.name());
+            return new PropertyAliases(alias.equals(key) ? null : alias, null, null);
         }
-        if (property.getVisibility() == KaSymbolVisibility.PRIVATE) return aliases;
+        if (property.getVisibility() == KaSymbolVisibility.PRIVATE) return new PropertyAliases(null, null, null);
         KaReceiverParameterSymbol extended = property.getReceiverParameter();
         List<String> receiver = extended == null
                 ? List.of()
                 : List.of(TypeNames.known(names.jvmName(extended.getReturnType(), source.getReceiverTypeReference())));
-        aliases.add(SymbolKey.callable(
-                owner.jvmName(), session.getJavaGetterName(property).asString(), null, receiver));
-        Name setter = session.getJavaSetterName(property);
-        if (setter != null) {
-            List<String> parameters = new ArrayList<>(receiver);
-            parameters.add(TypeNames.known(names.jvmName(property.getReturnType(), source.getTypeReference())));
-            aliases.add(SymbolKey.callable(owner.jvmName(), setter.asString(), null, parameters));
-        }
-        return aliases;
+        SymbolKey getter = SymbolKey.callable(
+                owner.jvmName(), session.getJavaGetterName(property).asString(), null, receiver);
+        Name name = session.getJavaSetterName(property);
+        if (name == null) return new PropertyAliases(null, getter, null);
+        List<String> parameters = new ArrayList<>(receiver);
+        parameters.add(TypeNames.known(names.jvmName(property.getReturnType(), source.getTypeReference())));
+        return new PropertyAliases(
+                null, getter, SymbolKey.callable(owner.jvmName(), name.asString(), null, parameters));
     }
 
     private static List<SymbolKey> aliases(SymbolKey key, SymbolKey alias) {

@@ -2,6 +2,7 @@ package dev.dominikbreu.archlens.extractor.frontend;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -18,6 +19,7 @@ public final class SymbolRegistry implements AutoCloseable {
     private final Map<String, FrontendModule> modules = new HashMap<>();
     private final Map<SymbolKey, List<Symbol>> symbols = new HashMap<>();
     private final Map<MemberName, List<Symbol>> overloads = new HashMap<>();
+    private final Set<Language> languages = EnumSet.noneOf(Language.class);
     private boolean closed;
 
     private SymbolRegistry() {}
@@ -49,6 +51,7 @@ public final class SymbolRegistry implements AutoCloseable {
     }
 
     private void register(Symbol symbol) {
+        languages.add(symbol.language());
         Set<SymbolKey> names = new HashSet<>(symbol.declaration().aliases());
         names.add(symbol.key());
         for (SymbolKey name : names) {
@@ -97,6 +100,27 @@ public final class SymbolRegistry implements AutoCloseable {
     public List<Symbol> callables(String fromModule, String owner, String name) {
         FrontendModule module = module(fromModule);
         return visible(module, overloads.getOrDefault(new MemberName(owner, name), List.of()));
+    }
+
+    /**
+     * Returns the directory a module's source locations are relative to.
+     *
+     * @param module id of the module
+     * @return absolute path
+     * @throws IllegalArgumentException if the module is unknown
+     */
+    public String root(String module) {
+        return module(module).root();
+    }
+
+    /**
+     * Tells whether the workspace has declarations in a language.
+     *
+     * @param language the language
+     * @return whether any is registered
+     */
+    public boolean contains(Language language) {
+        return languages.contains(language);
     }
 
     private FrontendModule module(String id) {

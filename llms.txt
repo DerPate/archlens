@@ -170,8 +170,8 @@ Prompts are workflow templates for clients and agents; they do not replace tools
 - Kotlin: every named type and every file with top-level functions or properties is a component
   (technology `kotlin`; id `pkg.Outer$Inner`, or `pkg.File.kt` for a file). Main functions are
   entrypoints. `DEPENDS_ON` edges carry `origins` (how the target is used); only `call` and
-  `construction` mean that it runs. Kotlin calls and data flow are not extracted yet, so their absence
-  proves nothing. Component nodes have `language` (`java`/`kotlin`). A `Warning:` line in the `index_workspace` text means Kotlin files are missing.
+  `construction` mean that it runs. Kotlin calls, also between Java and Kotlin, are `CALLS` edges.
+  Data flow through Kotlin is not extracted yet, so its absence proves nothing. Component nodes have `language` (`java`/`kotlin`). A `Warning:` line in the `index_workspace` text means Kotlin files are missing.
 - `ExternalType` nodes, linked by `USES_EXTERNAL_TYPE`, are types of libraries passed as `classpath`.
   They are not workspace components and appear in diagrams only with `includeExternalTypes: true`.
 - `primary: true` on a `MAIN_METHOD` entrypoint marks the one the build starts.
@@ -266,6 +266,10 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   `paramMapping`, `resolvedLiteralArgs`, `assignedToVar`, and `killedTrackedNames`.
   `fromCallable` / `toCallable` on `CALLS` and `callable` on entrypoints name the exact
   overload (`module|owner#name(types)`); `toMethod` still matches all overloads.
+  `resolution` on `CALLS` is `resolved`, `inferred` or `ambiguous`; uncertain `DEPENDS_ON` edges have
+  it too. `paths` and `impacted_by` follow resolved edges only unless `includeInferred=true`.
+  `dispatch=interface` is a call to an interface; `dispatch=implementation` (inferred) leads to its
+  only implementation. Say so when an answer rests on inferred edges.
 - Persistence topology is extracted from `persistence.xml`, `@PersistenceContext`, `@Resource`,
   `@DataSourceDefinition`, Spring datasource config, Java EE resource refs, and project-local
   WildFly descriptors. Query `PersistenceUnit` and `DataSource` nodes plus

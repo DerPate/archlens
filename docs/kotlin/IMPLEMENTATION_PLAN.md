@@ -10,7 +10,7 @@
 
 **Spec** — [Feature scope](../KOTLIN_INDEXING.md) · [Architecture](ARCHITECTURE.md) · [Decisions](../adr/README.md) · [Glossary](../../GLOSSARY.md)
 
-**Continue with M8.** M0 established feasibility at `b30eb1e`. Production indexing covers Java and, since M7, Kotlin declarations and dependencies. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
+**Continue with M9.** M0 established feasibility at `b30eb1e`. Production indexing covers Java and, since M8, Kotlin declarations, dependencies and calls. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
 
 ## Global constraints
 
@@ -109,9 +109,9 @@ Evidence — `JavaFrontendTest`, `CrossModuleIdentityTest`, `SourceRoutingTest` 
 
 ## M8 — link across languages
 
-- [ ] Resolve direct and constructor calls in both directions. Cover inferred types, default arguments, extension receivers, accessors, `@JvmName`, `@JvmStatic`, file facades and overloads.
-- [ ] Preserve resolved, inferred, ambiguous and unresolved evidence. Traverse confirmed targets by default. Allow inferred relationships by explicit request. Distinguish an interface call from runtime dispatch.
-- [ ] Build the equivalent Java, Kotlin and mixed fixtures in [test strategy](TEST_STRATEGY.md). Check Java → Kotlin → Java and Java → top-level Kotlin paths in queries and diagrams after restart.
+- [x] Resolve direct and constructor calls in both directions. Cover inferred types, default arguments, extension receivers, accessors, `@JvmName`, `@JvmStatic`, file facades and overloads.
+- [x] Preserve resolved, inferred, ambiguous and unresolved evidence. Traverse confirmed targets by default. Allow inferred relationships by explicit request. Distinguish an interface call from runtime dispatch.
+- [x] Build the equivalent Java, Kotlin and mixed fixtures in [test strategy](TEST_STRATEGY.md). Check Java → Kotlin → Java and Java → top-level Kotlin paths in queries and diagrams after restart.
 
 **Exit** — Equivalent applications yield the expected directed edges. Duplicate names, missing libraries and callback registration produce no false confirmed paths.
 

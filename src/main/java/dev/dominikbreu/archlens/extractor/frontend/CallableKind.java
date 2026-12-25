@@ -8,6 +8,8 @@ public enum CallableKind {
     FUNCTION,
     /** Constructor. */
     CONSTRUCTOR,
+    /** Code that runs when a property is read or written: a custom getter or setter, or a delegate's. */
+    ACCESSOR,
     /** Function declared inside another callable, including members of its local and anonymous types. */
     LOCAL_FUNCTION,
     /** Lambda or anonymous function. */

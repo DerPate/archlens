@@ -19,6 +19,8 @@ public class QueryArchitectureGraphTool {
 
     private static final String LIMIT = "limit";
 
+    private static final String INCLUDE_INFERRED = "includeInferred";
+
     /** Result limit of every action except {@code find_nodes}, which has none by default. */
     private static final int DEFAULT_LIMIT = 256;
 
@@ -75,13 +77,17 @@ public class QueryArchitectureGraphTool {
                                     GraphNodeId.of(requiredText(args, "fromId")),
                                     GraphNodeId.of(requiredText(args, "toId")),
                                     integer(args, "maxDepth", 5),
-                                    limit),
+                                    limit,
+                                    ToolArgs.getBool(args, INCLUDE_INFERRED, false)),
                             this::renderPaths);
                 case "impacted_by" ->
                     limited(
                             args,
                             limit -> graph.impactedBy(
-                                    GraphNodeId.of(requiredText(args, "nodeId")), integer(args, "maxDepth", 3), limit),
+                                    GraphNodeId.of(requiredText(args, "nodeId")),
+                                    integer(args, "maxDepth", 3),
+                                    limit,
+                                    ToolArgs.getBool(args, INCLUDE_INFERRED, false)),
                             this::renderNodes);
                 default -> ToolResult.error("Unknown graph action: " + action);
             };

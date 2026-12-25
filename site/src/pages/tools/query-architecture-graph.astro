@@ -77,6 +77,12 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
             <td>Traversal depth for <code>paths</code> (default 5) or <code>impacted_by</code> (default 3); at most 8.</td>
           </tr>
           <tr>
+            <td>includeInferred</td>
+            <td>boolean</td>
+            <td>—</td>
+            <td>Whether <code>paths</code> and <code>impacted_by</code> also follow relationships whose target is only assumed. Default: <code>false</code>.</td>
+          </tr>
+          <tr>
             <td>limit</td>
             <td>integer</td>
             <td>—</td>

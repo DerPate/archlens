@@ -260,11 +260,13 @@ public class ArchitectureExtractor {
                     kotlin.add(facts, work.app(), work.module().mainClass());
                 }
             }
-            pass2Enrichment(modules, model, new WorkspaceSymbols(extraction.registry(), moduleByApp));
-            KotlinLinker linker = new KotlinLinker(model, extraction.registry());
+            WorkspaceSymbols symbols = new WorkspaceSymbols(extraction.registry(), moduleByApp);
+            pass2Enrichment(modules, model, symbols);
+            KotlinLinker linker = new KotlinLinker(model, symbols);
             extraction.facts().stream()
                     .filter(facts -> facts.language() == Language.KOTLIN)
                     .forEach(linker::link);
+            linker.complete(extraction.facts());
             return null;
         });
     }

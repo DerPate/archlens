@@ -131,6 +131,7 @@ class KotlinRuntimeTest {
                                 + " = app.Texts#load(java.time.Instant, java.util.List, kotlin.coroutines.Continuation)",
                         "FUNCTION app.Text.kt#total(kotlin.collections.List<kotlin.Int>) = app.Texts#sumInts(java.util.List)",
                         "FUNCTION app.Text.kt#total(kotlin.collections.List<kotlin.Long>) = app.Texts#total(java.util.List)",
+                        "ACCESSOR app.Text.kt#kotlin.String.<get-size2>()" + " = app.Texts#getSize2(java.lang.String)",
                         "CONSTRUCTOR app.Pricing#<init>(kotlin.Int, kotlin.String)"
                                 + " = app.Pricing#<init>(int, java.lang.String)",
                         "CONSTRUCTOR app.Pricing#<init>()",
@@ -146,7 +147,7 @@ class KotlinRuntimeTest {
                         property -> describe(property) + " : " + property.type() + (property.mutable() ? " var" : ""))
                 .containsExactlyInAnyOrder(
                         "app.Text.kt#level = app.Texts#getLevel(), app.Texts#setLevel(int) : kotlin.Int var",
-                        "app.Text.kt#kotlin.String.size2 = app.Texts#getSize2(java.lang.String) : kotlin.Int",
+                        "app.Text.kt#kotlin.String.size2 : kotlin.Int",
                         "app.Text.kt#LIMIT = app.Texts#LIMIT : kotlin.Int",
                         "app.Pricing#base = app.Pricing#getBase() : kotlin.Int",
                         "app.Pricing#name : kotlin.String var",

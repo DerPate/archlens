@@ -158,7 +158,7 @@ final class ReferenceExtractor {
                 }
                 walkChildren(unary, from);
             }
-            case KtArrayAccessExpression _, KtForExpression _, KtPropertyDelegate _, KtWhenConditionInRange _ -> {
+            case KtArrayAccessExpression _, KtForExpression _, KtWhenConditionInRange _ -> {
                 resolve((KtElement) element, null, element, from);
                 walkChildren(element, from);
             }
@@ -308,9 +308,36 @@ final class ReferenceExtractor {
             types(property.getTypeReference(), null, ReferenceKind.TYPE_USE, named);
         }
         walk(property.getInitializer(), initializing);
-        walk(property.getDelegate(), initializing);
+        delegate(property, initializing);
         for (KtPropertyAccessor accessor : property.getAccessors()) {
-            walk(accessor.getBodyExpression(), named);
+            walk(accessor.getBodyExpression(), accessor(property, accessor.isGetter(), named));
+        }
+    }
+
+    private List<SymbolKey> accessor(KtProperty property, boolean reads, List<SymbolKey> otherwise) {
+        SymbolKey key = declared.accessor(property, reads);
+        return key == null ? otherwise : List.of(key);
+    }
+
+    /** Walks a delegate, which is created with the property and called whenever that is used. */
+    private void delegate(KtProperty property, List<SymbolKey> initializing) {
+        KtPropertyDelegate delegate = property.getDelegate();
+        if (delegate == null) return;
+        walkChildren(delegate, initializing);
+        KaCallInfo info = session.resolveToCall(delegate);
+        if (!(info instanceof KaSuccessCallInfo success)) {
+            resolve(delegate, info, null, delegate, initializing);
+            return;
+        }
+        count(ResolutionStatus.RESOLVED);
+        for (KaCallableMemberCall<?, ?> call : parts(success.getCall())) {
+            List<SymbolKey> from =
+                    switch (nameOf(symbol(call))) {
+                        case "getValue" -> accessor(property, true, initializing);
+                        case "setValue" -> accessor(property, false, initializing);
+                        default -> initializing;
+                    };
+            use(call, null, ResolutionStatus.RESOLVED, delegate, from);
         }
     }
 

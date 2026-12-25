@@ -31,7 +31,9 @@ Kotlin sources. The process runs the JAR built from `kotlin-worker/`, which is e
 `archlens.jar` and keeps the Kotlin compiler off the server's classpath. Both sides share the records of
 `extractor/frontend` and the framing in `extractor/frontend/wire`. `KotlinComponents` turns the returned
 facts into model components and entrypoints. `KotlinLinker` relates them once the components of all
-languages are known. See
+languages are known and adds the calls Kotlin code makes. `KotlinCallees` finds the Kotlin declarations
+that Java code calls, for `CallGraphExtractor`. `WorkspaceSymbols` resolves names of both languages to
+one identity. See
 [Standby Kotlin JVM](kotlin/ARCHITECTURE.md#standby-kotlin-jvm).
 
 ## Diagram Templates

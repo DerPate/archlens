@@ -651,6 +651,8 @@ class GraphProjector {
             }
             props.put("receiverConfidence", callEdge.receiverConfidence);
             props.put("ambiguous", callEdge.ambiguous);
+            props.put(GraphStore.RESOLUTION, callEdge.resolution);
+            if (callEdge.dispatch != null) props.put("dispatch", callEdge.dispatch);
             props.put("receiverExpansionCapped", callEdge.receiverExpansionCapped);
             props.put("paramMapping", formatMapping(callEdge.paramMapping, "->"));
             props.put("resolvedLiteralArgs", formatMapping(callEdge.resolvedLiteralArgs, "="));
@@ -986,6 +988,8 @@ class GraphProjector {
         properties.put("dependencyKind", Objects.toString(dependency.kind, ""));
         properties.put(DERIVED_FROM, Objects.toString(dependency.derivedFrom, ""));
         properties.put(CONFIDENCE, dependency.confidence);
+        if (dependency.resolution != null) properties.put(GraphStore.RESOLUTION, dependency.resolution);
+        if (!dependency.mayExecute) properties.put("mayExecute", false);
         if (!dependency.origins.isEmpty()) properties.put("origins", String.join(",", dependency.origins));
         properties.put("isRuntimeRelevant", isRuntimeRelevant(dependency));
         properties.put("isCondensable", isCondensable(dependency));
@@ -1216,7 +1220,8 @@ class GraphProjector {
 
     /**
      * Computes the set of vertex ids reachable by traversing outward from every {@code Entrypoint}
-     * vertex, across the full set of structural/dependency/data-flow edge labels.
+     * vertex, across the full set of structural/dependency/data-flow edge labels. A relationship
+     * that is only assumed reaches nothing.
      */
     @SuppressWarnings("unchecked")
     private Set<String> reachableFromEntrypoints() {
@@ -1232,7 +1237,7 @@ class GraphProjector {
                         .dsl
                         .graph
                         .__
-                        .out(
+                        .outE(
                                 REL_STARTS_AT,
                                 "CALLS",
                                 REL_DEPENDS_ON,
@@ -1258,6 +1263,8 @@ class GraphProjector {
                                 "OPERATES_ON_ENTITY",
                                 "CONNECTS_TO",
                                 "CONFIGURED_BY")
+                        .not(GraphStore.uncertain())
+                        .inV()
                         .where(org.apache.tinkerpop.gremlin.process.traversal.P.without("seen"))
                         .aggregate("seen"))
                 .cap("seen")

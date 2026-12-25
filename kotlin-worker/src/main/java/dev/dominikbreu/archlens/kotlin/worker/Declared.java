@@ -11,10 +11,22 @@ import java.util.Map;
  */
 final class Declared {
     private final Map<PsiElement, SymbolKey> keys = new IdentityHashMap<>();
+    private final Map<PsiElement, SymbolKey> getters = new IdentityHashMap<>();
+    private final Map<PsiElement, SymbolKey> setters = new IdentityHashMap<>();
 
     /** Remembers the name of a declaration. */
     void add(PsiElement declaration, SymbolKey key) {
         keys.put(declaration, key);
+    }
+
+    /** Remembers the name of the code that runs when a property is read or written. */
+    void addAccessor(PsiElement property, SymbolKey key, boolean reads) {
+        (reads ? getters : setters).put(property, key);
+    }
+
+    /** Returns the name of the code that runs when a property is read or written, or {@code null}. */
+    SymbolKey accessor(PsiElement property, boolean reads) {
+        return (reads ? getters : setters).get(property);
     }
 
     /** Returns the name of a declaration, or {@code null} if it has none. */

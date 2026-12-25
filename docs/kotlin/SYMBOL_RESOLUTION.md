@@ -32,7 +32,18 @@ Keep a call site's location separate from the target identity. Two calls to the 
 Implemented in M7. The worker reads a project's files twice: first it records every declaration, then what each one uses, so that a target gets the name it was declared with. Each use has a [kind](../../src/main/java/dev/dominikbreu/archlens/extractor/frontend/ReferenceKind.java) and a status.
 
 - The compiler's answer is `RESOLVED`. A call that does not fit its only candidate is `INFERRED`, and one with several candidates is `AMBIGUOUS` and names no target. An unknown type keeps its imported name.
-- Initializers, `init` blocks and superclass arguments belong to the constructors that run them. Accessor bodies belong to the property.
+- Initializers, `init` blocks and superclass arguments belong to the constructors that run them. Accessor bodies belong to the accessor.
 - A lambda passed to an inline function runs in place and belongs to the function around it. Any other lambda is a callable of its own without a call to it, because registering it does not run it. `noinline` and `crossinline` parameters count as registration.
 - Uses of the JDK and the Kotlin standard library are counted but not reported one by one.
 - A property that only computes its value has no `STORED` trait. Property traits are extraction facts and are not part of the graph.
+
+## Calls
+
+Implemented in M8.
+
+- Code behind a property is a callable of its own, `<get-x>` or `<set-x>`. This covers written accessors and delegates. Using a property that only stores its value is a dependency and no call.
+- A reference with a resolved target becomes a confirmed call, one with an inferred target an inferred call. Ambiguous and unresolved references only count.
+- Members the compiler generates, such as `copy`, lead to their class without a callable identity.
+- A call from Kotlin to an interface is confirmed up to the interface. The step to a sole implementation is inferred, since anonymous implementations and other modules may exist.
+- Java code is matched by the names the JVM sees. If several overloads fit, because Spoon does not know the argument types, the call is ambiguous. In a Java lambda or anonymous class it is inferred.
+- Calls between two Java types keep the behavior of M1. A Java call to a field still counts as confirmed inside a lambda, and a sole Java implementation still counts as the target of an interface call.

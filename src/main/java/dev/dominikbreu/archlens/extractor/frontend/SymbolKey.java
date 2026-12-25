@@ -63,6 +63,31 @@ public record SymbolKey(SymbolKind kind, String owner, String name, String recei
     }
 
     /**
+     * Names the code that runs when a property is read, if there is any.
+     *
+     * @param property key of the property
+     * @return key of its getter
+     */
+    public static SymbolKey getter(SymbolKey property) {
+        return callable(property.owner(), "<get-" + property.name() + ">", property.receiver(), List.of());
+    }
+
+    /**
+     * Names the code that runs when a property is written, if there is any.
+     *
+     * @param property key of the property
+     * @param type type of the property, or {@code null} if unknown
+     * @return key of its setter
+     */
+    public static SymbolKey setter(SymbolKey property, String type) {
+        return callable(
+                property.owner(),
+                "<set-" + property.name() + ">",
+                property.receiver(),
+                List.of(type == null ? "?" : type));
+    }
+
+    /**
      * Orders keys by their parts, for results that do not depend on discovery order.
      *
      * @param other key to compare with

@@ -29,6 +29,11 @@ public class Dependency {
      * mentioned; calls are then known separately.
      */
     public boolean mayExecute = true;
+    /**
+     * {@code inferred}, {@code ambiguous} or {@code unresolved} if the target is uncertain, or
+     * {@code null} if it is known.
+     */
+    public String resolution;
 
     /** Creates an empty dependency for JSON deserialization. */
     public Dependency() {}

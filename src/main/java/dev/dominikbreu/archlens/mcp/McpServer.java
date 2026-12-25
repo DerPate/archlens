@@ -431,6 +431,10 @@ public class McpServer {
                         .opt("direction", TYPE_STRING, "in | out | both for neighborhood")
                         .opt(MAX_DEPTH, TYPE_INTEGER, "Traversal depth for paths or impacted_by")
                         .opt(
+                                "includeInferred",
+                                TYPE_BOOLEAN,
+                                "Whether paths and impacted_by also follow relationships whose resolution is inferred, ambiguous or unresolved. Default: false")
+                        .opt(
                                 "limit",
                                 TYPE_INTEGER,
                                 "Maximum returned rows, at most 50000. find_nodes is unlimited by default; other actions default to 256 and set truncated when they cut")

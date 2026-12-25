@@ -100,8 +100,14 @@ with the first workspace containing such sources, serves later calls and ends af
 or with the server. Java-only workspaces never start it. If it fails, Java results are kept and the
 summary contains a line starting with `Warning:`.
 
-From Kotlin sources ArchLens extracts components, main functions and dependencies. Calls and data
-flow are not extracted yet. Types of libraries are only recognized if `classpath` supplies them.
+From Kotlin sources ArchLens extracts components, main functions, dependencies and calls, including
+calls between Kotlin and Java in both directions. Data flow through Kotlin code is not extracted yet.
+Types of libraries are only recognized if `classpath` supplies them.
+
+A call from Java to Kotlin is found wherever it appears: functions of a file, constructors, companions,
+objects, `@JvmName`, `@JvmStatic` and `@JvmOverloads`. If it is inside a Java lambda or anonymous
+class it is `inferred`. Between Java types, constructor calls, static calls and calls on a local
+variable of the same type still yield no edge.
 
 ---
 
@@ -823,6 +829,8 @@ Arguments:
 - `toId` string, optional. Required for `paths`.
 - `direction` string, optional. One of `in`, `out`, or `both` for `neighborhood`.
 - `maxDepth` integer, optional. Traversal depth for `paths` or `impacted_by`.
+- `includeInferred` boolean, optional, default `false`. `paths` and `impacted_by` follow confirmed
+  relationships only. With `true` they also follow edges whose `resolution` is not `resolved`.
 - `limit` integer, optional, at most 50000. Maximum returned rows. For `find_nodes`, omitting
   `limit` returns all matching nodes; every other action defaults to 256. When a limit cuts the
   result, the text ends with a `Truncated:` line and `structuredContent` has `truncated: true`.
@@ -978,13 +986,23 @@ Edge labels:
   source uses the target; see `get_component_dependencies`. For Kotlin, `derivedFrom` is
   `kotlin-analysis` if the compiler identified the target, `kotlin-inferred` if its only candidate
   does not fit completely, and `name-match` if another indexed project merely has a component of the
-  imported name.
+  imported name. `resolution` is present only if the target is uncertain: `inferred`, `ambiguous` or
+  `unresolved`.
 - `USES_EXTERNAL_TYPE` — Component → ExternalType, with `origins`
 - `CALLS` — Component → Component method-call evidence from source invocations.
   Properties include `fromMethod`, `toMethod`, `callKind`, `receiverEvidence`,
   `receiverLocalName`, `receiverConfidence`, `receiverExpansionCapped`,
   `paramMapping`, `resolvedLiteralArgs`, `syntheticParamMappings`, `assignedToVar`,
-  `returnsTracked`, and `killedTrackedNames`.
+  `returnsTracked`, `killedTrackedNames`, `resolution` and `dispatch`.
+  `resolution` is `resolved` if the target is known, `inferred` if it is an assumption and `ambiguous`
+  if several overloads fit. The latter two carry `ambiguous=true`. Workflow, runtime-flow and
+  data-flow analysis never follow them; `paths` and `impacted_by` do with `includeInferred`.
+  `dispatch=interface` marks a call from Kotlin to an interface method. If the workspace has exactly
+  one implementation, an `inferred` edge with `dispatch=implementation` leads from the interface method
+  to it. With several implementations there is none.
+  Technical method names are `<init>` for constructors and initializers, `<get-x>` and `<set-x>` for
+  code that runs when a Kotlin property is used, and `name$lambda1` for a lambda that is kept for
+  later. Nothing calls such a lambda, because passing it on does not run it.
   `fromCallable` and `toCallable` identify the exact methods, for example
   `shop|com.example.Pricing#price(java.lang.String)`: module, owner, name and erased
   parameter types. Filter by them to tell overloads apart, or by `toMethod` to find all

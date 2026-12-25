@@ -171,7 +171,9 @@ class KotlinLinkerTest {
                 List.of(),
                 List.of());
         new KotlinComponents(model).add(facts, app, null);
-        new KotlinLinker(model, SymbolRegistry.of(List.of(module), List.of(facts))).link(facts);
+        WorkspaceSymbols symbols =
+                new WorkspaceSymbols(SymbolRegistry.of(List.of(module), List.of(facts)), Map.of(app.id, "m"));
+        new KotlinLinker(model, symbols).link(facts);
     }
 
     private static SymbolReference reference(SymbolKey from, ReferenceKind kind, SymbolKey target) {

@@ -2,6 +2,7 @@ package dev.dominikbreu.archlens.kotlin.worker;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.dominikbreu.archlens.extractor.frontend.CallableKind;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendModule;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendSettings;
 import dev.dominikbreu.archlens.extractor.frontend.Language;
@@ -109,8 +110,8 @@ class ReferencesTest {
                         "lazy [DELEGATED]");
         assertThat(describe(facts))
                 .contains(
-                        "app.State.twice READ app.State.count:5",
-                        "app.State.checked WRITE app.State.count:7",
+                        "app.State.<get-twice>() READ app.State.count:5",
+                        "app.State.<set-checked>(kotlin.Int) WRITE app.State.count:7",
                         "app.State.lazy$lambda1() CONSTRUCTION app.Loader.<init>():8",
                         "app.State.kt.use(app.State) WRITE app.State.count:12",
                         "app.State.kt.use(app.State) READ app.State.twice:12",
@@ -272,6 +273,74 @@ class ReferencesTest {
         assertThat(counts.ambiguous()).isEqualTo(1);
         assertThat(counts.unresolved()).isGreaterThanOrEqualTo(4);
         assertThat(counts.resolved()).isPositive();
+    }
+
+    @Test
+    void codeOfAPropertyIsACallableOfItsOwn() throws Exception {
+        ModuleFacts facts = extract(Map.of("Settings.kt", """
+                package app
+
+                import kotlin.reflect.KProperty
+
+                class Stored {
+                    operator fun getValue(owner: Any?, property: KProperty<*>) = 1
+                    operator fun setValue(owner: Any?, property: KProperty<*>, value: Int) {}
+                }
+                class Settings {
+                    var port by Stored()
+                    var name = ""
+                        get() = field
+                    var plain = 1
+                }
+                """), List.of());
+
+        assertThat(facts.callables())
+                .filteredOn(callable -> callable.kind() == CallableKind.ACCESSOR)
+                .extracting(callable -> name(callable.key()) + " of "
+                        + callable.enclosing().name() + " as "
+                        + callable.aliases().stream().map(ReferencesTest::name).toList())
+                .containsExactlyInAnyOrder(
+                        "app.Settings.<get-port>() of port as [app.Settings.getPort()]",
+                        "app.Settings.<set-port>(kotlin.Int) of port as [app.Settings.setPort(int)]",
+                        "app.Settings.<get-name>() of name as [app.Settings.getName()]");
+        assertThat(facts.properties())
+                .filteredOn(property -> !property.aliases().isEmpty())
+                .extracting(property -> property.key().name() + " as "
+                        + property.aliases().stream().map(ReferencesTest::name).toList())
+                .containsExactlyInAnyOrder(
+                        "name as [app.Settings.setName(java.lang.String)]",
+                        "plain as [app.Settings.getPlain(), app.Settings.setPlain(int)]");
+        assertThat(describe(facts))
+                .contains(
+                        "app.Settings.<init>() CONSTRUCTION app.Stored.<init>():10",
+                        "app.Settings.<get-port>() CALL app.Stored.getValue(kotlin.Any,kotlin.reflect.KProperty):10",
+                        "app.Settings.<set-port>(kotlin.Int) CALL"
+                                + " app.Stored.setValue(kotlin.Any,kotlin.reflect.KProperty,kotlin.Int):10")
+                .noneMatch(reference -> reference.startsWith("app.Settings.<init>() CALL"));
+    }
+
+    @Test
+    void javaSeesOneOverloadPerOmittedDefault() throws Exception {
+        ModuleFacts facts = extract(Map.of("Job.kt", """
+                package app
+
+                class Job @JvmOverloads constructor(val id: Int, val name: String = "", val size: Long = 1) {
+                    @JvmOverloads fun run(times: Int = 1, target: String, force: Boolean = false) {}
+                    fun once(times: Int = 1) {}
+                }
+                class Options(val a: Int = 1, val b: Int = 2)
+                """), List.of());
+
+        assertThat(facts.callables())
+                .extracting(callable -> callable.key().name() + " as "
+                        + callable.aliases().stream()
+                                .map(SymbolKey::parameterTypes)
+                                .toList())
+                .containsExactlyInAnyOrder(
+                        "<init> as [[int, java.lang.String, long], [int, java.lang.String], [int]]",
+                        "run as [[int, java.lang.String, boolean], [int, java.lang.String], [java.lang.String]]",
+                        "once as [[int]]",
+                        "<init> as [[int, int], []]");
     }
 
     @Test

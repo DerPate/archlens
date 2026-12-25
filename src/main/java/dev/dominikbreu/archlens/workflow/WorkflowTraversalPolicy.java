@@ -81,6 +81,22 @@ public final class WorkflowTraversalPolicy {
     }
 
     /**
+     * Names a called method the way a reader of the source knows it. Constructors, property accessors
+     * and lambdas have technical names in the graph.
+     *
+     * @param method method name of a call edge, or {@code null}
+     * @return {@code new} for a constructor, the property for its getter, {@code property =} for its
+     *     setter, otherwise the name itself
+     */
+    public static String readableMethod(String method) {
+        if (method == null || !method.startsWith("<")) return method;
+        if ("<init>".equals(method)) return "new";
+        if (method.startsWith("<get-")) return method.substring(5, method.length() - 1);
+        if (method.startsWith("<set-")) return method.substring(5, method.length() - 1) + " =";
+        return method;
+    }
+
+    /**
      * Returns true when a cross-component STORE write is shadowed by a same-component
      * (direct-owner) writer for the same field. A cross-component write reaches the store by
      * calling the owning component's mutation methods — it is a side-effect, not a direct

@@ -36,6 +36,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
 import org.apache.tinkerpop.gremlin.process.traversal.PBiPredicate;
 import org.apache.tinkerpop.gremlin.process.traversal.Path;
+import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
 import org.apache.tinkerpop.gremlin.structure.Direction;
 import org.apache.tinkerpop.gremlin.structure.Edge;
@@ -1435,6 +1436,22 @@ public class GraphQuery {
      * @return the matching paths
      */
     public List<GraphPath> paths(GraphNodeId fromId, GraphNodeId toId, int maxDepth, int limit) {
+        return paths(fromId, toId, maxDepth, limit, false);
+    }
+
+    /**
+     * Returns paths like {@link #paths(GraphNodeId, GraphNodeId, int, int)}, also along relationships
+     * whose target is only assumed if asked to.
+     *
+     * @param fromId the start node
+     * @param toId the target node
+     * @param maxDepth maximum hops (clamped to [1, 8], default 5)
+     * @param limit maximum number of paths
+     * @param includeInferred whether to follow edges whose {@code resolution} is not {@code resolved}
+     * @return the matching paths
+     */
+    public List<GraphPath> paths(
+            GraphNodeId fromId, GraphNodeId toId, int maxDepth, int limit, boolean includeInferred) {
         lock.lock();
         try {
             if (!store.verticesById.containsKey(fromId) || !store.verticesById.containsKey(toId)) {
@@ -1449,7 +1466,7 @@ public class GraphQuery {
                     .V(fromId.value())
                     // Follow only steps from which the target is still within reach. Without this,
                     // every walk of up to eight hops is enumerated just to find that none arrives.
-                    .repeat(__.outE().inV().simplePath().filter(step -> {
+                    .repeat(outgoing(includeInferred).inV().simplePath().filter(step -> {
                         Integer remaining = hopsToTarget.get(step.get().id());
                         // loops() counts the completed iterations, so this step is one more.
                         return remaining != null && step.loops() + 1 + remaining <= depthLimit;
@@ -1463,6 +1480,11 @@ public class GraphQuery {
         } finally {
             lock.unlock();
         }
+    }
+
+    private static GraphTraversal<Vertex, Edge> outgoing(boolean includeInferred) {
+        GraphTraversal<Vertex, Edge> edges = __.<Vertex>start().outE();
+        return includeInferred ? edges : edges.not(GraphStore.uncertain());
     }
 
     /**
@@ -1501,6 +1523,20 @@ public class GraphQuery {
      * @return the impacted nodes
      */
     public List<GraphNode> impactedBy(GraphNodeId targetId, int maxDepth, int limit) {
+        return impactedBy(targetId, maxDepth, limit, false);
+    }
+
+    /**
+     * Returns dependents like {@link #impactedBy(GraphNodeId, int, int)}, also along relationships whose
+     * target is only assumed if asked to.
+     *
+     * @param targetId the node whose dependents to find
+     * @param maxDepth maximum hops (clamped to [1, 8], default 3)
+     * @param limit maximum number of results
+     * @param includeInferred whether to follow edges whose {@code resolution} is not {@code resolved}
+     * @return the impacted nodes
+     */
+    public List<GraphNode> impactedBy(GraphNodeId targetId, int maxDepth, int limit, boolean includeInferred) {
         lock.lock();
         try {
             if (!store.verticesById.containsKey(targetId)) {
@@ -1511,7 +1547,10 @@ public class GraphQuery {
 
             var traversal = store.g
                     .V(targetId.value())
-                    .repeat(__.in())
+                    .repeat(
+                            includeInferred
+                                    ? __.in()
+                                    : __.inE().not(GraphStore.uncertain()).outV())
                     .emit()
                     .times(depthLimit)
                     .dedup()

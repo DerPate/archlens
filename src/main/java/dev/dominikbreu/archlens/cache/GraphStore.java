@@ -6,7 +6,11 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.apache.tinkerpop.gremlin.process.traversal.P;
+import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSource;
+import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
+import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Graph;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
 import org.apache.tinkerpop.gremlin.structure.io.graphson.GraphSONIo;
@@ -21,6 +25,13 @@ import org.apache.tinkerpop.gremlin.tinkergraph.structure.TinkerGraph;
  * Nothing outside the {@code cache} package touches TinkerGraph directly.</p>
  */
 class GraphStore {
+    /** Edge property telling how certain a target is; edges without it are certain. */
+    static final String RESOLUTION = "resolution";
+
+    /** Matches edges whose target is only assumed. */
+    static GraphTraversal<Edge, Edge> uncertain() {
+        return __.<Edge>start().has(RESOLUTION, P.neq("resolved"));
+    }
 
     Graph graph = TinkerGraph.open();
     GraphTraversalSource g = graph.traversal();

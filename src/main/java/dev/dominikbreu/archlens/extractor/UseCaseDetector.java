@@ -124,7 +124,9 @@ public class UseCaseDetector {
         boolean targetVisible = traversalPolicy.isHumanVisible(toComp);
         String toName = toComp != null ? toComp.name : edge.toComponentId.serialize();
         if (targetVisible && currentVisibleSource != null) {
-            walk.chain().add(currentVisibleSource + "." + edge.fromMethod + " → " + toName + "." + edge.toMethod);
+            walk.chain()
+                    .add(currentVisibleSource + "." + WorkflowTraversalPolicy.readableMethod(edge.fromMethod) + " → "
+                            + toName + "." + WorkflowTraversalPolicy.readableMethod(edge.toMethod));
         }
         collectCallChain(
                 walk,
@@ -254,6 +256,7 @@ public class UseCaseDetector {
     private Map<ComponentId, List<ComponentId>> buildDepAdjFromGraph(GraphQuery graph) {
         Map<ComponentId, List<ComponentId>> adj = new HashMap<>();
         for (GraphQuery.GraphEdge ge : graph.dependencyEdges()) {
+            if (Boolean.FALSE.equals(ge.properties().get("mayExecute"))) continue;
             adj.computeIfAbsent(ComponentId.of(ge.fromId().serialize()), k -> new ArrayList<>())
                     .add(ComponentId.of(ge.toId().serialize()));
         }
