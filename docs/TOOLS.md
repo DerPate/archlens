@@ -952,6 +952,13 @@ Edge labels:
   `receiverLocalName`, `receiverConfidence`, `receiverExpansionCapped`,
   `paramMapping`, `resolvedLiteralArgs`, `syntheticParamMappings`, `assignedToVar`,
   `returnsTracked`, and `killedTrackedNames`.
+  `fromCallable` and `toCallable` identify the exact methods, for example
+  `shop|com.example.Pricing#price(java.lang.String)`: module, owner, name and erased
+  parameter types. Filter by them to tell overloads apart, or by `toMethod` to find all
+  overloads of a name. `toCallable` is absent when the target is not declared in the
+  workspace or several overloads fit. One edge stands for all calls between two methods in
+  the same branch arm. `callSiteLines` lists their lines if there is more than one.
+  Entrypoint nodes carry the same identity as `callable`.
   Object-flow-derived receiver evidence is source-based where possible. The
   medium-confidence `accessor-state-owner` evidence records collection-state
   access such as `store().cache().put(...)`. The low-confidence

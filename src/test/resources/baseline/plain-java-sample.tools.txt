@@ -33,7 +33,7 @@ Found 1 entrypoint(s):
   Component: com.example.plain.PlainServer
   Source: $ROOT/src/main/java/com/example/plain/PlainServer.java:6 [signature, confidence=1.0]
 --- structured
-{entrypoints=[{evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=signature, evidence=signature, sourceFile=$ROOT/src/main/java/com/example/plain/PlainServer.java, sourceLine=6}, id=com.example.plain.PlainServer#main, label=Entrypoint, name=main, properties={ambiguous=false, componentId=com.example.plain.PlainServer, confidence=1.0, confidenceBand=known, derivedFrom=signature, entrypointType=MAIN_METHOD, evidence=signature, parameters=args, protocol=main, sourceFile=$ROOT/src/main/java/com/example/plain/PlainServer.java, sourceLine=6, type=MAIN_METHOD}}]}
+{entrypoints=[{evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=signature, evidence=signature, sourceFile=$ROOT/src/main/java/com/example/plain/PlainServer.java, sourceLine=6}, id=com.example.plain.PlainServer#main, label=Entrypoint, name=main, properties={ambiguous=false, callable=plain-java-sample|com.example.plain.PlainServer#main(java.lang.String[]), componentId=com.example.plain.PlainServer, confidence=1.0, confidenceBand=known, derivedFrom=signature, entrypointType=MAIN_METHOD, evidence=signature, parameters=args, protocol=main, sourceFile=$ROOT/src/main/java/com/example/plain/PlainServer.java, sourceLine=6, type=MAIN_METHOD}}]}
 
 === find_components {} error=false
 Found 2 component(s):

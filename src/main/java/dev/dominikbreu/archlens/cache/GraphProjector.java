@@ -32,6 +32,7 @@ import dev.dominikbreu.archlens.model.RuntimeFlowStep;
 import dev.dominikbreu.archlens.model.SourceInfo;
 import dev.dominikbreu.archlens.model.TransactionPolicy;
 import dev.dominikbreu.archlens.model.ids.GraphNodeId;
+import dev.dominikbreu.archlens.model.ids.MethodRef;
 import dev.dominikbreu.archlens.workflow.WorkflowLink;
 import dev.dominikbreu.archlens.workflow.WorkflowLinker;
 import java.util.ArrayList;
@@ -185,6 +186,7 @@ class GraphProjector {
         set(vertex, "kind", "entrypoint");
         setLower(vertex, "type", entrypoint.type != null ? entrypoint.type.name() : null);
         setLower(vertex, "entrypointType", entrypoint.type != null ? entrypoint.type.name() : null);
+        set(vertex, "callable", entrypoint.callable != null ? entrypoint.callable.serialize() : null);
         set(vertex, "httpMethod", entrypoint.httpMethod);
         set(vertex, "path", entrypoint.path);
         set(vertex, "channelName", entrypoint.channelName);
@@ -612,6 +614,11 @@ class GraphProjector {
             Map<String, Object> props = new HashMap<>();
             props.put("fromMethod", Objects.toString(callEdge.fromMethod, ""));
             props.put("toMethod", Objects.toString(callEdge.toMethod, ""));
+            if (callEdge.fromCallable != null) props.put("fromCallable", callEdge.fromCallable.serialize());
+            if (callEdge.toCallable != null) props.put("toCallable", callEdge.toCallable.serialize());
+            if (callEdge.callSiteLines.size() > 1) {
+                props.put("callSiteLines", StringUtils.join(callEdge.callSiteLines, ","));
+            }
             props.put("callKind", Objects.toString(callEdge.callKind, ""));
             props.put(SOURCE, "call_graph");
             if (callEdge.receiverEvidence != null) {
@@ -1105,9 +1112,9 @@ class GraphProjector {
     private void propagateStateHandoffThroughCallers(
             FieldAccess write, FieldAccess read, ArchitectureModel sourceModel) {
         Set<dev.dominikbreu.archlens.model.ids.ComponentId> writerCallers =
-                collectCallers(sourceModel, write.componentId, write.method);
+                collectCallers(sourceModel, new MethodRef(write.componentId, write.method, write.callable));
         Set<dev.dominikbreu.archlens.model.ids.ComponentId> readerCallers =
-                collectCallers(sourceModel, read.componentId, read.method);
+                collectCallers(sourceModel, new MethodRef(read.componentId, read.method, read.callable));
         for (dev.dominikbreu.archlens.model.ids.ComponentId caller1 : writerCallers) {
             for (dev.dominikbreu.archlens.model.ids.ComponentId caller2 : readerCallers) {
                 if (!caller1.equals(caller2)) {
@@ -1123,15 +1130,15 @@ class GraphProjector {
 
     /** Collects the components that call a specific method on a target component, based on the extracted call graph. */
     private Set<dev.dominikbreu.archlens.model.ids.ComponentId> collectCallers(
-            ArchitectureModel sourceModel,
-            dev.dominikbreu.archlens.model.ids.ComponentId targetComponent,
-            String targetMethod) {
+            ArchitectureModel sourceModel, MethodRef target) {
         Set<dev.dominikbreu.archlens.model.ids.ComponentId> callers = new HashSet<>();
         for (CallEdge e : sourceModel.callEdges) {
             if (e.fromComponentId == null || e.toComponentId == null || e.toMethod == null) {
                 continue;
             }
-            if (targetComponent.equals(e.toComponentId) && targetMethod.equals(e.toMethod)) {
+            if (target.component().equals(e.toComponentId)
+                    && target.method().equals(e.toMethod)
+                    && target.mayBe(e.toCallable)) {
                 callers.add(e.fromComponentId);
             }
         }

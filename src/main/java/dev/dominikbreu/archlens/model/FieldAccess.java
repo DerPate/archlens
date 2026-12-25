@@ -1,5 +1,6 @@
 package dev.dominikbreu.archlens.model;
 
+import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import dev.dominikbreu.archlens.model.ids.FieldAccessId;
 import dev.dominikbreu.archlens.model.ids.FieldBinding;
@@ -32,6 +33,8 @@ public class FieldAccess {
     public ComponentId componentId;
     /** Method that performs the access. */
     public String method;
+    /** Identity of the accessing method, or {@code null} if unknown. */
+    public CallableId callable;
     /**
      * What field is being accessed and, if cross-component, who owns it.
      * {@link FieldBinding.Own} for {@code this.field}; {@link FieldBinding.CrossComponent}

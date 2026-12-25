@@ -22,7 +22,7 @@ class ModelCacheGraphBackendTest {
 
         assertThat(tempDir.resolve("active-workspace.txt")).exists();
         assertThat(Files.walk(tempDir.resolve("workspaces"))
-                        .filter(path -> "architecture-graph.v1.graphson"
+                        .filter(path -> "architecture-graph.v2.graphson"
                                 .equals(path.getFileName().toString())))
                 .hasSize(1);
         assertThat(cache.graph().findNodes("Component", "BillingService", Map.of(), 10))
@@ -40,7 +40,7 @@ class ModelCacheGraphBackendTest {
         cache.store(second);
 
         assertThat(Files.walk(tempDir.resolve("workspaces"))
-                        .filter(path -> "architecture-graph.v1.graphson"
+                        .filter(path -> "architecture-graph.v2.graphson"
                                 .equals(path.getFileName().toString())))
                 .hasSize(2);
 
@@ -62,7 +62,7 @@ class ModelCacheGraphBackendTest {
         assertThat(cache.graph().isIndexed()).isFalse();
         assertThat(new ModelCache(tempDir.toString()).graph().isIndexed()).isFalse();
         assertThat(Files.walk(tempDir.resolve("workspaces"))
-                        .filter(path -> "architecture-graph.v1.graphson"
+                        .filter(path -> "architecture-graph.v2.graphson"
                                 .equals(path.getFileName().toString())))
                 .hasSize(1);
     }

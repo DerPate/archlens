@@ -2,8 +2,10 @@ package dev.dominikbreu.archlens.extractor;
 
 import dev.dominikbreu.archlens.cache.GraphQuery;
 import dev.dominikbreu.archlens.model.*;
+import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import dev.dominikbreu.archlens.model.ids.EntrypointId;
+import dev.dominikbreu.archlens.model.ids.MethodRef;
 import dev.dominikbreu.archlens.model.ids.UseCaseId;
 import dev.dominikbreu.archlens.workflow.WorkflowTraversalPolicy;
 import java.util.*;
@@ -49,7 +51,7 @@ public class UseCaseDetector {
         for (Component c : model.components) compById.put(c.id, c);
 
         boolean hasCallGraph = !model.callEdges.isEmpty();
-        Map<String, List<CallEdge>> callAdj = buildCallAdj(model.callEdges);
+        CallAdjacency callAdj = CallAdjacency.build(model.callEdges);
         Map<ComponentId, List<ComponentId>> depAdj = buildDepAdj(model.dependencies);
 
         List<UseCase> result = new ArrayList<>();
@@ -65,7 +67,7 @@ public class UseCaseDetector {
             ArchitectureModel model,
             Map<ComponentId, Component> compById,
             boolean hasCallGraph,
-            Map<String, List<CallEdge>> callAdj,
+            CallAdjacency callAdj,
             Map<ComponentId, List<ComponentId>> depAdj,
             UseCaseNamingConfig config) {
         UseCase uc = new UseCase();
@@ -75,12 +77,12 @@ public class UseCaseDetector {
         uc.channelOrPath = ep.channelName != null ? ep.channelName : ep.path;
         uc.name = config.resolveName(ep.id.serialize(), deriveName(ep));
 
-        Set<String> visitedKeys = new LinkedHashSet<>();
+        Set<MethodRef> visitedMethods = new LinkedHashSet<>();
         Set<ComponentId> visitedComps = new LinkedHashSet<>();
 
         if (hasCallGraph) {
-            CallChainWalk walk = new CallChainWalk(callAdj, compById, 5, visitedKeys, visitedComps, uc.methodChain);
-            collectCallChain(walk, ep.componentId, ep.name, null, 0);
+            CallChainWalk walk = new CallChainWalk(callAdj, compById, 5, visitedMethods, visitedComps, uc.methodChain);
+            collectCallChain(walk, new MethodRef(ep.componentId, ep.name, ep.callable), null, 0);
         } else {
             collectDepChain(ep.componentId, 0, 5, depAdj, compById, visitedComps);
         }
@@ -91,18 +93,17 @@ public class UseCaseDetector {
 
     /** Invariant state for a single use-case call-chain walk. */
     private record CallChainWalk(
-            Map<String, List<CallEdge>> adj,
+            CallAdjacency adj,
             Map<ComponentId, Component> compById,
             int maxDepth,
-            Set<String> visitedKeys,
+            Set<MethodRef> visitedMethods,
             Set<ComponentId> visitedComps,
             List<String> chain) {}
 
-    private void collectCallChain(
-            CallChainWalk walk, ComponentId compId, String method, String visibleSourceName, int depth) {
-        String key = compId.serialize() + "#" + method;
-        if (walk.visitedKeys().contains(key) || depth > walk.maxDepth()) return;
-        walk.visitedKeys().add(key);
+    private void collectCallChain(CallChainWalk walk, MethodRef at, String visibleSourceName, int depth) {
+        if (walk.visitedMethods().contains(at) || depth > walk.maxDepth()) return;
+        walk.visitedMethods().add(at);
+        ComponentId compId = at.component();
 
         Component fromComp = walk.compById().get(compId);
         boolean visible = traversalPolicy.isHumanVisible(fromComp);
@@ -112,7 +113,7 @@ public class UseCaseDetector {
         String fromName = fromComp != null ? fromComp.name : compId.serialize();
         String currentVisibleSource = visible ? fromName : visibleSourceName;
 
-        for (CallEdge edge : walk.adj().getOrDefault(key, List.of())) {
+        for (CallEdge edge : walk.adj().edges(at)) {
             traverseCallChainEdge(walk, edge, currentVisibleSource, depth);
         }
     }
@@ -125,7 +126,11 @@ public class UseCaseDetector {
         if (targetVisible && currentVisibleSource != null) {
             walk.chain().add(currentVisibleSource + "." + edge.fromMethod + " → " + toName + "." + edge.toMethod);
         }
-        collectCallChain(walk, edge.toComponentId, edge.toMethod, currentVisibleSource, depth + 1);
+        collectCallChain(
+                walk,
+                new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable),
+                currentVisibleSource,
+                depth + 1);
     }
 
     private void collectDepChain(
@@ -202,7 +207,7 @@ public class UseCaseDetector {
     public List<UseCase> detect(GraphQuery graph, UseCaseNamingConfig config) {
         Map<ComponentId, Component> compById = buildCompByIdFromGraph(graph);
         boolean hasCallGraph = graph.hasCallGraph();
-        Map<String, List<CallEdge>> callAdj = buildCallAdjFromGraph(graph);
+        CallAdjacency callAdj = buildCallAdjFromGraph(graph);
         Map<ComponentId, List<ComponentId>> depAdj = buildDepAdjFromGraph(graph);
 
         List<UseCase> result = new ArrayList<>();
@@ -228,21 +233,22 @@ public class UseCaseDetector {
         return result;
     }
 
-    private Map<String, List<CallEdge>> buildCallAdjFromGraph(GraphQuery graph) {
-        Map<String, List<CallEdge>> adj = new HashMap<>();
+    private CallAdjacency buildCallAdjFromGraph(GraphQuery graph) {
+        List<CallEdge> edges = new ArrayList<>();
         for (GraphQuery.GraphEdge ge : graph.allCallEdges()) {
             CallEdge ce = new CallEdge();
             ce.fromComponentId = ComponentId.of(ge.fromId().serialize());
             ce.toComponentId = ComponentId.of(ge.toId().serialize());
             ce.fromMethod = strFromEdgeProp(ge, "fromMethod");
             ce.toMethod = strFromEdgeProp(ge, "toMethod");
+            ce.fromCallable = CallableId.deserialize(strFromEdgeProp(ge, "fromCallable"));
+            ce.toCallable = CallableId.deserialize(strFromEdgeProp(ge, "toCallable"));
             ce.callKind = strFromEdgeProp(ge, "callKind");
             ce.ambiguous = Boolean.TRUE.equals(ge.properties().get("ambiguous"));
             ce.receiverExpansionCapped = Boolean.TRUE.equals(ge.properties().get("receiverExpansionCapped"));
-            adj.computeIfAbsent(ce.fromComponentId.serialize() + "#" + ce.fromMethod, k -> new ArrayList<>())
-                    .add(ce);
+            edges.add(ce);
         }
-        return adj;
+        return CallAdjacency.build(edges);
     }
 
     private Map<ComponentId, List<ComponentId>> buildDepAdjFromGraph(GraphQuery graph) {
@@ -259,6 +265,7 @@ public class UseCaseDetector {
         ep.id = EntrypointId.deserialize(en.id().serialize());
         ep.type = en.type();
         ep.name = en.name();
+        ep.callable = en.callable();
         ep.channelName = en.channelName();
         ep.path = en.path();
         ep.httpMethod = en.httpMethod();
@@ -272,15 +279,6 @@ public class UseCaseDetector {
     }
 
     // ── adjacency builders ────────────────────────────────────────────────────
-
-    private Map<String, List<CallEdge>> buildCallAdj(List<CallEdge> edges) {
-        Map<String, List<CallEdge>> adj = new HashMap<>();
-        for (CallEdge e : edges) {
-            adj.computeIfAbsent(e.fromComponentId.serialize() + "#" + e.fromMethod, k -> new ArrayList<>())
-                    .add(e);
-        }
-        return adj;
-    }
 
     private Map<ComponentId, List<ComponentId>> buildDepAdj(List<Dependency> deps) {
         Map<ComponentId, List<ComponentId>> adj = new HashMap<>();

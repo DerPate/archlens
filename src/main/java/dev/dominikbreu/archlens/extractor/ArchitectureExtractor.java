@@ -139,6 +139,7 @@ public class ArchitectureExtractor {
 
             int sitesBefore = model.outboundSinkSites.size();
             dispatchExtractors(types, model, work.app().id, work.module(), tech);
+            JavaCallables.identify(types, model, work.app().id);
             persistenceTopologyExtractor.extract(work.module(), types, model, work.app().id);
             File resources = new File(work.module().root(), "src/main/resources");
             Map<String, PropertyFileReader.PropertyEntry> flatProperties = PropertyFileReader.readAll(resources);
@@ -165,6 +166,7 @@ public class ArchitectureExtractor {
                     ctModel, work.module().name(), work.module().sourceRoots().size());
             Span.current().setAttribute("sourceFactTypes." + work.module().name(), sourceFacts.typeCount());
             transactionPolicyExtractor.extract(sourceFacts, model, work.app().id, work.module());
+            JavaCallables.identify(ctModel.getAllTypes(), model, work.app().id);
             ObjectFlowIndex objectFlowIndex = new ObjectFlowIndexBuilder().build(ctModel, model, sourceFacts);
             new CallGraphExtractor(objectFlowIndex, sourceFacts).extract(ctModel, model);
             new TransactionPolicyPostProcessor().apply(model);

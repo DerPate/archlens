@@ -1,6 +1,8 @@
 package dev.dominikbreu.archlens.extractor;
 
 import dev.dominikbreu.archlens.model.*;
+import dev.dominikbreu.archlens.model.ids.ComponentId;
+import dev.dominikbreu.archlens.model.ids.MethodRef;
 import dev.dominikbreu.archlens.workflow.WorkflowTraversalPolicy;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.Span;
@@ -125,9 +127,15 @@ public class DataFlowTracer {
         Map<String, Integer> nodeCounters = new LinkedHashMap<>();
         Map<String, String> currentNodeByOriginal = createRootNodes(ep, index, pathsByOriginal, nodeCounters);
 
-        DfsContext ctx = new DfsContext(
-                pathsByOriginal, index, index.persistenceOperations, new HashSet<>(), nodeCounters, new HashMap<>());
-        dfs(ctx, ep.componentId, ep.name, currentToOriginal, currentNodeByOriginal, 0, Map.of(), null);
+        DfsContext ctx = new DfsContext(pathsByOriginal, index, new HashSet<>(), nodeCounters, new HashMap<>());
+        dfs(
+                ctx,
+                new MethodRef(ep.componentId, ep.name, ep.callable),
+                currentToOriginal,
+                currentNodeByOriginal,
+                0,
+                Map.of(),
+                null);
         addCallGraphReachMessagingSinks(ep, index, pathsByOriginal);
 
         for (DataFlowPath path : pathsByOriginal.values()) {
@@ -156,18 +164,20 @@ public class DataFlowTracer {
                 }
             }
         }
-        Set<dev.dominikbreu.archlens.model.ids.MethodRef> reachable = null;
+        Set<MethodRef> reachable = null;
         DataFlowPath firstPath = pathsByOriginal.values().iterator().next();
         for (OutboundSinkSite site : index.outboundSinks.all()) {
             if (site.kind != DataFlowSink.Kind.MESSAGING) continue;
             String channel = firstNonBlank(site.topic, site.channel);
             if (channel == null || coveredChannels.contains(channel)) continue;
-            dev.dominikbreu.archlens.model.ids.MethodRef location = site.restrictedCallerComponentId != null
-                    ? new dev.dominikbreu.archlens.model.ids.MethodRef(
-                            site.restrictedCallerComponentId, site.restrictedCallerMethod)
-                    : new dev.dominikbreu.archlens.model.ids.MethodRef(site.componentId, site.method);
+            MethodRef location = site.restrictedCallerComponentId != null
+                    ? new MethodRef(
+                            site.restrictedCallerComponentId,
+                            site.restrictedCallerMethod,
+                            site.restrictedCallerCallable)
+                    : new MethodRef(site.componentId, site.method, site.callable);
             if (reachable == null) reachable = reachableMethods(ep, index);
-            if (!reachable.contains(location)) continue;
+            if (!reaches(reachable, location)) continue;
             Component comp = index.components.get(site.componentId);
             DataFlowSink sink = new DataFlowSink(
                     DataFlowSink.Kind.MESSAGING,
@@ -189,20 +199,26 @@ public class DataFlowTracer {
         }
     }
 
+    /** Tells whether a reached method can be the given one; either may be known by name only. */
+    private static boolean reaches(Set<MethodRef> reachable, MethodRef location) {
+        return reachable.contains(location)
+                || reachable.stream()
+                        .anyMatch(method ->
+                                method.byName().equals(location.byName()) && method.mayBe(location.callable()));
+    }
+
     /** Breadth-first closure of inline-traversable call edges from the entrypoint root method. */
-    private Set<dev.dominikbreu.archlens.model.ids.MethodRef> reachableMethods(Entrypoint ep, ModelIndex index) {
-        Set<dev.dominikbreu.archlens.model.ids.MethodRef> visited = new HashSet<>();
-        java.util.ArrayDeque<dev.dominikbreu.archlens.model.ids.MethodRef> queue = new java.util.ArrayDeque<>();
-        dev.dominikbreu.archlens.model.ids.MethodRef root =
-                new dev.dominikbreu.archlens.model.ids.MethodRef(ep.componentId, ep.name);
+    private Set<MethodRef> reachableMethods(Entrypoint ep, ModelIndex index) {
+        Set<MethodRef> visited = new HashSet<>();
+        java.util.ArrayDeque<MethodRef> queue = new java.util.ArrayDeque<>();
+        MethodRef root = new MethodRef(ep.componentId, ep.name, ep.callable);
         visited.add(root);
         queue.add(root);
         while (!queue.isEmpty() && visited.size() < 20_000) {
-            dev.dominikbreu.archlens.model.ids.MethodRef current = queue.poll();
-            for (CallEdge edge : index.callAdj.edges(current.component(), current.method())) {
+            MethodRef current = queue.poll();
+            for (CallEdge edge : index.callAdj.edges(current)) {
                 if (!traversalPolicy.canTraverseInline(edge)) continue;
-                dev.dominikbreu.archlens.model.ids.MethodRef next =
-                        new dev.dominikbreu.archlens.model.ids.MethodRef(edge.toComponentId, edge.toMethod);
+                MethodRef next = new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable);
                 if (visited.add(next)) queue.add(next);
             }
         }
@@ -222,7 +238,7 @@ public class DataFlowTracer {
                 || ep.type == EntrypointType.SCHEDULER) {
             trackedNames.addAll(collectReachableReadFields(ep, index));
         }
-        for (CallEdge e : index.callAdj.edges(ep.componentId, ep.name)) {
+        for (CallEdge e : index.callAdj.edges(new MethodRef(ep.componentId, ep.name, ep.callable))) {
             if (e.returnsTracked && e.assignedToVar != null) {
                 trackedNames.add(e.assignedToVar);
             }
@@ -400,24 +416,22 @@ public class DataFlowTracer {
     private Set<dev.dominikbreu.archlens.model.ids.FieldRef> collectReachableReadFieldKeys(
             Entrypoint ep, ModelIndex index) {
         Set<dev.dominikbreu.archlens.model.ids.FieldRef> keys = new LinkedHashSet<>();
-        Deque<dev.dominikbreu.archlens.model.ids.MethodRef> stack = new ArrayDeque<>();
-        Set<dev.dominikbreu.archlens.model.ids.MethodRef> seen = new HashSet<>();
-        dev.dominikbreu.archlens.model.ids.MethodRef start =
-                new dev.dominikbreu.archlens.model.ids.MethodRef(ep.componentId, ep.name);
+        Deque<MethodRef> stack = new ArrayDeque<>();
+        Set<MethodRef> seen = new HashSet<>();
+        MethodRef start = new MethodRef(ep.componentId, ep.name, ep.callable);
         stack.push(start);
         seen.add(start);
         int budget = 64;
         while (!stack.isEmpty() && budget-- > 0) {
-            dev.dominikbreu.archlens.model.ids.MethodRef current = stack.pop();
-            for (FieldAccess r : index.fieldAccess.reads(current.component(), current.method())) {
+            MethodRef current = stack.pop();
+            for (FieldAccess r : index.fieldAccess.reads(current)) {
                 if (r.fieldBinding instanceof dev.dominikbreu.archlens.model.ids.FieldBinding.CrossComponent(var ref)) {
                     keys.add(ref);
                 }
             }
-            for (CallEdge edge : index.callAdj.edges(current.component(), current.method())) {
+            for (CallEdge edge : index.callAdj.edges(current)) {
                 if (!traversalPolicy.canTraverseInline(edge)) continue;
-                dev.dominikbreu.archlens.model.ids.MethodRef next =
-                        new dev.dominikbreu.archlens.model.ids.MethodRef(edge.toComponentId, edge.toMethod);
+                MethodRef next = new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable);
                 if (seen.add(next)) stack.push(next);
             }
         }
@@ -434,8 +448,7 @@ public class DataFlowTracer {
     private record DfsContext(
             Map<String, DataFlowPath> pathsByOriginal,
             ModelIndex index,
-            Map<dev.dominikbreu.archlens.model.ids.MethodRef, List<PersistenceOperation>> persistenceOperations,
-            Set<dev.dominikbreu.archlens.model.ids.MethodRef> onCurrentPath,
+            Set<MethodRef> onCurrentPath,
             Map<String, Integer> nodeCounters,
             Map<String, Set<String>> seenSinkKeys) {}
 
@@ -451,51 +464,41 @@ public class DataFlowTracer {
     /** Traverses one method frame, recording steps and sinks before following eligible call edges. */
     private void dfs(
             DfsContext ctx,
-            dev.dominikbreu.archlens.model.ids.ComponentId compId,
-            String method,
+            MethodRef at,
             Map<String, String> currentToOriginal,
             Map<String, String> currentNodeByOriginal,
             int depth,
             Map<String, String> resolvedCallerArgs,
-            dev.dominikbreu.archlens.model.ids.MethodRef caller) {
+            MethodRef caller) {
 
-        dev.dominikbreu.archlens.model.ids.MethodRef nodeKey =
-                new dev.dominikbreu.archlens.model.ids.MethodRef(compId, method);
-        if (ctx.onCurrentPath().contains(nodeKey) || depth > MAX_DEPTH) return;
-        ctx.onCurrentPath().add(nodeKey);
+        ComponentId compId = at.component();
+        if (ctx.onCurrentPath().contains(at) || depth > MAX_DEPTH) return;
+        ctx.onCurrentPath().add(at);
 
         try {
             Component comp = ctx.index().components.get(compId);
             String compName = comp != null ? comp.name : compId.serialize();
 
-            recordSteps(ctx, compId, method, compName, currentToOriginal);
-            recordPersistenceOperationSinks(ctx, compId, method, compName, currentToOriginal, currentNodeByOriginal);
+            recordSteps(ctx, at, compName, currentToOriginal);
+            recordPersistenceOperationSinks(ctx, at, compName, currentToOriginal, currentNodeByOriginal);
             recordOutboundSinks(
-                    ctx,
-                    compId,
-                    method,
-                    compName,
-                    currentToOriginal,
-                    currentNodeByOriginal,
-                    resolvedCallerArgs,
-                    caller);
-            recordFieldWriteSinks(ctx, compId, method, compName, depth, currentToOriginal, currentNodeByOriginal);
-            traverseCallEdges(ctx, compId, method, currentToOriginal, currentNodeByOriginal, depth);
+                    ctx, at, compName, currentToOriginal, currentNodeByOriginal, resolvedCallerArgs, caller);
+            recordFieldWriteSinks(ctx, at, compName, depth, currentToOriginal, currentNodeByOriginal);
+            traverseCallEdges(ctx, at, currentToOriginal, currentNodeByOriginal, depth);
         } finally {
-            ctx.onCurrentPath().remove(nodeKey);
+            ctx.onCurrentPath().remove(at);
         }
     }
 
     /** Records direct persistence operations whose argument matches each currently tracked value. */
     private void recordPersistenceOperationSinks(
             DfsContext ctx,
-            dev.dominikbreu.archlens.model.ids.ComponentId compId,
-            String method,
+            MethodRef at,
             String compName,
             Map<String, String> currentToOriginal,
             Map<String, String> currentNodeByOriginal) {
-        List<PersistenceOperation> operations = ctx.persistenceOperations()
-                .getOrDefault(new dev.dominikbreu.archlens.model.ids.MethodRef(compId, method), List.of());
+        ComponentId compId = at.component();
+        List<PersistenceOperation> operations = ctx.index().persistenceOperations(at);
         for (PersistenceOperation operation : operations) {
             for (Map.Entry<String, String> e : currentToOriginal.entrySet()) {
                 if (!matchesPersistenceArgument(e.getKey(), operation.argumentName)) continue;
@@ -521,15 +524,10 @@ public class DataFlowTracer {
     }
 
     /** Appends the current method as the next linear step on every active tracked path. */
-    private void recordSteps(
-            DfsContext ctx,
-            dev.dominikbreu.archlens.model.ids.ComponentId compId,
-            String method,
-            String compName,
-            Map<String, String> currentToOriginal) {
+    private void recordSteps(DfsContext ctx, MethodRef at, String compName, Map<String, String> currentToOriginal) {
         for (Map.Entry<String, String> e : currentToOriginal.entrySet()) {
             DataFlowPath path = ctx.pathsByOriginal().get(e.getValue());
-            path.steps.add(new DataFlowStep(path.steps.size(), compId, compName, method, e.getKey()));
+            path.steps.add(new DataFlowStep(path.steps.size(), at.component(), compName, at.method(), e.getKey()));
         }
     }
 
@@ -542,19 +540,20 @@ public class DataFlowTracer {
      */
     private void recordOutboundSinks(
             DfsContext ctx,
-            dev.dominikbreu.archlens.model.ids.ComponentId compId,
-            String method,
+            MethodRef at,
             String compName,
             Map<String, String> currentToOriginal,
             Map<String, String> currentNodeByOriginal,
             Map<String, String> resolvedCallerArgs,
-            dev.dominikbreu.archlens.model.ids.MethodRef caller) {
-        for (OutboundSinkSite site : ctx.index().outboundSinks.sites(compId, method)) {
+            MethodRef caller) {
+        ComponentId compId = at.component();
+        for (OutboundSinkSite site : ctx.index().outboundSinks.sites(at)) {
             if (site.restrictedCallerComponentId != null
                     && (caller == null
                             || !site.restrictedCallerComponentId.equals(caller.component())
                             || (site.restrictedCallerMethod != null
-                                    && !site.restrictedCallerMethod.equals(caller.method())))) {
+                                    && !site.restrictedCallerMethod.equals(caller.method()))
+                            || !caller.mayBe(site.restrictedCallerCallable))) {
                 continue;
             }
             String topic = site.topic != null ? resolvedCallerArgs.getOrDefault(site.topic, site.topic) : null;
@@ -580,16 +579,16 @@ public class DataFlowTracer {
     /** Records qualifying field writes as store sinks owned by the resolved field component. */
     private void recordFieldWriteSinks(
             DfsContext ctx,
-            dev.dominikbreu.archlens.model.ids.ComponentId compId,
-            String method,
+            MethodRef at,
             String compName,
             int depth,
             Map<String, String> currentToOriginal,
             Map<String, String> currentNodeByOriginal) {
-        for (FieldAccess fw : ctx.index().fieldAccess.writes(compId, method)) {
+        ComponentId compId = at.component();
+        for (FieldAccess fw : ctx.index().fieldAccess.writes(at)) {
             for (Map.Entry<String, String> e : currentToOriginal.entrySet()) {
                 if (!emitsStoreSink(fw, e.getKey(), depth)) continue;
-                dev.dominikbreu.archlens.model.ids.ComponentId fieldOwner = fw.fieldBinding
+                ComponentId fieldOwner = fw.fieldBinding
                                 instanceof dev.dominikbreu.archlens.model.ids.FieldBinding.CrossComponent(var ref)
                         ? ref.owner()
                         : fw.componentId;
@@ -622,41 +621,30 @@ public class DataFlowTracer {
     /** Records terminal call sinks and recursively enters non-sink edges allowed by workflow policy. */
     private void traverseCallEdges(
             DfsContext ctx,
-            dev.dominikbreu.archlens.model.ids.ComponentId compId,
-            String method,
+            MethodRef at,
             Map<String, String> currentToOriginal,
             Map<String, String> currentNodeByOriginal,
             int depth) {
-        for (CallEdge edge : ctx.index().callAdj.edges(compId, method)) {
+        for (CallEdge edge : ctx.index().callAdj.edges(at)) {
             Component target = ctx.index().components.get(edge.toComponentId);
             if (isSink(edge, target)) {
                 recordCallSinks(ctx, edge, target, currentToOriginal, currentNodeByOriginal);
             } else if (traversalPolicy.canTraverseInline(edge)) {
                 Map<String, String> nextMapping = buildNextMapping(edge, currentToOriginal);
                 int nextDepth = depth + 1;
-                if (!nextMapping.isEmpty() && canEnter(ctx, edge.toComponentId, edge.toMethod, nextDepth)) {
+                MethodRef callee = new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable);
+                if (!nextMapping.isEmpty() && canEnter(ctx, callee, nextDepth)) {
                     Map<String, String> nextNodeByOriginal =
                             createMethodNodes(ctx, edge, target, nextMapping, currentNodeByOriginal);
-                    dfs(
-                            ctx,
-                            edge.toComponentId,
-                            edge.toMethod,
-                            nextMapping,
-                            nextNodeByOriginal,
-                            nextDepth,
-                            edge.resolvedLiteralArgs,
-                            new dev.dominikbreu.archlens.model.ids.MethodRef(compId, method));
+                    dfs(ctx, callee, nextMapping, nextNodeByOriginal, nextDepth, edge.resolvedLiteralArgs, at);
                 }
             }
         }
     }
 
     /** Prevents recursion cycles and traversal beyond the configured depth cap. */
-    private boolean canEnter(
-            DfsContext ctx, dev.dominikbreu.archlens.model.ids.ComponentId compId, String method, int depth) {
-        dev.dominikbreu.archlens.model.ids.MethodRef nodeKey =
-                new dev.dominikbreu.archlens.model.ids.MethodRef(compId, method);
-        return !ctx.onCurrentPath().contains(nodeKey) && depth <= MAX_DEPTH;
+    private boolean canEnter(DfsContext ctx, MethodRef method, int depth) {
+        return !ctx.onCurrentPath().contains(method) && depth <= MAX_DEPTH;
     }
 
     /** Adds a classified sink for each surviving tracked value carried into a terminal call edge. */
@@ -919,22 +907,20 @@ public class DataFlowTracer {
     /** Collects simple field names read in a bounded inline call closure for seed generation. */
     private Set<String> collectReachableReadFields(Entrypoint ep, ModelIndex index) {
         Set<String> fields = new LinkedHashSet<>();
-        Deque<dev.dominikbreu.archlens.model.ids.MethodRef> stack = new ArrayDeque<>();
-        Set<dev.dominikbreu.archlens.model.ids.MethodRef> seen = new HashSet<>();
-        dev.dominikbreu.archlens.model.ids.MethodRef start =
-                new dev.dominikbreu.archlens.model.ids.MethodRef(ep.componentId, ep.name);
+        Deque<MethodRef> stack = new ArrayDeque<>();
+        Set<MethodRef> seen = new HashSet<>();
+        MethodRef start = new MethodRef(ep.componentId, ep.name, ep.callable);
         stack.push(start);
         seen.add(start);
         int budget = 64;
         while (!stack.isEmpty() && budget-- > 0) {
-            dev.dominikbreu.archlens.model.ids.MethodRef current = stack.pop();
-            for (FieldAccess r : index.fieldAccess.reads(current.component(), current.method())) {
+            MethodRef current = stack.pop();
+            for (FieldAccess r : index.fieldAccess.reads(current)) {
                 fields.add(r.fieldBinding.fieldName());
             }
-            for (CallEdge edge : index.callAdj.edges(current.component(), current.method())) {
+            for (CallEdge edge : index.callAdj.edges(current)) {
                 if (!traversalPolicy.canTraverseInline(edge)) continue;
-                dev.dominikbreu.archlens.model.ids.MethodRef next =
-                        new dev.dominikbreu.archlens.model.ids.MethodRef(edge.toComponentId, edge.toMethod);
+                MethodRef next = new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable);
                 if (seen.add(next)) stack.push(next);
             }
         }
@@ -1054,11 +1040,9 @@ public class DataFlowTracer {
         if (repoIndex >= 0) {
             String basePackage = qn.substring(0, repoIndex);
             String candidate = basePackage + ".model." + entity;
-            if (index.components.get(dev.dominikbreu.archlens.model.ids.ComponentId.of(candidate)) != null)
-                return candidate;
+            if (index.components.get(ComponentId.of(candidate)) != null) return candidate;
             String withEntitySuffix = candidate + "Entity";
-            if (index.components.get(dev.dominikbreu.archlens.model.ids.ComponentId.of(withEntitySuffix)) != null)
-                return withEntitySuffix;
+            if (index.components.get(ComponentId.of(withEntitySuffix)) != null) return withEntitySuffix;
             String resolved = index.entityIndex.resolve(basePackage, entity);
             if (resolved != null) return resolved;
         }

@@ -1,5 +1,6 @@
 package dev.dominikbreu.archlens.model;
 
+import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 
 /**
@@ -20,6 +21,8 @@ public class OutboundSinkSite {
     public ComponentId componentId;
     /** Method containing the call site. */
     public String method;
+    /** Identity of the enclosing method, or {@code null} if unknown. */
+    public CallableId callable;
     /** Qualified name of the callee's declaring type. */
     public String calleeQualifiedName;
     /** Simple name of the called method. */
@@ -53,6 +56,8 @@ public class OutboundSinkSite {
     public dev.dominikbreu.archlens.model.ids.ComponentId restrictedCallerComponentId;
     /** Caller method (simple name) that {@link #restrictedCallerComponentId} scopes this site to. */
     public String restrictedCallerMethod;
+    /** Identity of {@link #restrictedCallerMethod}, or {@code null} if unknown. */
+    public CallableId restrictedCallerCallable;
 
     /** Creates an empty site for JSON deserialization. */
     public OutboundSinkSite() {}
@@ -70,6 +75,7 @@ public class OutboundSinkSite {
         copy.kind = this.kind;
         copy.componentId = this.componentId;
         copy.method = this.method;
+        copy.callable = this.callable;
         copy.calleeQualifiedName = this.calleeQualifiedName;
         copy.calleeMethod = this.calleeMethod;
         copy.broker = this.broker;
@@ -84,6 +90,7 @@ public class OutboundSinkSite {
         copy.topicArgParamIndex = this.topicArgParamIndex;
         copy.restrictedCallerComponentId = this.restrictedCallerComponentId;
         copy.restrictedCallerMethod = this.restrictedCallerMethod;
+        copy.restrictedCallerCallable = this.restrictedCallerCallable;
         return copy;
     }
 }

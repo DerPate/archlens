@@ -10,7 +10,7 @@
 
 **Spec** — [Feature scope](../KOTLIN_INDEXING.md) · [Architecture](ARCHITECTURE.md) · [Decisions](../adr/README.md) · [Glossary](../../GLOSSARY.md)
 
-**Continue with M4.** M0 established feasibility at `b30eb1e`. Production indexing still follows the Java path. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
+**Continue with M5.** M0 established feasibility at `b30eb1e`. Production indexing still follows the Java path. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
 
 ## Global constraints
 
@@ -71,9 +71,11 @@ Evidence — `FrontendContractTest`, `SymbolRegistryTest`, `ExtractionSessionTes
 
 ## M4 — preserve identity through the graph
 
-- [ ] Define canonical callable identities from module, owner, name, receiver and signature. Keep source locations separate from identity. Map JVM aliases to the same declaration and preserve collisions as ambiguous.
-- [ ] Update `model/CallEdge`, `cache/GraphProjector` and `cache/GraphQuery` together. Retain readable method names and add typed identity lookups. Test constructors, overloaded methods, extensions and separate call sites.
-- [ ] Update `cache/ModelCache` compatibility checks and `ModelCacheSchemaVersionTest`. Detect incompatible v1 data and report that reindexing is required. Test new GraphSON round trips.
+- [x] Define canonical callable identities from module, owner, name, receiver and signature. Keep source locations separate from identity. Map JVM aliases to the same declaration and preserve collisions as ambiguous.
+- [x] Update `model/CallEdge`, `cache/GraphProjector` and `cache/GraphQuery` together. Retain readable method names and add typed identity lookups. Test constructors, overloaded methods, extensions and separate call sites.
+- [x] Update `cache/ModelCache` compatibility checks and `ModelCacheSchemaVersionTest`. Detect incompatible v1 data and report that reindexing is required. Test new GraphSON round trips.
+
+Evidence — `CallableIdTest`, `OverloadIdentityTest`, `CallableIdentityGraphTest` and `ModelCacheSchemaVersionTest`. [Identity format](ARCHITECTURE.md#callable-identity) and [reviewed baseline changes](COMPATIBILITY.md#m4-changes-to-the-java-baseline).
 
 **Exit** — Caller queries distinguish overloads before and after reload. An alias never produces a second target. Existing simple-name queries remain usable.
 

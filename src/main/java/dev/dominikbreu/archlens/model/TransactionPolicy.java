@@ -1,6 +1,7 @@
 package dev.dominikbreu.archlens.model;
 
 import dev.dominikbreu.archlens.model.ids.AppId;
+import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,8 @@ public class TransactionPolicy {
     public String methodName;
     /** Governed method signature. */
     public String methodSignature;
+    /** Identity of the method, or {@code null} if unknown. */
+    public CallableId callable;
     /** Framework family: spring, jakarta, javax, ejb, spring-xml, ejb-xml, or programmatic. */
     public String framework;
     /** Normalized policy such as REQUIRED or REQUIRES_NEW. */

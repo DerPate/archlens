@@ -911,6 +911,7 @@ public class SpringExtractor {
         site.kind = DataFlowSink.Kind.MESSAGING;
         site.componentId = component.id;
         site.method = enclosingMethod.getSimpleName();
+        site.callable = JavaCallables.id(enclosingMethod, component.module);
         site.calleeQualifiedName = declaringType.isBlank() ? targetType : declaringType;
         site.calleeMethod = executable;
         site.broker = MessagingBroker.KAFKA;

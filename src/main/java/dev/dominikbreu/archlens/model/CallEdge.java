@@ -1,8 +1,11 @@
 package dev.dominikbreu.archlens.model;
 
+import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -43,6 +46,15 @@ public class CallEdge {
     public ComponentId toComponentId;
     /** Simple name of the method being invoked. */
     public String toMethod;
+    /** Identity of the calling method, or {@code null} if unknown. */
+    public CallableId fromCallable;
+    /**
+     * Identity of the declaration being called, or {@code null} if it is not declared in the
+     * workspace or several overloads fit.
+     */
+    public CallableId toCallable;
+    /** Lines of all call sites this edge stands for, in source order. */
+    public List<Integer> callSiteLines = new ArrayList<>();
     /** Call kind: {@code direct}, {@code event-bus}, or {@code messaging}. */
     public String callKind;
     /** Source evidence for the call site. */

@@ -17,13 +17,23 @@ Define a language-neutral frontend contract in Java. Implement only Java and Kot
 Implemented in M3 as [extractor/frontend](../../src/main/java/dev/dominikbreu/archlens/extractor/frontend/package-info.java), not yet used by production indexing.
 
 - `FrontendModule` is the immutable input: approved files with language, relative path and SHA-256, visible modules, explicit classpath and compiler settings. `ModuleFacts` is the output: declarations, references, failed files and diagnostics. Both consist of records, enums, strings, numbers and lists only.
-- `SymbolKey` names declarations, their JVM aliases and reference targets alike. It includes parameter types and receiver and excludes locations. A module id and a key identify a declaration. M4 settles the canonical form of owners and type names.
+- `SymbolKey` names declarations, their JVM aliases and reference targets alike. It includes parameter types and receiver and excludes locations. A module id and a key identify a declaration. [Callable identity](#callable-identity) defines the form used in the graph.
 - `SymbolRegistry` is built from all facts at once, so linking cannot start early. A module's own declaration hides visible ones, as on a compiler classpath. Several matches stay ambiguous, in an order independent of discovery. Resolution by name without a signature belongs to M8.
 - `ExtractionSession` skips frontends without sources, closes frontends before linking and the registry after it, on success and failure. A frontend exception fails that language's modules only.
 
 Two inputs are approximations. Build files are not searched for module dependencies, so each module sees all others of its project. This can make a reference ambiguous. Compiler settings are always unknown so far. M6 needs the language version.
 
 `extractor/sourcefacts` remains internal to the Java analysis. It stores method bodies as text and finds types by qualified name alone, which cannot separate equal names in different modules.
+
+### Callable identity
+
+Implemented in M4 as [CallableId](../../src/main/java/dev/dominikbreu/archlens/model/ids/CallableId.java), for example `shop|com.example.Pricing#price(java.lang.String)` or, for an extension, `shop|app.Text.kt#(kotlin.String).shout()`.
+
+- The parts are application name, owner, receiver, name and erased parameter types. Constructors are named `<init>`. Delimiters inside names are escaped. Locations and return types are left out.
+- `Symbol.callable` derives the identity from the declaration, never from the name used at a call, so aliases cannot create a second target.
+- `CALLS` edges carry `fromCallable` and `toCallable`, entrypoints `callable`. `GraphQuery.callersOf`, `calleesOf` and `callables` look them up exactly.
+- Data-flow, runtime-flow and use-case traversal compare identities where both sides are known and names otherwise. An unidentified call therefore still reaches every overload, as before.
+- Graph files are now `architecture-graph.v2.graphson`. A workspace that only has another version reports that `index_workspace` must run again. The old file is left in place.
 
 ## Data flow
 
@@ -36,7 +46,7 @@ Two inputs are approximations. Build files are not searched for module dependenc
 
 Capture Java-only characterization tests before shared changes. Migrate Java registration and callable identity incrementally behind the shared contract before integrating the production Kotlin frontend. Compare Java results at each step and document intentional correctness changes.
 
-Check persisted graph schema compatibility explicitly. Invalidate incompatible disposable caches and tell the caller to reindex. Test this against the existing `architecture-graph.v1.graphson` format.
+Check persisted graph schema compatibility explicitly. Invalidate incompatible disposable caches and tell the caller to reindex. `ModelCacheSchemaVersionTest` covers this against the former `architecture-graph.v1.graphson` format.
 
 ## Distribution and performance
 

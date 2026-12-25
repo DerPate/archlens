@@ -48,7 +48,7 @@ Found 4 entrypoint(s):
   Component: com.example.pipeline.PipelineApplication
   Source: $ROOT/src/main/java/com/example/pipeline/PipelineApplication.java:8 [annotation, confidence=0.95]
 --- structured
-{entrypoints=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/scheduler/OrderDispatchScheduler.java, sourceLine=17}, id=com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled, label=Entrypoint, name=dispatchReadyOrders, properties={ambiguous=false, componentId=com.example.pipeline.scheduler.OrderDispatchScheduler, confidence=0.95, confidenceBand=known, derivedFrom=annotation, entrypointType=SCHEDULER, evidence=annotation, protocol=scheduler, sourceFile=$ROOT/src/main/java/com/example/pipeline/scheduler/OrderDispatchScheduler.java, sourceLine=17, triggerExpression=1000, triggerKind=FIXED_DELAY, type=SCHEDULER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/api/OrderController.java, sourceLine=20}, id=com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}, label=Entrypoint, name=create, properties={ambiguous=false, componentId=com.example.pipeline.api.OrderController, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=POST, parameters=id, path=/api/orders/{id}, protocol=http, sourceFile=$ROOT/src/main/java/com/example/pipeline/api/OrderController.java, sourceLine=20, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/messaging/OrderCreatedListener.java, sourceLine=17}, id=com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created, label=Entrypoint, name=onCreated, properties={ambiguous=false, broker=KAFKA, channelName=orders.created, componentId=com.example.pipeline.messaging.OrderCreatedListener, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_CONSUMER, evidence=annotation, parameters=order, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/pipeline/messaging/OrderCreatedListener.java, sourceLine=17, type=MESSAGING_CONSUMER}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/PipelineApplication.java, sourceLine=8}, id=com.example.pipeline.PipelineApplication#main:startup, label=Entrypoint, name=main, properties={ambiguous=false, componentId=com.example.pipeline.PipelineApplication, confidence=0.95, confidenceBand=known, derivedFrom=annotation, entrypointType=MAIN_METHOD, evidence=annotation, parameters=args, protocol=main, sourceFile=$ROOT/src/main/java/com/example/pipeline/PipelineApplication.java, sourceLine=8, type=MAIN_METHOD}}]}
+{entrypoints=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/scheduler/OrderDispatchScheduler.java, sourceLine=17}, id=com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled, label=Entrypoint, name=dispatchReadyOrders, properties={ambiguous=false, callable=spring-pipeline-sample|com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders(), componentId=com.example.pipeline.scheduler.OrderDispatchScheduler, confidence=0.95, confidenceBand=known, derivedFrom=annotation, entrypointType=SCHEDULER, evidence=annotation, protocol=scheduler, sourceFile=$ROOT/src/main/java/com/example/pipeline/scheduler/OrderDispatchScheduler.java, sourceLine=17, triggerExpression=1000, triggerKind=FIXED_DELAY, type=SCHEDULER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/api/OrderController.java, sourceLine=20}, id=com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}, label=Entrypoint, name=create, properties={ambiguous=false, callable=spring-pipeline-sample|com.example.pipeline.api.OrderController#create(java.lang.String), componentId=com.example.pipeline.api.OrderController, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=POST, parameters=id, path=/api/orders/{id}, protocol=http, sourceFile=$ROOT/src/main/java/com/example/pipeline/api/OrderController.java, sourceLine=20, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/messaging/OrderCreatedListener.java, sourceLine=17}, id=com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created, label=Entrypoint, name=onCreated, properties={ambiguous=false, broker=KAFKA, callable=spring-pipeline-sample|com.example.pipeline.messaging.OrderCreatedListener#onCreated(com.example.pipeline.model.OrderEntity), channelName=orders.created, componentId=com.example.pipeline.messaging.OrderCreatedListener, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_CONSUMER, evidence=annotation, parameters=order, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/pipeline/messaging/OrderCreatedListener.java, sourceLine=17, type=MESSAGING_CONSUMER}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/PipelineApplication.java, sourceLine=8}, id=com.example.pipeline.PipelineApplication#main:startup, label=Entrypoint, name=main, properties={ambiguous=false, callable=spring-pipeline-sample|com.example.pipeline.PipelineApplication#main(java.lang.String[]), componentId=com.example.pipeline.PipelineApplication, confidence=0.95, confidenceBand=known, derivedFrom=annotation, entrypointType=MAIN_METHOD, evidence=annotation, parameters=args, protocol=main, sourceFile=$ROOT/src/main/java/com/example/pipeline/PipelineApplication.java, sourceLine=8, type=MAIN_METHOD}}]}
 
 === find_components {} error=false
 Found 8 component(s):
@@ -166,8 +166,8 @@ flowchart TD
     S1_N4 -->|send| T1_1
     S1_N4 -->|save| B2
     B2 -->|dispatchReadyOrders| S2_0
-    S2_0 --> S2_N3
     S2_0 --> S2_N1
+    S2_0 --> S2_N3
     S2_N1 -->|findByStatus| T2_1
 
     classDef entrypoint fill:#bbdefb,stroke:#1e6bb8,color:#0d2a47
@@ -205,8 +205,8 @@ flowchart TD
     N2 OrderRepository.findByStatus [sink]
     N3 OrderEntity.getId [method]
   edges:
-    N0 -> N3 [unconditional]
     N0 -> N1 [unconditional]
+    N0 -> N3 [unconditional]
     N1 -> N2 [unconditional]
   sinks:
     - [persistence] OrderRepository.findByStatus  evidence=known  (OrderService.java:37)
@@ -221,8 +221,8 @@ flowchart TD
     N4 OrderEventPublisher.send [sink]
   edges:
     N0 -> N1 [unconditional]
-    N1 -> N2 [unconditional]
     N1 -> N3 [unconditional]
+    N1 -> N2 [unconditional]
     N3 -> N4 [unconditional]
   sinks:
     - [messaging] OrderEventPublisher.send  evidence=known  (OrderEventPublisher.java:16)
@@ -238,11 +238,11 @@ flowchart TD
     N4 OrderEventPublisher.publishReady [method]
     N5 OrderEventPublisher.send [sink]
   edges:
-    N4 -> N5 [unconditional]
     N0 -> N1 [unconditional]
     N1 -> N2 [unconditional]
     N1 -> N3 [unconditional]
     N1 -> N4 [unconditional]
+    N4 -> N5 [unconditional]
   sinks:
     - [persistence] OrderRepository.save  evidence=known  (OrderService.java:32)
     - [messaging] OrderEventPublisher.send  evidence=known  (OrderEventPublisher.java:20)

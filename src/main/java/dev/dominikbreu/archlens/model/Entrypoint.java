@@ -1,5 +1,6 @@
 package dev.dominikbreu.archlens.model;
 
+import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import dev.dominikbreu.archlens.model.ids.EntrypointId;
 import java.util.ArrayList;
@@ -15,6 +16,8 @@ public class Entrypoint {
     public EntrypointType type;
     /** Human-readable entrypoint name. */
     public String name;
+    /** Identity of the entry method, or {@code null} if unknown. */
+    public CallableId callable;
     /** HTTP method for REST endpoints, or null for non-HTTP entrypoints. */
     public String httpMethod;
     /** URL, queue, topic, schedule, or other externally visible path. */

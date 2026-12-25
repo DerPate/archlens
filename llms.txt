@@ -256,6 +256,8 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   persistence sinks expose destination/entity/link evidence, external systems are
   `ExternalSystem` nodes, and `CALLS` edges expose propagation/debug fields such as
   `paramMapping`, `resolvedLiteralArgs`, `assignedToVar`, and `killedTrackedNames`.
+  `fromCallable` / `toCallable` on `CALLS` and `callable` on entrypoints name the exact
+  overload (`module|owner#name(types)`); `toMethod` still matches all overloads.
 - Persistence topology is extracted from `persistence.xml`, `@PersistenceContext`, `@Resource`,
   `@DataSourceDefinition`, Spring datasource config, Java EE resource refs, and project-local
   WildFly descriptors. Query `PersistenceUnit` and `DataSource` nodes plus

@@ -72,7 +72,15 @@ The limits allow 15–20% for time and RSS and more for heap, where collection t
 
 - Calls between methods of one component through a local variable produce no edge, so `main` ends after one step.
 - The static call `PriceTable.lookup` and constructor calls produce no edge.
-- `price(String)` and `price(int)` share the target name `price`. Two calls to `price(int)` in one method yield one edge carrying the first line.
+- Corrected in M4: `price(String)` and `price(int)` shared the target name `price`, and two calls to `price(int)` in one method yielded one edge carrying only the first line.
+
+### M4 changes to the Java baseline
+
+The expected files were regenerated and compared with the added identity properties removed.
+
+- Six of seven projects have the same nodes, edges and properties. Some text answers list the same flow edges in another order.
+- `gradle-springboot-sample` has a controller with `get()` and `get(String id)`. Both used to share parameters and callees. Now `get()` has no parameter `id`, and `GET /api/orders/{id}` has the data-flow path to the repository that was missing. The graph grows from 135 nodes and 209 edges to 149 and 233.
+- Calls from one overload to another within a component now yield an edge.
 
 ## Discovery limits after M2
 

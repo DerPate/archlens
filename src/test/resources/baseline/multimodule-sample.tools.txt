@@ -51,7 +51,7 @@ Found 1 entrypoint(s):
   Component: com.example.multimodule.api.ProductResource
   Source: $ROOT/api/src/main/java/com/example/multimodule/api/ProductResource.java:14 [annotation, confidence=1.0]
 --- structured
-{entrypoints=[{evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/api/src/main/java/com/example/multimodule/api/ProductResource.java, sourceLine=14}, id=com.example.multimodule.api.ProductResource#list, label=Entrypoint, name=list, properties={ambiguous=false, componentId=com.example.multimodule.api.ProductResource, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=GET, path=/products, protocol=http, sourceFile=$ROOT/api/src/main/java/com/example/multimodule/api/ProductResource.java, sourceLine=14, type=REST_ENDPOINT}}]}
+{entrypoints=[{evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/api/src/main/java/com/example/multimodule/api/ProductResource.java, sourceLine=14}, id=com.example.multimodule.api.ProductResource#list, label=Entrypoint, name=list, properties={ambiguous=false, callable=api|com.example.multimodule.api.ProductResource#list(), componentId=com.example.multimodule.api.ProductResource, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=GET, path=/products, protocol=http, sourceFile=$ROOT/api/src/main/java/com/example/multimodule/api/ProductResource.java, sourceLine=14, type=REST_ENDPOINT}}]}
 
 === find_components {} error=false
 Found 3 component(s):

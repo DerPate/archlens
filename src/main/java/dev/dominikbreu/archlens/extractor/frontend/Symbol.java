@@ -1,5 +1,6 @@
 package dev.dominikbreu.archlens.extractor.frontend;
 
+import dev.dominikbreu.archlens.model.ids.CallableId;
 import java.util.Comparator;
 
 /**
@@ -25,5 +26,18 @@ public record Symbol(String module, Language language, Declaration declaration) 
      */
     public SymbolKey key() {
         return declaration.key();
+    }
+
+    /**
+     * Identifies a callable in the graph. All of its aliases lead here, so they share one identity.
+     *
+     * @param application name under which the graph knows the declaring module
+     * @return the identity
+     * @throws IllegalStateException if this is not a callable
+     */
+    public CallableId callable(String application) {
+        SymbolKey key = key();
+        if (key.kind() != SymbolKind.CALLABLE) throw new IllegalStateException("Not a callable: " + key);
+        return CallableId.of(application, key.owner(), key.receiver(), key.name(), key.parameterTypes());
     }
 }

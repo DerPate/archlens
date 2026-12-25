@@ -12,6 +12,7 @@ import dev.dominikbreu.archlens.model.EntrypointType;
 import dev.dominikbreu.archlens.model.MessagingBroker;
 import dev.dominikbreu.archlens.model.SourceInfo;
 import dev.dominikbreu.archlens.model.ids.AppId;
+import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import dev.dominikbreu.archlens.model.ids.DataFlowPathId;
 import dev.dominikbreu.archlens.model.ids.EntrypointId;
@@ -29,6 +30,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.locks.ReentrantLock;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
@@ -1276,6 +1278,66 @@ public class GraphQuery {
     }
 
     /**
+     * Returns the calls of one method, constructor or function. Calls whose overload is unknown are
+     * not included; {@link #findEdges} finds those by method name.
+     *
+     * @param target identity of the called declaration
+     * @return CALLS edges in a stable order
+     */
+    public List<GraphEdge> callersOf(CallableId target) {
+        return callEdges("toCallable", target);
+    }
+
+    /**
+     * Returns the calls one method, constructor or function makes.
+     *
+     * @param source identity of the calling declaration
+     * @return CALLS edges in a stable order
+     */
+    public List<GraphEdge> calleesOf(CallableId source) {
+        return callEdges("fromCallable", source);
+    }
+
+    private List<GraphEdge> callEdges(String property, CallableId callable) {
+        lock.lock();
+        try {
+            var traversal = store.g.E().hasLabel("CALLS").has(property, callable.serialize());
+            TraversalRecorder.capture(traversal);
+            return traversal.toList().stream()
+                    .map(this::toEdge)
+                    .sorted(EDGE_ORDER.thenComparing(edge -> String.valueOf(edge.properties())))
+                    .toList();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Lists the known identities behind a readable method name, one per overload that takes part in a call.
+     *
+     * @param component component declaring or receiving the method
+     * @param method simple method name
+     * @return distinct identities in a stable order
+     */
+    public List<CallableId> callables(ComponentId component, String method) {
+        Set<String> found = new TreeSet<>();
+        for (GraphEdge edge : allCallEdges()) {
+            Map<String, Object> properties = edge.properties();
+            if (component.serialize().equals(edge.fromId().serialize())
+                    && method.equals(properties.get("fromMethod"))
+                    && properties.get("fromCallable") instanceof String callable) {
+                found.add(callable);
+            }
+            if (component.serialize().equals(edge.toId().serialize())
+                    && method.equals(properties.get("toMethod"))
+                    && properties.get("toCallable") instanceof String callable) {
+                found.add(callable);
+            }
+        }
+        return found.stream().map(CallableId::deserialize).toList();
+    }
+
+    /**
      * Finds edges by optional label (case-insensitive) and property filters.
      *
      * @param label edge label to match, or blank for any label
@@ -1648,7 +1710,8 @@ public class GraphQuery {
                         vList(vertex, "parameters"),
                         vStr(vertex, "protocol"),
                         vComponentId(vertex, COMPONENT_ID),
-                        vSource(vertex));
+                        vSource(vertex),
+                        CallableId.deserialize(vStr(vertex, "callable")));
             case "Interface" ->
                 new InterfaceNode(
                         nodeId,
@@ -2356,6 +2419,7 @@ public class GraphQuery {
      * @param protocol the transport protocol, or {@code null}
      * @param componentId the owning component id
      * @param source the source location
+     * @param callable identity of the entry method, or {@code null} if unknown
      */
     public record EntrypointNode(
             GraphNodeId id,
@@ -2371,7 +2435,8 @@ public class GraphQuery {
             List<String> parameters,
             String protocol,
             ComponentId componentId,
-            SourceInfo source)
+            SourceInfo source,
+            CallableId callable)
             implements GraphNode {
         /** Vertex label: {@code "Entrypoint"}.
          *
@@ -2403,6 +2468,7 @@ public class GraphQuery {
             m.put("triggerKind", triggerKind);
             m.put("triggerExpression", triggerExpression);
             if (componentId != null) m.put("componentId", componentId.serialize());
+            if (callable != null) m.put("callable", callable.serialize());
             putEvidenceProperties(m, source);
             m.entrySet().removeIf(e -> e.getValue() == null);
             return m;

@@ -18,12 +18,15 @@ import java.util.regex.Pattern;
  * Stores and loads the current workspace as a GraphSON file.
  *
  * <p>The JSON model file is no longer written. The graph is persisted as
- * {@code architecture-graph.v1.graphson} and loaded back on demand. All tool
+ * {@code architecture-graph.v2.graphson} and loaded back on demand. All tool
  * calls go through {@link #graph()} (GraphQuery) only.
  */
 public class ModelCache {
 
-    private static final String GRAPH_FILE = "architecture-graph.v1.graphson";
+    private static final String GRAPH_FILE = "architecture-graph.v2.graphson";
+    /** Graph files of all versions. Version 2 added callable identities to calls and entrypoints. */
+    private static final Pattern ANY_GRAPH_FILE = Pattern.compile("architecture-graph\\.v\\d+\\.graphson");
+
     private static final String WORKSPACES_DIR = "workspaces";
     private static final String ACTIVE_WORKSPACE_FILE = "active-workspace.txt";
 
@@ -185,8 +188,15 @@ public class ModelCache {
 
     /** Loads a workspace's graph file into a store, returning whether the file exists. */
     private boolean load(String key, GraphStore target) throws IOException {
-        File file = new File(new File(new File(cacheDir, WORKSPACES_DIR), key), GRAPH_FILE);
+        File directory = new File(new File(cacheDir, WORKSPACES_DIR), key);
+        File file = new File(directory, GRAPH_FILE);
         if (!file.exists()) {
+            String[] others =
+                    directory.list((_, name) -> ANY_GRAPH_FILE.matcher(name).matches());
+            if (others != null && others.length > 0) {
+                throw new IOException("Workspace '" + key + "' was indexed by another ArchLens version whose graph"
+                        + " format is incompatible. Run index_workspace again.");
+            }
             return false;
         }
         try {
