@@ -1,0 +1,907 @@
+=== index_workspace {paths=[$ROOT]} error=false
+Indexed 1 project(s).
+Found 1 application(s), 9 component(s), 14 entrypoint(s), 18 interface(s), 14 runtime flow(s).
+Workspace ID: HASH-gradle-springboot-sample
+
+App: gradle-springboot-sample [spring-boot, boot-jar]
+  Root: $ROOT
+  Components: 9
+--- structured
+{appCount=1, componentCount=9, entrypointCount=14, workspaceId=HASH-gradle-springboot-sample}
+
+=== list_apps {} error=false
+Applications (1):
+
+- gradle-springboot-sample
+  id:          gradle-springboot-sample
+  technology:  spring-boot
+  packaging:   boot-jar
+  root:        $ROOT
+
+Total components:    9
+Total entrypoints:   14
+Total interfaces:    18
+Total runtime flows: 14
+--- structured
+{apps=[{id=gradle-springboot-sample, label=Application, name=gradle-springboot-sample, properties={packagingType=boot-jar, role=deployment_unit, rootPath=$ROOT, technology=spring-boot}}], componentCount=9, entrypointCount=14, interfaceCount=18, runtimeFlowCount=14}
+
+=== find_entrypoints {} error=false
+Found 14 entrypoint(s):
+
+- [MAIN_METHOD] main
+  ID: com.example.spring.GradleSpringApplication#main:startup
+  Component: com.example.spring.GradleSpringApplication
+  Source: $ROOT/src/main/java/com/example/spring/GradleSpringApplication.java:9 [annotation, confidence=0.95]
+
+- [REST_ENDPOINT] confirm [POST] /api/orders/{id}/confirm
+  ID: com.example.spring.OrderController#confirm:POST:/api/orders/{id}/confirm
+  Component: com.example.spring.OrderController
+  Source: $ROOT/src/main/java/com/example/spring/OrderController.java:53 [annotation, confidence=1.0]
+
+- [MAIN_METHOD] run
+  ID: com.example.spring.GradleSpringApplication#run:startup
+  Component: com.example.spring.GradleSpringApplication
+  Source: $ROOT/src/main/java/com/example/spring/GradleSpringApplication.java:12 [annotation, confidence=0.95]
+
+- [MESSAGING_CONSUMER] onRabbit
+  ID: com.example.spring.OrderListeners#onRabbit:spring-listener:RABBITMQ:orders.queue
+  Component: com.example.spring.OrderListeners
+  Source: $ROOT/src/main/java/com/example/spring/OrderListeners.java:17 [annotation, confidence=1.0]
+
+- [REST_ENDPOINT] delete [DELETE] /api/orders/{id}
+  ID: com.example.spring.OrderController#delete:DELETE:/api/orders/{id}
+  Component: com.example.spring.OrderController
+  Source: $ROOT/src/main/java/com/example/spring/OrderController.java:35 [annotation, confidence=1.0]
+
+- [MESSAGING_CONSUMER] onKafka
+  ID: com.example.spring.OrderListeners#onKafka:spring-listener:KAFKA:orders.created
+  Component: com.example.spring.OrderListeners
+  Source: $ROOT/src/main/java/com/example/spring/OrderListeners.java:11 [annotation, confidence=1.0]
+
+- [REST_ENDPOINT] get [GET] /api/orders
+  ID: com.example.spring.OrderController#get:GET:/api/orders
+  Component: com.example.spring.OrderController
+  Source: $ROOT/src/main/java/com/example/spring/OrderController.java:25 [annotation, confidence=1.0]
+
+- [SCHEDULER] cleanUp
+  ID: com.example.spring.OrderScheduler#cleanUp:scheduled
+  Component: com.example.spring.OrderScheduler
+  Source: $ROOT/src/main/java/com/example/spring/OrderScheduler.java:9 [annotation, confidence=0.95]
+
+- [JMS_CONSUMER] onJms
+  ID: com.example.spring.OrderListeners#onJms:spring-listener:JMS:orders.jms
+  Component: com.example.spring.OrderListeners
+  Source: $ROOT/src/main/java/com/example/spring/OrderListeners.java:20 [annotation, confidence=1.0]
+
+- [REST_ENDPOINT] getItem [GET] /api/orders/{id}/items/{itemId}
+  ID: com.example.spring.OrderController#getItem:GET:/api/orders/{id}/items/{itemId}
+  Component: com.example.spring.OrderController
+  Source: $ROOT/src/main/java/com/example/spring/OrderController.java:41 [annotation, confidence=1.0]
+
+- [REST_ENDPOINT] create [POST] /api/orders
+  ID: com.example.spring.OrderController#create:POST:/api/orders
+  Component: com.example.spring.OrderController
+  Source: $ROOT/src/main/java/com/example/spring/OrderController.java:30 [annotation, confidence=1.0]
+
+- [MESSAGING_CONSUMER] onKafkaRetry
+  ID: com.example.spring.OrderListeners#onKafkaRetry:spring-listener:KAFKA:orders.retry
+  Component: com.example.spring.OrderListeners
+  Source: $ROOT/src/main/java/com/example/spring/OrderListeners.java:14 [annotation, confidence=1.0]
+
+- [REST_ENDPOINT] deleteItem [DELETE] /api/orders/{id}/items/{itemId}
+  ID: com.example.spring.OrderController#deleteItem:DELETE:/api/orders/{id}/items/{itemId}
+  Component: com.example.spring.OrderController
+  Source: $ROOT/src/main/java/com/example/spring/OrderController.java:47 [annotation, confidence=1.0]
+
+- [REST_ENDPOINT] get [GET] /api/orders/{id}
+  ID: com.example.spring.OrderController#get:GET:/api/orders/{id}
+  Component: com.example.spring.OrderController
+  Source: $ROOT/src/main/java/com/example/spring/OrderController.java:20 [annotation, confidence=1.0]
+--- structured
+{entrypoints=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/GradleSpringApplication.java, sourceLine=9}, id=com.example.spring.GradleSpringApplication#main:startup, label=Entrypoint, name=main, properties={ambiguous=false, componentId=com.example.spring.GradleSpringApplication, confidence=0.95, confidenceBand=known, derivedFrom=annotation, entrypointType=MAIN_METHOD, evidence=annotation, parameters=args, protocol=main, sourceFile=$ROOT/src/main/java/com/example/spring/GradleSpringApplication.java, sourceLine=9, type=MAIN_METHOD}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=53}, id=com.example.spring.OrderController#confirm:POST:/api/orders/{id}/confirm, label=Entrypoint, name=confirm, properties={ambiguous=false, componentId=com.example.spring.OrderController, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=POST, parameters=id, path=/api/orders/{id}/confirm, protocol=http, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=53, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/GradleSpringApplication.java, sourceLine=12}, id=com.example.spring.GradleSpringApplication#run:startup, label=Entrypoint, name=run, properties={ambiguous=false, componentId=com.example.spring.GradleSpringApplication, confidence=0.95, confidenceBand=known, derivedFrom=annotation, entrypointType=MAIN_METHOD, evidence=annotation, parameters=args, protocol=main, sourceFile=$ROOT/src/main/java/com/example/spring/GradleSpringApplication.java, sourceLine=12, type=MAIN_METHOD}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderListeners.java, sourceLine=17}, id=com.example.spring.OrderListeners#onRabbit:spring-listener:RABBITMQ:orders.queue, label=Entrypoint, name=onRabbit, properties={ambiguous=false, broker=RABBITMQ, channelName=orders.queue, componentId=com.example.spring.OrderListeners, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_CONSUMER, evidence=annotation, parameters=payload, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/spring/OrderListeners.java, sourceLine=17, type=MESSAGING_CONSUMER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=35}, id=com.example.spring.OrderController#delete:DELETE:/api/orders/{id}, label=Entrypoint, name=delete, properties={ambiguous=false, componentId=com.example.spring.OrderController, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=DELETE, parameters=id, path=/api/orders/{id}, protocol=http, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=35, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderListeners.java, sourceLine=11}, id=com.example.spring.OrderListeners#onKafka:spring-listener:KAFKA:orders.created, label=Entrypoint, name=onKafka, properties={ambiguous=false, broker=KAFKA, channelName=orders.created, componentId=com.example.spring.OrderListeners, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_CONSUMER, evidence=annotation, parameters=payload, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/spring/OrderListeners.java, sourceLine=11, type=MESSAGING_CONSUMER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=25}, id=com.example.spring.OrderController#get:GET:/api/orders, label=Entrypoint, name=get, properties={ambiguous=false, componentId=com.example.spring.OrderController, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=GET, parameters=id, path=/api/orders, protocol=http, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=25, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderScheduler.java, sourceLine=9}, id=com.example.spring.OrderScheduler#cleanUp:scheduled, label=Entrypoint, name=cleanUp, properties={ambiguous=false, componentId=com.example.spring.OrderScheduler, confidence=0.95, confidenceBand=known, derivedFrom=annotation, entrypointType=SCHEDULER, evidence=annotation, protocol=scheduler, sourceFile=$ROOT/src/main/java/com/example/spring/OrderScheduler.java, sourceLine=9, triggerExpression=0 0 * * * *, triggerKind=CRON, type=SCHEDULER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderListeners.java, sourceLine=20}, id=com.example.spring.OrderListeners#onJms:spring-listener:JMS:orders.jms, label=Entrypoint, name=onJms, properties={ambiguous=false, broker=JMS, channelName=orders.jms, componentId=com.example.spring.OrderListeners, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=JMS_CONSUMER, evidence=annotation, parameters=payload, protocol=jms, sourceFile=$ROOT/src/main/java/com/example/spring/OrderListeners.java, sourceLine=20, type=JMS_CONSUMER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=41}, id=com.example.spring.OrderController#getItem:GET:/api/orders/{id}/items/{itemId}, label=Entrypoint, name=getItem, properties={ambiguous=false, componentId=com.example.spring.OrderController, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=GET, parameters=id,itemId, path=/api/orders/{id}/items/{itemId}, protocol=http, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=41, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=30}, id=com.example.spring.OrderController#create:POST:/api/orders, label=Entrypoint, name=create, properties={ambiguous=false, componentId=com.example.spring.OrderController, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=POST, parameters=body, path=/api/orders, protocol=http, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=30, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderListeners.java, sourceLine=14}, id=com.example.spring.OrderListeners#onKafkaRetry:spring-listener:KAFKA:orders.retry, label=Entrypoint, name=onKafkaRetry, properties={ambiguous=false, broker=KAFKA, channelName=orders.retry, componentId=com.example.spring.OrderListeners, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_CONSUMER, evidence=annotation, parameters=payload, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/spring/OrderListeners.java, sourceLine=14, type=MESSAGING_CONSUMER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=47}, id=com.example.spring.OrderController#deleteItem:DELETE:/api/orders/{id}/items/{itemId}, label=Entrypoint, name=deleteItem, properties={ambiguous=false, componentId=com.example.spring.OrderController, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=DELETE, parameters=id,itemId, path=/api/orders/{id}/items/{itemId}, protocol=http, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=47, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=20}, id=com.example.spring.OrderController#get:GET:/api/orders/{id}, label=Entrypoint, name=get, properties={ambiguous=false, componentId=com.example.spring.OrderController, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=GET, parameters=id, path=/api/orders/{id}, protocol=http, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=20, type=REST_ENDPOINT}}]}
+
+=== find_components {} error=false
+Found 9 component(s):
+
+- [SCHEDULER] OrderScheduler (spring)
+  QN: com.example.spring.OrderScheduler
+  Stereotypes: scheduled
+  Source: $ROOT/src/main/java/com/example/spring/OrderScheduler.java:7 [annotation, confidence=0.95]
+
+- [REPOSITORY] OrderRepository (spring)
+  QN: com.example.spring.OrderRepository
+  Stereotypes: repository
+  Source: $ROOT/src/main/java/com/example/spring/OrderRepository.java:6 [annotation, confidence=0.95]
+
+- [ENTITY] OrderEntity (jpa)
+  QN: com.example.spring.OrderEntity
+  Stereotypes: entity
+  Source: $ROOT/src/main/java/com/example/spring/OrderEntity.java:6 [annotation, confidence=0.95]
+
+- [HTTP_CLIENT] BillingClient (spring)
+  QN: com.example.spring.BillingClient
+  Stereotypes: feign-client
+  Source: $ROOT/src/main/java/com/example/spring/BillingClient.java:8 [annotation, confidence=0.95]
+
+- [MESSAGE_DRIVEN_BEAN] OrderListeners (spring)
+  QN: com.example.spring.OrderListeners
+  Stereotypes: messaging-listener
+  Source: $ROOT/src/main/java/com/example/spring/OrderListeners.java:9 [annotation, confidence=0.95]
+
+- [SERVICE] OutboundGateway (spring)
+  QN: com.example.spring.OutboundGateway
+  Stereotypes: service
+  Source: $ROOT/src/main/java/com/example/spring/OutboundGateway.java:11 [annotation, confidence=0.95]
+
+- [SERVICE] GradleSpringApplication (spring-boot)
+  QN: com.example.spring.GradleSpringApplication
+  Stereotypes: spring-boot-application
+  Source: $ROOT/src/main/java/com/example/spring/GradleSpringApplication.java:8 [annotation, confidence=0.95]
+
+- [REST_RESOURCE] OrderController (spring)
+  QN: com.example.spring.OrderController
+  Stereotypes: controller
+  Source: $ROOT/src/main/java/com/example/spring/OrderController.java:12 [annotation, confidence=0.95]
+
+- [SERVICE] OrderService (spring)
+  QN: com.example.spring.OrderService
+  Stereotypes: service
+  Source: $ROOT/src/main/java/com/example/spring/OrderService.java:6 [annotation, confidence=0.95]
+--- structured
+{components=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderScheduler.java, sourceLine=7}, id=com.example.spring.OrderScheduler, label=Component, name=OrderScheduler, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=9, businessRelevant=true, classificationEvidence=type:SCHEDULER,package:spring,name:OrderScheduler,stereotype:scheduled, componentType=SCHEDULER, confidence=0.95, confidenceBand=known, degree=0, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=0, infrastructureRole=scheduler, module=gradle-springboot-sample, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.spring, primaryRole=entrypoint, qualifiedName=com.example.spring.OrderScheduler, simpleName=OrderScheduler, sourceFile=$ROOT/src/main/java/com/example/spring/OrderScheduler.java, sourceLine=7, stereotypes=scheduled, technology=spring, type=SCHEDULER, workflowBridgeScore=1, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderRepository.java, sourceLine=6}, id=com.example.spring.OrderRepository, label=Component, name=OrderRepository, properties={agentCategory=data, ambiguous=false, architecturalWeight=3, businessRelevant=true, classificationEvidence=type:REPOSITORY,package:spring,name:OrderRepository,stereotype:repository, componentType=REPOSITORY, confidence=0.95, confidenceBand=known, degree=1, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=1, fanOut=0, infrastructureRole=repository, module=gradle-springboot-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.spring, primaryRole=data-access, qualifiedName=com.example.spring.OrderRepository, simpleName=OrderRepository, sourceFile=$ROOT/src/main/java/com/example/spring/OrderRepository.java, sourceLine=6, stereotypes=repository, technology=spring, type=REPOSITORY, workflowBridgeScore=0, workflowRelevant=false}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderEntity.java, sourceLine=6}, id=com.example.spring.OrderEntity, label=Component, name=OrderEntity, properties={agentCategory=data, ambiguous=false, architecturalWeight=2, businessRelevant=true, classificationEvidence=type:ENTITY,package:spring,name:OrderEntity,stereotype:entity, componentType=ENTITY, confidence=0.95, confidenceBand=known, degree=0, derivedFrom=annotation, entrypointReachable=false, evidence=annotation, fanIn=0, fanOut=0, infrastructureRole=domain-entity, module=gradle-springboot-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.spring, primaryRole=domain-model, qualifiedName=com.example.spring.OrderEntity, simpleName=OrderEntity, sourceFile=$ROOT/src/main/java/com/example/spring/OrderEntity.java, sourceLine=6, stereotypes=entity, technology=jpa, type=ENTITY, workflowBridgeScore=0, workflowRelevant=false}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/BillingClient.java, sourceLine=8}, id=com.example.spring.BillingClient, label=Component, name=BillingClient, properties={agentCategory=integration, ambiguous=false, architecturalWeight=3, businessRelevant=true, classificationEvidence=type:HTTP_CLIENT,package:spring,name:BillingClient,stereotype:feign-client, componentType=HTTP_CLIENT, confidence=0.95, confidenceBand=known, degree=1, derivedFrom=annotation, entrypointReachable=false, evidence=annotation, fanIn=0, fanOut=1, infrastructureRole=external-client, module=gradle-springboot-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.spring, primaryRole=integration, qualifiedName=com.example.spring.BillingClient, simpleName=BillingClient, sourceFile=$ROOT/src/main/java/com/example/spring/BillingClient.java, sourceLine=8, stereotypes=feign-client, technology=spring, type=HTTP_CLIENT, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderListeners.java, sourceLine=9}, id=com.example.spring.OrderListeners, label=Component, name=OrderListeners, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=20, businessRelevant=true, classificationEvidence=type:MESSAGE_DRIVEN_BEAN,package:spring,name:OrderListeners,stereotype:messaging-listener, componentType=MESSAGE_DRIVEN_BEAN, confidence=0.95, confidenceBand=known, degree=2, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=2, infrastructureRole=message-consumer, module=gradle-springboot-sample, noiseScore=0, ownedEntrypointCount=4, packageName=com.example.spring, primaryRole=entrypoint, qualifiedName=com.example.spring.OrderListeners, simpleName=OrderListeners, sourceFile=$ROOT/src/main/java/com/example/spring/OrderListeners.java, sourceLine=9, stereotypes=messaging-listener, technology=spring, type=MESSAGE_DRIVEN_BEAN, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OutboundGateway.java, sourceLine=11}, id=com.example.spring.OutboundGateway, label=Component, name=OutboundGateway, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=5, businessRelevant=true, classificationEvidence=type:SERVICE,package:spring,name:OutboundGateway,stereotype:service, componentType=SERVICE, confidence=0.95, confidenceBand=known, degree=3, derivedFrom=annotation, entrypointReachable=false, evidence=annotation, fanIn=0, fanOut=3, infrastructureRole=business-service, module=gradle-springboot-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.spring, primaryRole=business-service, qualifiedName=com.example.spring.OutboundGateway, simpleName=OutboundGateway, sourceFile=$ROOT/src/main/java/com/example/spring/OutboundGateway.java, sourceLine=11, stereotypes=service, technology=spring, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/GradleSpringApplication.java, sourceLine=8}, id=com.example.spring.GradleSpringApplication, label=Component, name=GradleSpringApplication, properties={agentCategory=supporting-infrastructure, ambiguous=false, architecturalWeight=10, businessRelevant=true, classificationEvidence=type:SERVICE,package:spring,name:GradleSpringApplication,stereotype:spring-boot-application, componentType=SERVICE, confidence=0.95, confidenceBand=known, degree=0, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=0, infrastructureRole=business-service, module=gradle-springboot-sample, noiseScore=0, ownedEntrypointCount=2, packageName=com.example.spring, primaryRole=support, qualifiedName=com.example.spring.GradleSpringApplication, simpleName=GradleSpringApplication, sourceFile=$ROOT/src/main/java/com/example/spring/GradleSpringApplication.java, sourceLine=8, stereotypes=spring-boot-application, supportRole=application-bootstrap, technology=spring-boot, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=12}, id=com.example.spring.OrderController, label=Component, name=OrderController, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=43, businessRelevant=true, classificationEvidence=type:REST_RESOURCE,package:spring,name:OrderController,stereotype:controller, componentType=REST_RESOURCE, confidence=0.95, confidenceBand=known, degree=1, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=1, infrastructureRole=entrypoint, module=gradle-springboot-sample, noiseScore=0, ownedEntrypointCount=7, packageName=com.example.spring, primaryRole=entrypoint, qualifiedName=com.example.spring.OrderController, simpleName=OrderController, sourceFile=$ROOT/src/main/java/com/example/spring/OrderController.java, sourceLine=12, stereotypes=controller, technology=spring, type=REST_RESOURCE, workflowBridgeScore=4, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderService.java, sourceLine=6}, id=com.example.spring.OrderService, label=Component, name=OrderService, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=4, businessRelevant=true, classificationEvidence=type:SERVICE,package:spring,name:OrderService,stereotype:service, componentType=SERVICE, confidence=0.95, confidenceBand=known, degree=2, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=1, fanOut=1, infrastructureRole=business-service, module=gradle-springboot-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.spring, primaryRole=business-service, qualifiedName=com.example.spring.OrderService, simpleName=OrderService, sourceFile=$ROOT/src/main/java/com/example/spring/OrderService.java, sourceLine=6, stereotypes=service, technology=spring, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}]}
+
+=== detect_use_cases {} error=false
+Detected 14 use case(s):
+
+## Main
+  id:           com.example.spring.GradleSpringApplication#main:startup
+  type:         MAIN_METHOD
+  components:   GradleSpringApplication
+
+## POST Confirm
+  id:           com.example.spring.OrderController#confirm:POST:/api/orders/{id}/confirm
+  type:         REST_ENDPOINT
+  channel/path: /api/orders/{id}/confirm
+  components:   OrderController, OrderService, OrderRepository
+  call chain:
+    - OrderController.confirm → OrderService.create
+    - OrderService.create → OrderRepository.save
+
+## Run
+  id:           com.example.spring.GradleSpringApplication#run:startup
+  type:         MAIN_METHOD
+  components:   GradleSpringApplication
+
+## Process Orders.queue
+  id:           com.example.spring.OrderListeners#onRabbit:spring-listener:RABBITMQ:orders.queue
+  type:         MESSAGING_CONSUMER
+  channel/path: orders.queue
+  components:   OrderListeners
+
+## DELETE Delete
+  id:           com.example.spring.OrderController#delete:DELETE:/api/orders/{id}
+  type:         REST_ENDPOINT
+  channel/path: /api/orders/{id}
+  components:   OrderController, OrderService, OrderRepository
+  call chain:
+    - OrderController.delete → OrderService.delete
+    - OrderService.delete → OrderRepository.delete
+
+## Process Orders.created
+  id:           com.example.spring.OrderListeners#onKafka:spring-listener:KAFKA:orders.created
+  type:         MESSAGING_CONSUMER
+  channel/path: orders.created
+  components:   OrderListeners
+
+## GET Get
+  id:           com.example.spring.OrderController#get:GET:/api/orders
+  type:         REST_ENDPOINT
+  channel/path: /api/orders
+  components:   OrderController, OrderService, OrderRepository
+  call chain:
+    - OrderController.get → OrderService.get
+    - OrderService.get → OrderRepository.find
+
+## Scheduled: Clean Up
+  id:           com.example.spring.OrderScheduler#cleanUp:scheduled
+  type:         SCHEDULER
+  components:   OrderScheduler
+
+## Consume On Jms
+  id:           com.example.spring.OrderListeners#onJms:spring-listener:JMS:orders.jms
+  type:         JMS_CONSUMER
+  channel/path: orders.jms
+  components:   OrderListeners
+
+## GET Get Item
+  id:           com.example.spring.OrderController#getItem:GET:/api/orders/{id}/items/{itemId}
+  type:         REST_ENDPOINT
+  channel/path: /api/orders/{id}/items/{itemId}
+  components:   OrderController, OrderService, OrderRepository
+  call chain:
+    - OrderController.getItem → OrderService.get
+    - OrderService.get → OrderRepository.find
+
+## POST Create
+  id:           com.example.spring.OrderController#create:POST:/api/orders
+  type:         REST_ENDPOINT
+  channel/path: /api/orders
+  components:   OrderController, OrderService, OrderRepository
+  call chain:
+    - OrderController.create → OrderService.create
+    - OrderService.create → OrderRepository.save
+
+## Process Orders.retry
+  id:           com.example.spring.OrderListeners#onKafkaRetry:spring-listener:KAFKA:orders.retry
+  type:         MESSAGING_CONSUMER
+  channel/path: orders.retry
+  components:   OrderListeners
+
+## DELETE Delete Item
+  id:           com.example.spring.OrderController#deleteItem:DELETE:/api/orders/{id}/items/{itemId}
+  type:         REST_ENDPOINT
+  channel/path: /api/orders/{id}/items/{itemId}
+  components:   OrderController, OrderService, OrderRepository
+  call chain:
+    - OrderController.deleteItem → OrderService.delete
+    - OrderService.delete → OrderRepository.delete
+
+## GET Get
+  id:           com.example.spring.OrderController#get:GET:/api/orders/{id}
+  type:         REST_ENDPOINT
+  channel/path: /api/orders/{id}
+  components:   OrderController, OrderService, OrderRepository
+  call chain:
+    - OrderController.get → OrderService.get
+    - OrderService.get → OrderRepository.find
+--- structured
+{useCases=[{channelOrPath=null, components=GradleSpringApplication, id=com.example.spring.GradleSpringApplication#main:startup, methodChain=[], name=Main, type=MAIN_METHOD}, {channelOrPath=/api/orders/{id}/confirm, components=OrderController, OrderService, OrderRepository, id=com.example.spring.OrderController#confirm:POST:/api/orders/{id}/confirm, methodChain=[OrderController.confirm → OrderService.create, OrderService.create → OrderRepository.save], name=POST Confirm, type=REST_ENDPOINT}, {channelOrPath=null, components=GradleSpringApplication, id=com.example.spring.GradleSpringApplication#run:startup, methodChain=[], name=Run, type=MAIN_METHOD}, {channelOrPath=orders.queue, components=OrderListeners, id=com.example.spring.OrderListeners#onRabbit:spring-listener:RABBITMQ:orders.queue, methodChain=[], name=Process Orders.queue, type=MESSAGING_CONSUMER}, {channelOrPath=/api/orders/{id}, components=OrderController, OrderService, OrderRepository, id=com.example.spring.OrderController#delete:DELETE:/api/orders/{id}, methodChain=[OrderController.delete → OrderService.delete, OrderService.delete → OrderRepository.delete], name=DELETE Delete, type=REST_ENDPOINT}, {channelOrPath=orders.created, components=OrderListeners, id=com.example.spring.OrderListeners#onKafka:spring-listener:KAFKA:orders.created, methodChain=[], name=Process Orders.created, type=MESSAGING_CONSUMER}, {channelOrPath=/api/orders, components=OrderController, OrderService, OrderRepository, id=com.example.spring.OrderController#get:GET:/api/orders, methodChain=[OrderController.get → OrderService.get, OrderService.get → OrderRepository.find], name=GET Get, type=REST_ENDPOINT}, {channelOrPath=null, components=OrderScheduler, id=com.example.spring.OrderScheduler#cleanUp:scheduled, methodChain=[], name=Scheduled: Clean Up, type=SCHEDULER}, {channelOrPath=orders.jms, components=OrderListeners, id=com.example.spring.OrderListeners#onJms:spring-listener:JMS:orders.jms, methodChain=[], name=Consume On Jms, type=JMS_CONSUMER}, {channelOrPath=/api/orders/{id}/items/{itemId}, components=OrderController, OrderService, OrderRepository, id=com.example.spring.OrderController#getItem:GET:/api/orders/{id}/items/{itemId}, methodChain=[OrderController.getItem → OrderService.get, OrderService.get → OrderRepository.find], name=GET Get Item, type=REST_ENDPOINT}, {channelOrPath=/api/orders, components=OrderController, OrderService, OrderRepository, id=com.example.spring.OrderController#create:POST:/api/orders, methodChain=[OrderController.create → OrderService.create, OrderService.create → OrderRepository.save], name=POST Create, type=REST_ENDPOINT}, {channelOrPath=orders.retry, components=OrderListeners, id=com.example.spring.OrderListeners#onKafkaRetry:spring-listener:KAFKA:orders.retry, methodChain=[], name=Process Orders.retry, type=MESSAGING_CONSUMER}, {channelOrPath=/api/orders/{id}/items/{itemId}, components=OrderController, OrderService, OrderRepository, id=com.example.spring.OrderController#deleteItem:DELETE:/api/orders/{id}/items/{itemId}, methodChain=[OrderController.deleteItem → OrderService.delete, OrderService.delete → OrderRepository.delete], name=DELETE Delete Item, type=REST_ENDPOINT}, {channelOrPath=/api/orders/{id}, components=OrderController, OrderService, OrderRepository, id=com.example.spring.OrderController#get:GET:/api/orders/{id}, methodChain=[OrderController.get → OrderService.get, OrderService.get → OrderRepository.find], name=GET Get, type=REST_ENDPOINT}]}
+
+=== render_pipeline {maxChains=50} error=false
+No pipeline chains:
+- data-flow path(s): 6
+- path(s) with linked sinks: 0
+- messaging sink(s): 0
+- unresolved messaging destination(s): 0
+- consumer topic(s): 4
+- persistence write sink(s): 3
+- persistence read sink(s): 0
+Re-index after improving topic/property resolution or repository handoff metadata.
+--- structured
+{}
+
+=== trace_data_flow {} error=false
+6 data-flow path(s):
+
+## POST /api/orders/{id}/confirm → param: id
+  id: com.example.spring.OrderController#confirm:POST:/api/orders/{id}/confirm#id
+  flow graph:
+    N0 OrderController.confirm [root]
+    N1 OrderService.create [method]
+    N2 OrderRepository.save [sink]
+  edges:
+    N1 -> N2 [unconditional]
+    N0 -> N1 [unconditional]
+  sinks:
+    - [persistence] OrderRepository.save  evidence=known  (OrderService.java:18)
+
+## onKafka → param: payload
+  id: com.example.spring.OrderListeners#onKafka:spring-listener:KAFKA:orders.created#payload
+  flow graph:
+    N0 OrderListeners.onKafka [root]
+
+## POST /api/orders → param: body
+  id: com.example.spring.OrderController#create:POST:/api/orders#body
+  flow graph:
+    N0 OrderController.create [root]
+    N1 OrderService.create [method]
+    N2 OrderRepository.save [sink]
+  edges:
+    N0 -> N1 [unconditional]
+    N1 -> N2 [unconditional]
+  sinks:
+    - [persistence] OrderRepository.save  evidence=known  (OrderService.java:18)
+
+## onRabbit → param: payload
+  id: com.example.spring.OrderListeners#onRabbit:spring-listener:RABBITMQ:orders.queue#payload
+  flow graph:
+    N0 OrderListeners.onRabbit [root]
+
+## DELETE /api/orders/{id} → param: id
+  id: com.example.spring.OrderController#delete:DELETE:/api/orders/{id}#id
+  flow graph:
+    N0 OrderController.delete [root]
+    N1 OrderService.delete [method]
+    N2 OrderRepository.delete [sink]
+  edges:
+    N0 -> N1 [unconditional]
+    N1 -> N2 [unconditional]
+  sinks:
+    - [persistence] OrderRepository.delete  evidence=known  (OrderService.java:22)
+
+## onKafkaRetry → param: payload
+  id: com.example.spring.OrderListeners#onKafkaRetry:spring-listener:KAFKA:orders.retry#payload
+  flow graph:
+    N0 OrderListeners.onKafkaRetry [root]
+--- structured
+{paths=[{entrypoint=POST /api/orders/{id}/confirm, entrypointId=com.example.spring.OrderController#confirm:POST:/api/orders/{id}/confirm, id=com.example.spring.OrderController#confirm:POST:/api/orders/{id}/confirm#id, sinks=[{entityType=com.example.spring.OrderEntity, evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=invocation, evidence=invocation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderService.java, sourceLine=18}, kind=persistence, method=save, name=OrderRepository, repositoryOperation=save}], trackedParam=id}, {entrypoint=onKafka, entrypointId=com.example.spring.OrderListeners#onKafka:spring-listener:KAFKA:orders.created, id=com.example.spring.OrderListeners#onKafka:spring-listener:KAFKA:orders.created#payload, sinks=[], trackedParam=payload}, {entrypoint=POST /api/orders, entrypointId=com.example.spring.OrderController#create:POST:/api/orders, id=com.example.spring.OrderController#create:POST:/api/orders#body, sinks=[{entityType=com.example.spring.OrderEntity, evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=invocation, evidence=invocation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderService.java, sourceLine=18}, kind=persistence, method=save, name=OrderRepository, repositoryOperation=save}], trackedParam=body}, {entrypoint=onRabbit, entrypointId=com.example.spring.OrderListeners#onRabbit:spring-listener:RABBITMQ:orders.queue, id=com.example.spring.OrderListeners#onRabbit:spring-listener:RABBITMQ:orders.queue#payload, sinks=[], trackedParam=payload}, {entrypoint=DELETE /api/orders/{id}, entrypointId=com.example.spring.OrderController#delete:DELETE:/api/orders/{id}, id=com.example.spring.OrderController#delete:DELETE:/api/orders/{id}#id, sinks=[{entityType=com.example.spring.OrderEntity, evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=invocation, evidence=invocation, sourceFile=$ROOT/src/main/java/com/example/spring/OrderService.java, sourceLine=22}, kind=persistence, method=delete, name=OrderRepository, repositoryOperation=delete}], trackedParam=id}, {entrypoint=onKafkaRetry, entrypointId=com.example.spring.OrderListeners#onKafkaRetry:spring-listener:KAFKA:orders.retry, id=com.example.spring.OrderListeners#onKafkaRetry:spring-listener:KAFKA:orders.retry#payload, sinks=[], trackedParam=payload}]}
+
+
+- AT_COMPONENT: 3
+- Application: 1
+- CALLS: 9
+- CONTAINS: 9
+- Component: 9
+- ConfigProperty: 5
+- Container: 7
+- DEPENDS_ON: 8
+- DataFlowNode: 12
+- DataFlowPath: 6
+- DataFlowSink: 3
+- DataFlowStep: 9
+- EXPOSES: 18
+- Entrypoint: 14
+- ExternalSystem: 4
+- FLOW_CALLS: 14
+- FLOW_EDGE: 6
+- HAS_DATA_STEP: 9
+- HAS_FLOW_NODE: 12
+- HAS_STEP: 28
+- HAS_TRANSACTION_BOUNDARY: 5
+- Interface: 18
+- ORIGINATES: 6
+- OWNS: 9
+- REACHES: 3
+- REACHES_NODE: 3
+- READS_STATE: 7
+- RuntimeFlow: 14
+- RuntimeFlowStep: 28
+- STARTED_BY: 14
+- STARTS_AT: 14
+- TransactionBoundary: 5
+- USES_TRANSACTION_POLICY: 4
+- VISITS: 28
+--- structured
+=== query_architecture_graph {action=summary} error=false
+Architecture graph
+Edge labels:
+Edges: 209
+Node labels:
+Nodes: 135
+{action=summary, edgeCount=209, edges={AT_COMPONENT=3, CALLS=9, CONTAINS=9, DEPENDS_ON=8, EXPOSES=18, FLOW_CALLS=14, FLOW_EDGE=6, HAS_DATA_STEP=9, HAS_FLOW_NODE=12, HAS_STEP=28, HAS_TRANSACTION_BOUNDARY=5, ORIGINATES=6, OWNS=9, REACHES=3, REACHES_NODE=3, READS_STATE=7, STARTED_BY=14, STARTS_AT=14, USES_TRANSACTION_POLICY=4, VISITS=28}, labels={Application=1, Component=9, ConfigProperty=5, Container=7, DataFlowNode=12, DataFlowPath=6, DataFlowSink=3, DataFlowStep=9, Entrypoint=14, ExternalSystem=4, Interface=18, RuntimeFlow=14, RuntimeFlowStep=28, TransactionBoundary=5}, nodeCount=135}
+
+=== get_component_dependencies {componentId=com.example.spring.BillingClient, depth=2} error=false
+Dependencies for [HTTP_CLIENT] BillingClient (depth=2, condensed=true):
+
+  -> ext:rest:billing [rest-client, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.spring.BillingClient, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=rest-client, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=gradle-springboot-sample], id=com.example.spring.BillingClient->ext:rest:billing:rest-client, isCondensable=false, isCrossModule=false, isRuntimeRelevant=true, kind=rest-client, weight=0.95}, toId=ext:rest:billing}]}
+
+=== get_component_dependencies {componentId=com.example.spring.GradleSpringApplication, depth=2} error=false
+No dependencies found for component: GradleSpringApplication (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.spring.OrderController, depth=2} error=false
+Dependencies for [REST_RESOURCE] OrderController (depth=2, condensed=true):
+
+  -> [SERVICE] OrderService [field-reference, type-relation, evidence-score=0.65]
+  -> [REPOSITORY] OrderRepository [field-reference, type-relation, evidence-score=0.65]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.spring.OrderController, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=gradle-springboot-sample], id=com.example.spring.OrderController->com.example.spring.OrderService, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, toModule=AppId[value=gradle-springboot-sample], weight=0.65}, toId=com.example.spring.OrderService}, {evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.spring.OrderService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=gradle-springboot-sample], id=com.example.spring.OrderService->com.example.spring.OrderRepository, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, toModule=AppId[value=gradle-springboot-sample], weight=0.65}, toId=com.example.spring.OrderRepository}]}
+
+=== get_component_dependencies {componentId=com.example.spring.OrderEntity, depth=2} error=false
+No dependencies found for component: OrderEntity (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.spring.OrderListeners, depth=2} error=false
+Dependencies for [MESSAGE_DRIVEN_BEAN] OrderListeners (depth=2, condensed=true):
+
+  -> ext:messaging:kafka [messaging, external-system-inferrer, evidence-score=0.95]
+  -> ext:messaging:rabbitmq [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.spring.OrderListeners, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=gradle-springboot-sample], id=com.example.spring.OrderListeners->ext:messaging:kafka:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:kafka}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.spring.OrderListeners, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=gradle-springboot-sample], id=com.example.spring.OrderListeners->ext:messaging:rabbitmq:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:rabbitmq}]}
+
+=== get_component_dependencies {componentId=com.example.spring.OrderRepository, depth=2} error=false
+No dependencies found for component: OrderRepository (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.spring.OrderScheduler, depth=2} error=false
+No dependencies found for component: OrderScheduler (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.spring.OrderService, depth=2} error=false
+Dependencies for [SERVICE] OrderService (depth=2, condensed=true):
+
+  -> [REPOSITORY] OrderRepository [field-reference, type-relation, evidence-score=0.65]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.spring.OrderService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=gradle-springboot-sample], id=com.example.spring.OrderService->com.example.spring.OrderRepository, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, toModule=AppId[value=gradle-springboot-sample], weight=0.65}, toId=com.example.spring.OrderRepository}]}
+
+=== get_component_dependencies {componentId=com.example.spring.OutboundGateway, depth=2} error=false
+Dependencies for [SERVICE] OutboundGateway (depth=2, condensed=true):
+
+  -> ext:messaging:kafka [messaging, external-system-inferrer, evidence-score=0.95]
+  -> ext:messaging:rabbitmq [messaging, external-system-inferrer, evidence-score=0.95]
+  -> ext:messaging:jms [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.spring.OutboundGateway, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=gradle-springboot-sample], id=com.example.spring.OutboundGateway->ext:messaging:kafka:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:kafka}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.spring.OutboundGateway, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=gradle-springboot-sample], id=com.example.spring.OutboundGateway->ext:messaging:rabbitmq:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:rabbitmq}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.spring.OutboundGateway, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=gradle-springboot-sample], id=com.example.spring.OutboundGateway->ext:messaging:jms:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:jms}]}
+
+=== call_flow {entrypointId=com.example.spring.GradleSpringApplication#main:startup} error=false
+Runtime flow for: [MAIN_METHOD] main
+
+Flow (1 steps):
+  1. [SERVICE] GradleSpringApplication (id=com.example.spring.GradleSpringApplication)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant GradleSpringApplication as GradleSpringApplication«service»
+    Client->>+GradleSpringApplication: main
+    deactivate GradleSpringApplication
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant GradleSpringApplication as GradleSpringApplication«service»
+    Client->>+GradleSpringApplication: main
+    deactivate GradleSpringApplication
+, steps=[{componentId=com.example.spring.GradleSpringApplication, componentType=service, method=main, name=GradleSpringApplication, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.spring.GradleSpringApplication#run:startup} error=false
+Runtime flow for: [MAIN_METHOD] run
+
+Flow (1 steps):
+  1. [SERVICE] GradleSpringApplication (id=com.example.spring.GradleSpringApplication)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant GradleSpringApplication as GradleSpringApplication«service»
+    Client->>+GradleSpringApplication: run
+    deactivate GradleSpringApplication
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant GradleSpringApplication as GradleSpringApplication«service»
+    Client->>+GradleSpringApplication: run
+    deactivate GradleSpringApplication
+, steps=[{componentId=com.example.spring.GradleSpringApplication, componentType=service, method=run, name=GradleSpringApplication, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.spring.OrderController#confirm:POST:/api/orders/{id}/confirm} error=false
+Runtime flow for: [REST_ENDPOINT] confirm [POST] /api/orders/{id}/confirm
+
+Flow (3 steps):
+  1. [REST_RESOURCE] OrderController (id=com.example.spring.OrderController)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] OrderService (id=com.example.spring.OrderService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  3. [REPOSITORY] OrderRepository (id=com.example.spring.OrderRepository)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: POST /api/orders/{id}/confirm
+    OrderController->>+OrderService: create
+    OrderService->>+OrderRepository: save
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: POST /api/orders/{id}/confirm
+    OrderController->>+OrderService: create
+    OrderService->>+OrderRepository: save
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+, steps=[{componentId=com.example.spring.OrderController, componentType=rest_resource, method=confirm, name=OrderController, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderService, componentType=service, method=create, name=OrderService, order=1, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderRepository, componentType=repository, method=save, name=OrderRepository, order=2, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.spring.OrderController#create:POST:/api/orders} error=false
+Runtime flow for: [REST_ENDPOINT] create [POST] /api/orders
+
+Flow (3 steps):
+  1. [REST_RESOURCE] OrderController (id=com.example.spring.OrderController)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] OrderService (id=com.example.spring.OrderService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  3. [REPOSITORY] OrderRepository (id=com.example.spring.OrderRepository)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: POST /api/orders
+    OrderController->>+OrderService: create
+    OrderService->>+OrderRepository: save
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: POST /api/orders
+    OrderController->>+OrderService: create
+    OrderService->>+OrderRepository: save
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+, steps=[{componentId=com.example.spring.OrderController, componentType=rest_resource, method=create, name=OrderController, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderService, componentType=service, method=create, name=OrderService, order=1, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderRepository, componentType=repository, method=save, name=OrderRepository, order=2, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.spring.OrderController#delete:DELETE:/api/orders/{id}} error=false
+Runtime flow for: [REST_ENDPOINT] delete [DELETE] /api/orders/{id}
+
+Flow (3 steps):
+  1. [REST_RESOURCE] OrderController (id=com.example.spring.OrderController)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] OrderService (id=com.example.spring.OrderService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  3. [REPOSITORY] OrderRepository (id=com.example.spring.OrderRepository)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: DELETE /api/orders/{id}
+    OrderController->>+OrderService: delete
+    OrderService->>+OrderRepository: delete
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: DELETE /api/orders/{id}
+    OrderController->>+OrderService: delete
+    OrderService->>+OrderRepository: delete
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+, steps=[{componentId=com.example.spring.OrderController, componentType=rest_resource, method=delete, name=OrderController, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderService, componentType=service, method=delete, name=OrderService, order=1, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderRepository, componentType=repository, method=delete, name=OrderRepository, order=2, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.spring.OrderController#deleteItem:DELETE:/api/orders/{id}/items/{itemId}} error=false
+Runtime flow for: [REST_ENDPOINT] deleteItem [DELETE] /api/orders/{id}/items/{itemId}
+
+Flow (3 steps):
+  1. [REST_RESOURCE] OrderController (id=com.example.spring.OrderController)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] OrderService (id=com.example.spring.OrderService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  3. [REPOSITORY] OrderRepository (id=com.example.spring.OrderRepository)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: DELETE /api/orders/{id}/items/{itemId}
+    OrderController->>+OrderService: delete
+    OrderService->>+OrderRepository: delete
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: DELETE /api/orders/{id}/items/{itemId}
+    OrderController->>+OrderService: delete
+    OrderService->>+OrderRepository: delete
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+, steps=[{componentId=com.example.spring.OrderController, componentType=rest_resource, method=deleteItem, name=OrderController, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderService, componentType=service, method=delete, name=OrderService, order=1, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderRepository, componentType=repository, method=delete, name=OrderRepository, order=2, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.spring.OrderController#get:GET:/api/orders} error=false
+Runtime flow for: [REST_ENDPOINT] get [GET] /api/orders
+
+Flow (3 steps):
+  1. [REST_RESOURCE] OrderController (id=com.example.spring.OrderController)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] OrderService (id=com.example.spring.OrderService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  3. [REPOSITORY] OrderRepository (id=com.example.spring.OrderRepository)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: GET /api/orders
+    OrderController->>+OrderService: get
+    OrderService->>+OrderRepository: find
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: GET /api/orders
+    OrderController->>+OrderService: get
+    OrderService->>+OrderRepository: find
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+, steps=[{componentId=com.example.spring.OrderController, componentType=rest_resource, method=get, name=OrderController, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderService, componentType=service, method=get, name=OrderService, order=1, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderRepository, componentType=repository, method=find, name=OrderRepository, order=2, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.spring.OrderController#get:GET:/api/orders/{id}} error=false
+Runtime flow for: [REST_ENDPOINT] get [GET] /api/orders/{id}
+
+Flow (3 steps):
+  1. [REST_RESOURCE] OrderController (id=com.example.spring.OrderController)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] OrderService (id=com.example.spring.OrderService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  3. [REPOSITORY] OrderRepository (id=com.example.spring.OrderRepository)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: GET /api/orders/{id}
+    OrderController->>+OrderService: get
+    OrderService->>+OrderRepository: find
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: GET /api/orders/{id}
+    OrderController->>+OrderService: get
+    OrderService->>+OrderRepository: find
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+, steps=[{componentId=com.example.spring.OrderController, componentType=rest_resource, method=get, name=OrderController, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderService, componentType=service, method=get, name=OrderService, order=1, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderRepository, componentType=repository, method=find, name=OrderRepository, order=2, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.spring.OrderController#getItem:GET:/api/orders/{id}/items/{itemId}} error=false
+Runtime flow for: [REST_ENDPOINT] getItem [GET] /api/orders/{id}/items/{itemId}
+
+Flow (3 steps):
+  1. [REST_RESOURCE] OrderController (id=com.example.spring.OrderController)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] OrderService (id=com.example.spring.OrderService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  3. [REPOSITORY] OrderRepository (id=com.example.spring.OrderRepository)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: GET /api/orders/{id}/items/{itemId}
+    OrderController->>+OrderService: get
+    OrderService->>+OrderRepository: find
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderController: GET /api/orders/{id}/items/{itemId}
+    OrderController->>+OrderService: get
+    OrderService->>+OrderRepository: find
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+, steps=[{componentId=com.example.spring.OrderController, componentType=rest_resource, method=getItem, name=OrderController, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderService, componentType=service, method=get, name=OrderService, order=1, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.spring.OrderRepository, componentType=repository, method=find, name=OrderRepository, order=2, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.spring.OrderListeners#onJms:spring-listener:JMS:orders.jms} error=false
+Runtime flow for: [JMS_CONSUMER] onJms
+
+Flow (1 steps):
+  1. [MESSAGE_DRIVEN_BEAN] OrderListeners (id=com.example.spring.OrderListeners)
+     tx=REQUIRED, transition=begin, scope=flow:com.example.spring.OrderListeners#onJms:spring-listener:JMS:orders.jms:tx:1
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderListeners as OrderListeners«message_driven_bean»
+    Client->>+OrderListeners: orders.jms
+    deactivate OrderListeners
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderListeners as OrderListeners«message_driven_bean»
+    Client->>+OrderListeners: orders.jms
+    deactivate OrderListeners
+, steps=[{componentId=com.example.spring.OrderListeners, componentType=message_driven_bean, method=onJms, name=OrderListeners, order=0, transactionConfidence=0.9, transactionLimitations=null, transactionPolicy=REQUIRED, transactionScopeId=flow:com.example.spring.OrderListeners#onJms:spring-listener:JMS:orders.jms:tx:1, transactionTransition=begin}]}
+
+=== call_flow {entrypointId=com.example.spring.OrderListeners#onKafka:spring-listener:KAFKA:orders.created} error=false
+Runtime flow for: [MESSAGING_CONSUMER] onKafka
+
+Flow (1 steps):
+  1. [MESSAGE_DRIVEN_BEAN] OrderListeners (id=com.example.spring.OrderListeners)
+     tx=REQUIRED, transition=begin, scope=flow:com.example.spring.OrderListeners#onKafka:spring-listener:KAFKA:orders.created:tx:1
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderListeners as OrderListeners«message_driven_bean»
+    Client->>+OrderListeners: orders.created
+    deactivate OrderListeners
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderListeners as OrderListeners«message_driven_bean»
+    Client->>+OrderListeners: orders.created
+    deactivate OrderListeners
+, steps=[{componentId=com.example.spring.OrderListeners, componentType=message_driven_bean, method=onKafka, name=OrderListeners, order=0, transactionConfidence=0.9, transactionLimitations=null, transactionPolicy=REQUIRED, transactionScopeId=flow:com.example.spring.OrderListeners#onKafka:spring-listener:KAFKA:orders.created:tx:1, transactionTransition=begin}]}
+
+=== call_flow {entrypointId=com.example.spring.OrderListeners#onKafkaRetry:spring-listener:KAFKA:orders.retry} error=false
+Runtime flow for: [MESSAGING_CONSUMER] onKafkaRetry
+
+Flow (1 steps):
+  1. [MESSAGE_DRIVEN_BEAN] OrderListeners (id=com.example.spring.OrderListeners)
+     tx=REQUIRED, transition=begin, scope=flow:com.example.spring.OrderListeners#onKafkaRetry:spring-listener:KAFKA:orders.retry:tx:1
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderListeners as OrderListeners«message_driven_bean»
+    Client->>+OrderListeners: orders.retry
+    deactivate OrderListeners
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderListeners as OrderListeners«message_driven_bean»
+    Client->>+OrderListeners: orders.retry
+    deactivate OrderListeners
+, steps=[{componentId=com.example.spring.OrderListeners, componentType=message_driven_bean, method=onKafkaRetry, name=OrderListeners, order=0, transactionConfidence=0.9, transactionLimitations=null, transactionPolicy=REQUIRED, transactionScopeId=flow:com.example.spring.OrderListeners#onKafkaRetry:spring-listener:KAFKA:orders.retry:tx:1, transactionTransition=begin}]}
+
+=== call_flow {entrypointId=com.example.spring.OrderListeners#onRabbit:spring-listener:RABBITMQ:orders.queue} error=false
+Runtime flow for: [MESSAGING_CONSUMER] onRabbit
+
+Flow (1 steps):
+  1. [MESSAGE_DRIVEN_BEAN] OrderListeners (id=com.example.spring.OrderListeners)
+     tx=REQUIRED, transition=begin, scope=flow:com.example.spring.OrderListeners#onRabbit:spring-listener:RABBITMQ:orders.queue:tx:1
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderListeners as OrderListeners«message_driven_bean»
+    Client->>+OrderListeners: orders.queue
+    deactivate OrderListeners
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderListeners as OrderListeners«message_driven_bean»
+    Client->>+OrderListeners: orders.queue
+    deactivate OrderListeners
+, steps=[{componentId=com.example.spring.OrderListeners, componentType=message_driven_bean, method=onRabbit, name=OrderListeners, order=0, transactionConfidence=0.9, transactionLimitations=null, transactionPolicy=REQUIRED, transactionScopeId=flow:com.example.spring.OrderListeners#onRabbit:spring-listener:RABBITMQ:orders.queue:tx:1, transactionTransition=begin}]}
+
+=== call_flow {entrypointId=com.example.spring.OrderScheduler#cleanUp:scheduled} error=false
+Runtime flow for: [SCHEDULER] cleanUp
+
+Flow (1 steps):
+  1. [SCHEDULER] OrderScheduler (id=com.example.spring.OrderScheduler)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderScheduler as OrderScheduler«scheduler»
+    Client->>+OrderScheduler: cleanUp
+    deactivate OrderScheduler
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderScheduler as OrderScheduler«scheduler»
+    Client->>+OrderScheduler: cleanUp
+    deactivate OrderScheduler
+, steps=[{componentId=com.example.spring.OrderScheduler, componentType=scheduler, method=cleanUp, name=OrderScheduler, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+

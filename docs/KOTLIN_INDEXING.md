@@ -19,7 +19,7 @@ Isolate frontend failures by module. If one Kotlin module fails, retain valid re
 
 ## Start here
 
-**[Start M1 in the final implementation plan](kotlin/IMPLEMENTATION_PLAN.md).** First capture Java behavior and performance before changing production code. M0 established feasibility with the [isolated probe](../experiments/kotlin-m0/README.md). The selected design uses [one standby JVM per server](kotlin/ARCHITECTURE.md#standby-kotlin-jvm). Production indexing remains Java-only.
+**[Continue with M2 in the implementation plan](kotlin/IMPLEMENTATION_PLAN.md).** M1 froze Java behavior and performance. M0 established feasibility with the [isolated probe](../experiments/kotlin-m0/README.md). The selected design uses [one standby JVM per server](kotlin/ARCHITECTURE.md#standby-kotlin-jvm). Production indexing remains Java-only.
 
 The [worker benchmarks](kotlin/ACCEPTANCE.md#standby-worker-comparison) measure extraction only. Keep MQTT Discover read-only. Use the independent fixtures for automated regression tests.
 
@@ -38,4 +38,4 @@ The [worker benchmarks](kotlin/ACCEPTANCE.md#standby-worker-comparison) measure 
 
 ## Production validation
 
-M1 establishes the Java regression limits. M6 measures worker memory and latency and sets the idle policy and resource budgets. M9 verifies [snapshot and coverage rules](kotlin/INDEXING_LIFECYCLE.md). M10 gates the first release on packaged end-to-end results.
+M1 established the [Java regression limits](kotlin/COMPATIBILITY.md#m1-java-baseline-on-2026-12-25). M6 measures worker memory and latency and sets the idle policy and resource budgets. M9 verifies [snapshot and coverage rules](kotlin/INDEXING_LIFECYCLE.md). M10 gates the first release on packaged end-to-end results.

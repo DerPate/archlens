@@ -10,7 +10,7 @@
 
 **Spec** — [Feature scope](../KOTLIN_INDEXING.md) · [Architecture](ARCHITECTURE.md) · [Decisions](../adr/README.md) · [Glossary](../../GLOSSARY.md)
 
-**Start with M1.** M0 established feasibility at `b30eb1e`. Production indexing still follows the Java path. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
+**Continue with M2.** M0 established feasibility at `b30eb1e`. Production indexing still follows the Java path. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
 
 ## Global constraints
 
@@ -41,9 +41,11 @@ The experiment accepts trusted source directories and sends a limited set of fix
 
 ## M1 — freeze the Java baseline
 
-- [ ] Add Java characterization cases alongside `ArchitectureExtractorTest` for plain Java, Spring, Quarkus and Java EE. Reuse existing [test projects](../../src/test/resources/testprojects/). Capture expected components, dependencies, entrypoints, calls, workflows and data-flow paths.
-- [ ] Project and reload each case. Compare normalized graph and MCP results, preserving edge direction, identities and source locations. Run twice to prove deterministic assertions.
-- [ ] Build the unmodified production JAR. Record revision, environment, startup, artifact size, cold and warm Java indexing time, peak heap and RSS in [compatibility](COMPATIBILITY.md). Define numerical Java regression limits before changing the production path.
+- [x] Add Java characterization cases alongside `ArchitectureExtractorTest` for plain Java, Spring, Quarkus and Java EE. Reuse existing [test projects](../../src/test/resources/testprojects/). Capture expected components, dependencies, entrypoints, calls, workflows and data-flow paths.
+- [x] Project and reload each case. Compare normalized graph and MCP results, preserving edge direction, identities and source locations. Run twice to prove deterministic assertions.
+- [x] Build the unmodified production JAR. Record revision, environment, startup, artifact size, cold and warm Java indexing time, peak heap and RSS in [compatibility](COMPATIBILITY.md). Define numerical Java regression limits before changing the production path.
+
+Evidence — `JavaBaselineTest`, [measurements, limits and known gaps](COMPATIBILITY.md#m1-java-baseline-on-2026-12-25). Baseline commit `ecdb198`. The full suite passed with 1,045 tests.
 
 **Exit** — Reviewed expectations and repeatable measurements can identify a Java regression. Record the baseline commit for comparisons in M5 and M10.
 

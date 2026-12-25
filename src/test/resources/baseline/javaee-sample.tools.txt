@@ -1,0 +1,350 @@
+=== index_workspace {paths=[$ROOT]} error=false
+Indexed 1 project(s).
+Found 1 application(s), 4 component(s), 4 entrypoint(s), 3 interface(s), 4 runtime flow(s).
+Workspace ID: HASH-javaee-sample
+
+App: javaee-sample [javaee, unknown]
+  Root: $ROOT
+  Components: 4
+--- structured
+{appCount=1, componentCount=4, entrypointCount=4, workspaceId=HASH-javaee-sample}
+
+=== list_apps {} error=false
+Applications (1):
+
+- javaee-sample
+  id:          javaee-sample
+  technology:  javaee
+  packaging:   unknown
+  root:        $ROOT
+
+Total components:    4
+Total entrypoints:   4
+Total interfaces:    3
+Total runtime flows: 4
+--- structured
+{apps=[{id=javaee-sample, label=Application, name=javaee-sample, properties={packagingType=unknown, role=deployment_unit, rootPath=$ROOT, technology=javaee}}], componentCount=4, entrypointCount=4, interfaceCount=3, runtimeFlowCount=4}
+
+=== find_entrypoints {} error=false
+Found 4 entrypoint(s):
+
+- [REST_ENDPOINT] list [GET] /customers
+  ID: com.example.api.CustomerResource#list
+  Component: com.example.api.CustomerResource
+  Source: $ROOT/src/main/java/com/example/api/CustomerResource.java:16 [annotation, confidence=1.0]
+
+- [REST_ENDPOINT] create [POST] /customers
+  ID: com.example.api.CustomerResource#create
+  Component: com.example.api.CustomerResource
+  Source: $ROOT/src/main/java/com/example/api/CustomerResource.java:19 [annotation, confidence=1.0]
+
+- [JMS_CONSUMER] onMessage
+  ID: com.example.mdb.NotificationMDB#onMessage
+  Component: com.example.mdb.NotificationMDB
+  Source: $ROOT/src/main/java/com/example/mdb/NotificationMDB.java:11 [type-relation, confidence=0.95]
+
+- [REST_ENDPOINT] findById [GET] /customers/{id}
+  ID: com.example.api.CustomerResource#findById
+  Component: com.example.api.CustomerResource
+  Source: $ROOT/src/main/java/com/example/api/CustomerResource.java:23 [annotation, confidence=1.0]
+--- structured
+{entrypoints=[{evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/CustomerResource.java, sourceLine=16}, id=com.example.api.CustomerResource#list, label=Entrypoint, name=list, properties={ambiguous=false, componentId=com.example.api.CustomerResource, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=GET, path=/customers, protocol=http, sourceFile=$ROOT/src/main/java/com/example/api/CustomerResource.java, sourceLine=16, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/CustomerResource.java, sourceLine=19}, id=com.example.api.CustomerResource#create, label=Entrypoint, name=create, properties={ambiguous=false, componentId=com.example.api.CustomerResource, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=POST, parameters=customer, path=/customers, protocol=http, sourceFile=$ROOT/src/main/java/com/example/api/CustomerResource.java, sourceLine=19, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=type-relation, evidence=type-relation, sourceFile=$ROOT/src/main/java/com/example/mdb/NotificationMDB.java, sourceLine=11}, id=com.example.mdb.NotificationMDB#onMessage, label=Entrypoint, name=onMessage, properties={ambiguous=false, componentId=com.example.mdb.NotificationMDB, confidence=0.95, confidenceBand=known, derivedFrom=type-relation, entrypointType=JMS_CONSUMER, evidence=type-relation, parameters=message, protocol=jms, sourceFile=$ROOT/src/main/java/com/example/mdb/NotificationMDB.java, sourceLine=11, type=JMS_CONSUMER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/CustomerResource.java, sourceLine=23}, id=com.example.api.CustomerResource#findById, label=Entrypoint, name=findById, properties={ambiguous=false, componentId=com.example.api.CustomerResource, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=GET, parameters=id, path=/customers/{id}, protocol=http, sourceFile=$ROOT/src/main/java/com/example/api/CustomerResource.java, sourceLine=23, type=REST_ENDPOINT}}]}
+
+=== find_components {} error=false
+Found 4 component(s):
+
+- [REST_RESOURCE] CustomerResource (javaee)
+  QN: com.example.api.CustomerResource
+  Stereotypes: jax-rs
+  Source: $ROOT/src/main/java/com/example/api/CustomerResource.java:10 [annotation, confidence=0.95]
+
+- [ENTITY] Customer (jpa)
+  QN: com.example.model.Customer
+  Stereotypes: entity
+  Source: $ROOT/src/main/java/com/example/model/Customer.java:6 [annotation, confidence=0.95]
+
+- [MESSAGE_DRIVEN_BEAN] NotificationMDB (javaee)
+  QN: com.example.mdb.NotificationMDB
+  Stereotypes: mdb
+  Source: $ROOT/src/main/java/com/example/mdb/NotificationMDB.java:8 [annotation, confidence=0.95]
+
+- [EJB_STATELESS] CustomerEjb (javaee)
+  QN: com.example.ejb.CustomerEjb
+  Stereotypes: ejb-stateless
+  Source: $ROOT/src/main/java/com/example/ejb/CustomerEjb.java:11 [annotation, confidence=0.95]
+--- structured
+{components=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/CustomerResource.java, sourceLine=10}, id=com.example.api.CustomerResource, label=Component, name=CustomerResource, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=16, businessRelevant=true, classificationEvidence=type:REST_RESOURCE,package:api,name:CustomerResource,stereotype:jax-rs, componentType=REST_RESOURCE, confidence=0.95, confidenceBand=known, degree=2, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=2, infrastructureRole=entrypoint, module=javaee-sample, noiseScore=0, ownedEntrypointCount=3, packageName=com.example.api, primaryRole=entrypoint, qualifiedName=com.example.api.CustomerResource, simpleName=CustomerResource, sourceFile=$ROOT/src/main/java/com/example/api/CustomerResource.java, sourceLine=10, stereotypes=jax-rs, technology=javaee, type=REST_RESOURCE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/model/Customer.java, sourceLine=6}, id=com.example.model.Customer, label=Component, name=Customer, properties={agentCategory=data, ambiguous=false, architecturalWeight=4, businessRelevant=true, classificationEvidence=type:ENTITY,package:model,name:Customer,stereotype:entity, componentType=ENTITY, confidence=0.95, confidenceBand=known, degree=2, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=2, fanOut=0, infrastructureRole=domain-entity, module=javaee-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.model, primaryRole=domain-model, qualifiedName=com.example.model.Customer, simpleName=Customer, sourceFile=$ROOT/src/main/java/com/example/model/Customer.java, sourceLine=6, stereotypes=entity, technology=jpa, type=ENTITY, workflowBridgeScore=0, workflowRelevant=false}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/mdb/NotificationMDB.java, sourceLine=8}, id=com.example.mdb.NotificationMDB, label=Component, name=NotificationMDB, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=6, businessRelevant=true, classificationEvidence=type:MESSAGE_DRIVEN_BEAN,package:mdb,name:NotificationMDB,stereotype:mdb, componentType=MESSAGE_DRIVEN_BEAN, confidence=0.95, confidenceBand=known, degree=0, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=0, infrastructureRole=message-consumer, module=javaee-sample, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.mdb, primaryRole=entrypoint, qualifiedName=com.example.mdb.NotificationMDB, simpleName=NotificationMDB, sourceFile=$ROOT/src/main/java/com/example/mdb/NotificationMDB.java, sourceLine=8, stereotypes=mdb, technology=javaee, type=MESSAGE_DRIVEN_BEAN, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/ejb/CustomerEjb.java, sourceLine=11}, id=com.example.ejb.CustomerEjb, label=Component, name=CustomerEjb, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=4, businessRelevant=true, classificationEvidence=type:EJB_STATELESS,package:ejb,name:CustomerEjb,stereotype:ejb-stateless, componentType=EJB_STATELESS, confidence=0.95, confidenceBand=known, degree=2, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=1, fanOut=1, infrastructureRole=business-service, module=javaee-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.ejb, primaryRole=business-service, qualifiedName=com.example.ejb.CustomerEjb, simpleName=CustomerEjb, sourceFile=$ROOT/src/main/java/com/example/ejb/CustomerEjb.java, sourceLine=11, stereotypes=ejb-stateless, technology=javaee, type=EJB_STATELESS, workflowBridgeScore=0, workflowRelevant=true}}]}
+
+=== detect_use_cases {} error=false
+Detected 4 use case(s):
+
+## GET List
+  id:           com.example.api.CustomerResource#list
+  type:         REST_ENDPOINT
+  channel/path: /customers
+  components:   CustomerResource
+
+## POST Create
+  id:           com.example.api.CustomerResource#create
+  type:         REST_ENDPOINT
+  channel/path: /customers
+  components:   CustomerResource, CustomerEjb
+  call chain:
+    - CustomerResource.create → CustomerEjb.save
+
+## Consume On Message
+  id:           com.example.mdb.NotificationMDB#onMessage
+  type:         JMS_CONSUMER
+  components:   NotificationMDB
+
+## GET Find By Id
+  id:           com.example.api.CustomerResource#findById
+  type:         REST_ENDPOINT
+  channel/path: /customers/{id}
+  components:   CustomerResource, CustomerEjb
+  call chain:
+    - CustomerResource.findById → CustomerEjb.findById
+--- structured
+{useCases=[{channelOrPath=/customers, components=CustomerResource, id=com.example.api.CustomerResource#list, methodChain=[], name=GET List, type=REST_ENDPOINT}, {channelOrPath=/customers, components=CustomerResource, CustomerEjb, id=com.example.api.CustomerResource#create, methodChain=[CustomerResource.create → CustomerEjb.save], name=POST Create, type=REST_ENDPOINT}, {channelOrPath=null, components=NotificationMDB, id=com.example.mdb.NotificationMDB#onMessage, methodChain=[], name=Consume On Message, type=JMS_CONSUMER}, {channelOrPath=/customers/{id}, components=CustomerResource, CustomerEjb, id=com.example.api.CustomerResource#findById, methodChain=[CustomerResource.findById → CustomerEjb.findById], name=GET Find By Id, type=REST_ENDPOINT}]}
+
+=== render_pipeline {maxChains=50} error=false
+No pipeline chains:
+- data-flow path(s): 2
+- path(s) with linked sinks: 0
+- messaging sink(s): 0
+- unresolved messaging destination(s): 0
+- consumer topic(s): 0
+- persistence write sink(s): 0
+- persistence read sink(s): 1
+Re-index after improving topic/property resolution or repository handoff metadata.
+--- structured
+{}
+
+=== trace_data_flow {} error=false
+2 data-flow path(s):
+
+## GET /customers/{id} → param: id
+  id: com.example.api.CustomerResource#findById#id
+  flow graph:
+    N0 CustomerResource.findById [root]
+    N1 CustomerEjb.findById [method]
+    N2 CustomerEjb.find [sink]
+  edges:
+    N0 -> N1 [unconditional]
+    N1 -> N2 [unconditional]
+  sinks:
+    - [persistence] CustomerEjb.find  evidence=known  (CustomerEjb.java:16)
+
+## POST /customers → param: customer
+  id: com.example.api.CustomerResource#create#customer
+  flow graph:
+    N0 CustomerResource.create [root]
+    N1 CustomerEjb.save [method]
+    N2 CustomerEjb.persist [sink]
+  edges:
+    N0 -> N1 [unconditional]
+    N1 -> N2 [unconditional]
+  sinks:
+    - [persistence] CustomerEjb.persist  evidence=known  (CustomerEjb.java:19)
+--- structured
+{paths=[{entrypoint=GET /customers/{id}, entrypointId=com.example.api.CustomerResource#findById, id=com.example.api.CustomerResource#findById#id, sinks=[{entityType=Customer, evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=entity-manager-invocation, evidence=entity-manager-invocation, sourceFile=$ROOT/src/main/java/com/example/ejb/CustomerEjb.java, sourceLine=16}, kind=persistence, method=find, name=CustomerEjb, repositoryOperation=find}], trackedParam=id}, {entrypoint=POST /customers, entrypointId=com.example.api.CustomerResource#create, id=com.example.api.CustomerResource#create#customer, sinks=[{entityType=com.example.model.Customer, evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=entity-manager-invocation, evidence=entity-manager-invocation, sourceFile=$ROOT/src/main/java/com/example/ejb/CustomerEjb.java, sourceLine=19}, kind=persistence, method=persist, name=CustomerEjb, repositoryOperation=persist}], trackedParam=customer}]}
+
+
+- AT_COMPONENT: 2
+- Application: 1
+- CALLS: 2
+- CONNECTS_TO: 1
+- CONTAINS: 4
+- Component: 4
+- Container: 4
+- DECLARES_PERSISTENCE_UNIT: 1
+- DEPENDS_ON: 3
+- DataFlowNode: 6
+- DataFlowPath: 2
+- DataFlowSink: 2
+- DataFlowStep: 4
+- DataSource: 1
+- EXPOSES: 3
+- Entrypoint: 4
+- ExternalSystem: 1
+- FLOW_CALLS: 2
+- FLOW_EDGE: 4
+- GOVERNS_OPERATION: 2
+- HAS_DATA_STEP: 4
+- HAS_FLOW_NODE: 6
+- HAS_STEP: 6
+- HAS_TRANSACTION_BOUNDARY: 6
+- Interface: 3
+- MANAGES_ENTITY: 1
+- OPERATES_ON_ENTITY: 1
+- ORIGINATES: 2
+- OWNS: 4
+- PERFORMS_PERSISTENCE_OPERATION: 2
+- PersistenceOperation: 2
+- PersistenceUnit: 1
+- REACHES: 2
+- REACHES_NODE: 2
+- RuntimeFlow: 4
+- RuntimeFlowStep: 6
+- STARTED_BY: 4
+- STARTS_AT: 4
+- TransactionBoundary: 6
+- USES_DATASOURCE: 2
+- USES_PERSISTENCE_UNIT: 3
+- USES_TRANSACTION_POLICY: 1
+- VISITS: 6
+--- structured
+=== query_architecture_graph {action=summary} error=false
+Architecture graph
+Edge labels:
+Edges: 80
+Node labels:
+Nodes: 51
+{action=summary, edgeCount=80, edges={AT_COMPONENT=2, CALLS=2, CONNECTS_TO=1, CONTAINS=4, DECLARES_PERSISTENCE_UNIT=1, DEPENDS_ON=3, EXPOSES=3, FLOW_CALLS=2, FLOW_EDGE=4, GOVERNS_OPERATION=2, HAS_DATA_STEP=4, HAS_FLOW_NODE=6, HAS_STEP=6, HAS_TRANSACTION_BOUNDARY=6, MANAGES_ENTITY=1, OPERATES_ON_ENTITY=1, ORIGINATES=2, OWNS=4, PERFORMS_PERSISTENCE_OPERATION=2, REACHES=2, REACHES_NODE=2, STARTED_BY=4, STARTS_AT=4, USES_DATASOURCE=2, USES_PERSISTENCE_UNIT=3, USES_TRANSACTION_POLICY=1, VISITS=6}, labels={Application=1, Component=4, Container=4, DataFlowNode=6, DataFlowPath=2, DataFlowSink=2, DataFlowStep=4, DataSource=1, Entrypoint=4, ExternalSystem=1, Interface=3, PersistenceOperation=2, PersistenceUnit=1, RuntimeFlow=4, RuntimeFlowStep=6, TransactionBoundary=6}, nodeCount=51}
+
+=== get_component_dependencies {componentId=com.example.api.CustomerResource, depth=2} error=false
+Dependencies for [REST_RESOURCE] CustomerResource (depth=2, condensed=true):
+
+  -> [EJB_STATELESS] CustomerEjb [injection, annotation, evidence-score=0.9]
+  -> [ENTITY] Customer [type-usage, method-signature, evidence-score=0.5]
+  -> [ENTITY] Customer [type-usage, method-signature, evidence-score=0.5]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation}, fromId=com.example.api.CustomerResource, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.9, confidenceBand=known, dependencyKind=injection, derivedFrom=annotation, evidence=annotation, fromModule=AppId[value=javaee-sample], id=com.example.api.CustomerResource->com.example.ejb.CustomerEjb, isCondensable=false, isCrossModule=false, isRuntimeRelevant=true, kind=injection, toModule=AppId[value=javaee-sample], weight=0.9}, toId=com.example.ejb.CustomerEjb}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.api.CustomerResource, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=javaee-sample], id=com.example.api.CustomerResource->com.example.model.Customer, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, toModule=AppId[value=javaee-sample], weight=0.5}, toId=com.example.model.Customer}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.ejb.CustomerEjb, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=javaee-sample], id=com.example.ejb.CustomerEjb->com.example.model.Customer, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, toModule=AppId[value=javaee-sample], weight=0.5}, toId=com.example.model.Customer}]}
+
+=== get_component_dependencies {componentId=com.example.ejb.CustomerEjb, depth=2} error=false
+Dependencies for [EJB_STATELESS] CustomerEjb (depth=2, condensed=true):
+
+  -> [ENTITY] Customer [type-usage, method-signature, evidence-score=0.5]
+--- structured
+{dependencies=[{evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.ejb.CustomerEjb, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=javaee-sample], id=com.example.ejb.CustomerEjb->com.example.model.Customer, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, toModule=AppId[value=javaee-sample], weight=0.5}, toId=com.example.model.Customer}]}
+
+=== get_component_dependencies {componentId=com.example.mdb.NotificationMDB, depth=2} error=false
+No dependencies found for component: NotificationMDB (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.model.Customer, depth=2} error=false
+No dependencies found for component: Customer (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== call_flow {entrypointId=com.example.api.CustomerResource#create} error=false
+Runtime flow for: [REST_ENDPOINT] create [POST] /customers
+
+Flow (2 steps):
+  1. [REST_RESOURCE] CustomerResource (id=com.example.api.CustomerResource)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [EJB_STATELESS] CustomerEjb (id=com.example.ejb.CustomerEjb)
+     tx=REQUIRES_NEW, transition=begin, scope=flow:com.example.api.CustomerResource#create:tx:1
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant CustomerResource as CustomerResource«rest_resource»
+    participant CustomerEjb as CustomerEjb«ejb_stateless»
+    Client->>+CustomerResource: POST /customers
+    CustomerResource->>+CustomerEjb: save
+    deactivate CustomerEjb
+    deactivate CustomerResource
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant CustomerResource as CustomerResource«rest_resource»
+    participant CustomerEjb as CustomerEjb«ejb_stateless»
+    Client->>+CustomerResource: POST /customers
+    CustomerResource->>+CustomerEjb: save
+    deactivate CustomerEjb
+    deactivate CustomerResource
+, steps=[{componentId=com.example.api.CustomerResource, componentType=rest_resource, method=create, name=CustomerResource, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.ejb.CustomerEjb, componentType=ejb_stateless, method=save, name=CustomerEjb, order=1, transactionConfidence=1.0, transactionLimitations=null, transactionPolicy=REQUIRES_NEW, transactionScopeId=flow:com.example.api.CustomerResource#create:tx:1, transactionTransition=begin}]}
+
+=== call_flow {entrypointId=com.example.api.CustomerResource#findById} error=false
+Runtime flow for: [REST_ENDPOINT] findById [GET] /customers/{id}
+
+Flow (2 steps):
+  1. [REST_RESOURCE] CustomerResource (id=com.example.api.CustomerResource)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [EJB_STATELESS] CustomerEjb (id=com.example.ejb.CustomerEjb)
+     tx=REQUIRED, transition=begin, scope=flow:com.example.api.CustomerResource#findById:tx:1
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant CustomerResource as CustomerResource«rest_resource»
+    participant CustomerEjb as CustomerEjb«ejb_stateless»
+    Client->>+CustomerResource: GET /customers/{id}
+    CustomerResource->>+CustomerEjb: findById
+    deactivate CustomerEjb
+    deactivate CustomerResource
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant CustomerResource as CustomerResource«rest_resource»
+    participant CustomerEjb as CustomerEjb«ejb_stateless»
+    Client->>+CustomerResource: GET /customers/{id}
+    CustomerResource->>+CustomerEjb: findById
+    deactivate CustomerEjb
+    deactivate CustomerResource
+, steps=[{componentId=com.example.api.CustomerResource, componentType=rest_resource, method=findById, name=CustomerResource, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.ejb.CustomerEjb, componentType=ejb_stateless, method=findById, name=CustomerEjb, order=1, transactionConfidence=0.9, transactionLimitations=null, transactionPolicy=REQUIRED, transactionScopeId=flow:com.example.api.CustomerResource#findById:tx:1, transactionTransition=begin}]}
+
+=== call_flow {entrypointId=com.example.api.CustomerResource#list} error=false
+Runtime flow for: [REST_ENDPOINT] list [GET] /customers
+
+Flow (1 steps):
+  1. [REST_RESOURCE] CustomerResource (id=com.example.api.CustomerResource)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant CustomerResource as CustomerResource«rest_resource»
+    Client->>+CustomerResource: GET /customers
+    deactivate CustomerResource
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant CustomerResource as CustomerResource«rest_resource»
+    Client->>+CustomerResource: GET /customers
+    deactivate CustomerResource
+, steps=[{componentId=com.example.api.CustomerResource, componentType=rest_resource, method=list, name=CustomerResource, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.mdb.NotificationMDB#onMessage} error=false
+Runtime flow for: [JMS_CONSUMER] onMessage
+
+Flow (1 steps):
+  1. [MESSAGE_DRIVEN_BEAN] NotificationMDB (id=com.example.mdb.NotificationMDB)
+     tx=REQUIRED, transition=begin, scope=flow:com.example.mdb.NotificationMDB#onMessage:tx:1
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant NotificationMDB as NotificationMDB«message_driven_bean»
+    Client->>+NotificationMDB: onMessage
+    deactivate NotificationMDB
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant NotificationMDB as NotificationMDB«message_driven_bean»
+    Client->>+NotificationMDB: onMessage
+    deactivate NotificationMDB
+, steps=[{componentId=com.example.mdb.NotificationMDB, componentType=message_driven_bean, method=onMessage, name=NotificationMDB, order=0, transactionConfidence=0.9, transactionLimitations=null, transactionPolicy=REQUIRED, transactionScopeId=flow:com.example.mdb.NotificationMDB#onMessage:tx:1, transactionTransition=begin}]}
+

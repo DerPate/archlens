@@ -1,0 +1,183 @@
+=== index_workspace {paths=[$ROOT]} error=false
+Indexed 1 project(s).
+Found 1 application(s), 6 component(s), 1 entrypoint(s), 0 interface(s), 1 runtime flow(s).
+Workspace ID: HASH-plain-java-calls-sample
+
+App: plain-java-calls-sample [java, jar]
+  Root: $ROOT
+  Components: 6
+--- structured
+{appCount=1, componentCount=6, entrypointCount=1, workspaceId=HASH-plain-java-calls-sample}
+
+=== list_apps {} error=false
+Applications (1):
+
+- plain-java-calls-sample
+  id:          plain-java-calls-sample
+  technology:  java
+  packaging:   jar
+  root:        $ROOT
+
+Total components:    6
+Total entrypoints:   1
+Total interfaces:    0
+Total runtime flows: 1
+--- structured
+{apps=[{id=plain-java-calls-sample, label=Application, name=plain-java-calls-sample, properties={packagingType=jar, role=deployment_unit, rootPath=$ROOT, technology=java}}], componentCount=6, entrypointCount=1, interfaceCount=0, runtimeFlowCount=1}
+
+=== find_entrypoints {} error=false
+Found 1 entrypoint(s):
+
+- [MAIN_METHOD] main
+  ID: com.example.calls.OrderApplication#main
+  Component: com.example.calls.OrderApplication
+  Source: $ROOT/src/main/java/com/example/calls/OrderApplication.java:13 [signature, confidence=1.0]
+--- structured
+{entrypoints=[{evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=signature, evidence=signature, sourceFile=$ROOT/src/main/java/com/example/calls/OrderApplication.java, sourceLine=13}, id=com.example.calls.OrderApplication#main, label=Entrypoint, name=main, properties={ambiguous=false, componentId=com.example.calls.OrderApplication, confidence=1.0, confidenceBand=known, derivedFrom=signature, entrypointType=MAIN_METHOD, evidence=signature, parameters=args, protocol=main, sourceFile=$ROOT/src/main/java/com/example/calls/OrderApplication.java, sourceLine=13, type=MAIN_METHOD}}]}
+
+=== find_components {} error=false
+Found 6 component(s):
+
+- [UNKNOWN] OrderPricing (java)
+  QN: com.example.calls.OrderPricing
+  Stereotypes: plain-java, calls
+  Source: $ROOT/src/main/java/com/example/calls/OrderPricing.java:4 [type-relation, confidence=0.55]
+
+- [UNKNOWN] Notifier (java)
+  QN: com.example.calls.Notifier
+  Stereotypes: plain-java, calls
+  Source: $ROOT/src/main/java/com/example/calls/Notifier.java:4 [type-relation, confidence=0.55]
+
+- [UNKNOWN] SmsNotifier (java)
+  QN: com.example.calls.SmsNotifier
+  Stereotypes: plain-java, calls
+  Source: $ROOT/src/main/java/com/example/calls/SmsNotifier.java:4 [type-relation, confidence=0.55]
+
+- [UNKNOWN] EmailNotifier (java)
+  QN: com.example.calls.EmailNotifier
+  Stereotypes: plain-java, calls
+  Source: $ROOT/src/main/java/com/example/calls/EmailNotifier.java:4 [type-relation, confidence=0.55]
+
+- [UNKNOWN] OrderApplication (java)
+  QN: com.example.calls.OrderApplication
+  Stereotypes: plain-java, calls
+  Source: $ROOT/src/main/java/com/example/calls/OrderApplication.java:4 [type-relation, confidence=0.55]
+
+- [UNKNOWN] PriceTable (java)
+  QN: com.example.calls.PriceTable
+  Stereotypes: plain-java, calls
+  Source: $ROOT/src/main/java/com/example/calls/PriceTable.java:4 [type-relation, confidence=0.55]
+--- structured
+{components=[{evidence={ambiguous=true, confidence=0.55, confidenceBand=ambiguous, derivedFrom=type-relation, evidence=type-relation, sourceFile=$ROOT/src/main/java/com/example/calls/OrderPricing.java, sourceLine=4}, id=com.example.calls.OrderPricing, label=Component, name=OrderPricing, properties={agentCategory=low-signal, ambiguous=true, architecturalWeight=0, businessRelevant=false, classificationEvidence=type:UNKNOWN,package:calls,name:OrderPricing,stereotype:plain-java,stereotype:calls, componentType=UNKNOWN, confidence=0.55, confidenceBand=ambiguous, degree=1, derivedFrom=type-relation, entrypointReachable=true, evidence=type-relation, fanIn=1, fanOut=0, infrastructureRole=unknown, module=plain-java-calls-sample, noiseScore=2, ownedEntrypointCount=0, packageName=com.example.calls, primaryRole=unknown, qualifiedName=com.example.calls.OrderPricing, simpleName=OrderPricing, sourceFile=$ROOT/src/main/java/com/example/calls/OrderPricing.java, sourceLine=4, stereotypes=plain-java,calls, technology=java, type=UNKNOWN, workflowBridgeScore=0, workflowRelevant=false}}, {evidence={ambiguous=true, confidence=0.55, confidenceBand=ambiguous, derivedFrom=type-relation, evidence=type-relation, sourceFile=$ROOT/src/main/java/com/example/calls/Notifier.java, sourceLine=4}, id=com.example.calls.Notifier, label=Component, name=Notifier, properties={agentCategory=low-signal, ambiguous=true, architecturalWeight=0, businessRelevant=false, classificationEvidence=type:UNKNOWN,package:calls,name:Notifier,stereotype:plain-java,stereotype:calls, componentType=UNKNOWN, confidence=0.55, confidenceBand=ambiguous, degree=1, derivedFrom=type-relation, entrypointReachable=true, evidence=type-relation, fanIn=1, fanOut=0, infrastructureRole=unknown, module=plain-java-calls-sample, noiseScore=2, ownedEntrypointCount=0, packageName=com.example.calls, primaryRole=unknown, qualifiedName=com.example.calls.Notifier, simpleName=Notifier, sourceFile=$ROOT/src/main/java/com/example/calls/Notifier.java, sourceLine=4, stereotypes=plain-java,calls, technology=java, type=UNKNOWN, workflowBridgeScore=0, workflowRelevant=false}}, {evidence={ambiguous=true, confidence=0.55, confidenceBand=ambiguous, derivedFrom=type-relation, evidence=type-relation, sourceFile=$ROOT/src/main/java/com/example/calls/SmsNotifier.java, sourceLine=4}, id=com.example.calls.SmsNotifier, label=Component, name=SmsNotifier, properties={agentCategory=low-signal, ambiguous=true, architecturalWeight=0, businessRelevant=false, classificationEvidence=type:UNKNOWN,package:calls,name:SmsNotifier,stereotype:plain-java,stereotype:calls, componentType=UNKNOWN, confidence=0.55, confidenceBand=ambiguous, degree=0, derivedFrom=type-relation, entrypointReachable=false, evidence=type-relation, fanIn=0, fanOut=0, infrastructureRole=unknown, module=plain-java-calls-sample, noiseScore=2, ownedEntrypointCount=0, packageName=com.example.calls, primaryRole=unknown, qualifiedName=com.example.calls.SmsNotifier, simpleName=SmsNotifier, sourceFile=$ROOT/src/main/java/com/example/calls/SmsNotifier.java, sourceLine=4, stereotypes=plain-java,calls, technology=java, type=UNKNOWN, workflowBridgeScore=0, workflowRelevant=false}}, {evidence={ambiguous=true, confidence=0.55, confidenceBand=ambiguous, derivedFrom=type-relation, evidence=type-relation, sourceFile=$ROOT/src/main/java/com/example/calls/EmailNotifier.java, sourceLine=4}, id=com.example.calls.EmailNotifier, label=Component, name=EmailNotifier, properties={agentCategory=low-signal, ambiguous=true, architecturalWeight=0, businessRelevant=false, classificationEvidence=type:UNKNOWN,package:calls,name:EmailNotifier,stereotype:plain-java,stereotype:calls, componentType=UNKNOWN, confidence=0.55, confidenceBand=ambiguous, degree=0, derivedFrom=type-relation, entrypointReachable=true, evidence=type-relation, fanIn=0, fanOut=0, infrastructureRole=unknown, module=plain-java-calls-sample, noiseScore=2, ownedEntrypointCount=0, packageName=com.example.calls, primaryRole=unknown, qualifiedName=com.example.calls.EmailNotifier, simpleName=EmailNotifier, sourceFile=$ROOT/src/main/java/com/example/calls/EmailNotifier.java, sourceLine=4, stereotypes=plain-java,calls, technology=java, type=UNKNOWN, workflowBridgeScore=0, workflowRelevant=false}}, {evidence={ambiguous=true, confidence=0.55, confidenceBand=ambiguous, derivedFrom=type-relation, evidence=type-relation, sourceFile=$ROOT/src/main/java/com/example/calls/OrderApplication.java, sourceLine=4}, id=com.example.calls.OrderApplication, label=Component, name=OrderApplication, properties={agentCategory=low-signal, ambiguous=true, architecturalWeight=2, businessRelevant=false, classificationEvidence=type:UNKNOWN,package:calls,name:OrderApplication,stereotype:plain-java,stereotype:calls, componentType=UNKNOWN, confidence=0.55, confidenceBand=ambiguous, degree=2, derivedFrom=type-relation, entrypointReachable=true, evidence=type-relation, fanIn=0, fanOut=2, infrastructureRole=unknown, module=plain-java-calls-sample, noiseScore=2, ownedEntrypointCount=1, packageName=com.example.calls, primaryRole=unknown, qualifiedName=com.example.calls.OrderApplication, simpleName=OrderApplication, sourceFile=$ROOT/src/main/java/com/example/calls/OrderApplication.java, sourceLine=4, stereotypes=plain-java,calls, technology=java, type=UNKNOWN, workflowBridgeScore=0, workflowRelevant=false}}, {evidence={ambiguous=true, confidence=0.55, confidenceBand=ambiguous, derivedFrom=type-relation, evidence=type-relation, sourceFile=$ROOT/src/main/java/com/example/calls/PriceTable.java, sourceLine=4}, id=com.example.calls.PriceTable, label=Component, name=PriceTable, properties={agentCategory=low-signal, ambiguous=true, architecturalWeight=0, businessRelevant=false, classificationEvidence=type:UNKNOWN,package:calls,name:PriceTable,stereotype:plain-java,stereotype:calls, componentType=UNKNOWN, confidence=0.55, confidenceBand=ambiguous, degree=0, derivedFrom=type-relation, entrypointReachable=false, evidence=type-relation, fanIn=0, fanOut=0, infrastructureRole=unknown, module=plain-java-calls-sample, noiseScore=2, ownedEntrypointCount=0, packageName=com.example.calls, primaryRole=unknown, qualifiedName=com.example.calls.PriceTable, simpleName=PriceTable, sourceFile=$ROOT/src/main/java/com/example/calls/PriceTable.java, sourceLine=4, stereotypes=plain-java,calls, technology=java, type=UNKNOWN, workflowBridgeScore=0, workflowRelevant=false}}]}
+
+=== detect_use_cases {} error=false
+Detected 1 use case(s):
+
+## Main
+  id:           com.example.calls.OrderApplication#main
+  type:         MAIN_METHOD
+  components:   OrderApplication
+--- structured
+{useCases=[{channelOrPath=null, components=OrderApplication, id=com.example.calls.OrderApplication#main, methodChain=[], name=Main, type=MAIN_METHOD}]}
+
+=== render_pipeline {maxChains=50} error=false
+No pipeline chains:
+- data-flow path(s): 0
+- path(s) with linked sinks: 0
+- messaging sink(s): 0
+- unresolved messaging destination(s): 0
+- consumer topic(s): 0
+- persistence write sink(s): 0
+- persistence read sink(s): 0
+Re-index after improving topic/property resolution or repository handoff metadata.
+--- structured
+{}
+
+=== trace_data_flow {} error=false
+No data-flow paths found for the given filters.
+--- structured
+{paths=[]}
+
+
+- Application: 1
+- CALLS: 3
+- CONTAINS: 6
+- Component: 6
+- Container: 1
+- DEPENDS_ON: 2
+- Entrypoint: 1
+- HAS_STEP: 1
+- OWNS: 6
+- RuntimeFlow: 1
+- RuntimeFlowStep: 1
+- STARTED_BY: 1
+- STARTS_AT: 1
+- VISITS: 1
+--- structured
+=== query_architecture_graph {action=summary} error=false
+Architecture graph
+Edge labels:
+Edges: 21
+Node labels:
+Nodes: 11
+{action=summary, edgeCount=21, edges={CALLS=3, CONTAINS=6, DEPENDS_ON=2, HAS_STEP=1, OWNS=6, STARTED_BY=1, STARTS_AT=1, VISITS=1}, labels={Application=1, Component=6, Container=1, Entrypoint=1, RuntimeFlow=1, RuntimeFlowStep=1}, nodeCount=11}
+
+=== get_component_dependencies {componentId=com.example.calls.EmailNotifier, depth=2} error=false
+No dependencies found for component: EmailNotifier (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.calls.Notifier, depth=2} error=false
+No dependencies found for component: Notifier (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.calls.OrderApplication, depth=2} error=false
+Dependencies for [UNKNOWN] OrderApplication (depth=2, condensed=true):
+
+  -> [UNKNOWN] OrderPricing [field-reference, type-relation, evidence-score=0.6]
+  -> [UNKNOWN] Notifier [field-reference, type-relation, evidence-score=0.6]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.6, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.calls.OrderApplication, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.6, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=plain-java-calls-sample], id=com.example.calls.OrderApplication->com.example.calls.OrderPricing, isCondensable=true, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, toModule=AppId[value=plain-java-calls-sample], weight=0.6}, toId=com.example.calls.OrderPricing}, {evidence={ambiguous=false, confidence=0.6, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.calls.OrderApplication, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.6, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=plain-java-calls-sample], id=com.example.calls.OrderApplication->com.example.calls.Notifier, isCondensable=true, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, toModule=AppId[value=plain-java-calls-sample], weight=0.6}, toId=com.example.calls.Notifier}]}
+
+=== get_component_dependencies {componentId=com.example.calls.OrderPricing, depth=2} error=false
+No dependencies found for component: OrderPricing (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.calls.PriceTable, depth=2} error=false
+No dependencies found for component: PriceTable (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.calls.SmsNotifier, depth=2} error=false
+No dependencies found for component: SmsNotifier (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== call_flow {entrypointId=com.example.calls.OrderApplication#main} error=false
+Runtime flow for: [MAIN_METHOD] main
+
+Flow (1 steps):
+  1. [UNKNOWN] OrderApplication (id=com.example.calls.OrderApplication)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderApplication as OrderApplication«unknown»
+    Client->>+OrderApplication: main
+    deactivate OrderApplication
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderApplication as OrderApplication«unknown»
+    Client->>+OrderApplication: main
+    deactivate OrderApplication
+, steps=[{componentId=com.example.calls.OrderApplication, componentType=unknown, method=main, name=OrderApplication, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+

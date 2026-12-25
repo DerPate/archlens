@@ -1,0 +1,189 @@
+=== index_workspace {paths=[$ROOT]} error=false
+Indexed 1 project(s).
+Found 3 application(s), 3 component(s), 1 entrypoint(s), 1 interface(s), 1 runtime flow(s).
+Workspace ID: HASH-multimodule-sample
+
+App: api [quarkus, jar]
+  Root: $ROOT/api
+  Components: 1
+App: service [quarkus, jar]
+  Root: $ROOT/service
+  Components: 1
+App: domain [java, jar]
+  Root: $ROOT/domain
+  Components: 1
+--- structured
+{appCount=3, componentCount=3, entrypointCount=1, workspaceId=HASH-multimodule-sample}
+
+=== list_apps {} error=false
+Applications (3):
+
+- service
+  id:          service
+  technology:  quarkus
+  packaging:   jar
+  root:        $ROOT/service
+
+- domain
+  id:          domain
+  technology:  java
+  packaging:   jar
+  root:        $ROOT/domain
+
+- api
+  id:          api
+  technology:  quarkus
+  packaging:   jar
+  root:        $ROOT/api
+
+Total components:    3
+Total entrypoints:   1
+Total interfaces:    1
+Total runtime flows: 1
+--- structured
+{apps=[{id=service, label=Application, name=service, properties={packagingType=jar, role=deployment_unit, rootPath=$ROOT/service, technology=quarkus}}, {id=domain, label=Application, name=domain, properties={packagingType=jar, role=deployment_unit, rootPath=$ROOT/domain, technology=java}}, {id=api, label=Application, name=api, properties={packagingType=jar, role=deployment_unit, rootPath=$ROOT/api, technology=quarkus}}], componentCount=3, entrypointCount=1, interfaceCount=1, runtimeFlowCount=1}
+
+=== find_entrypoints {} error=false
+Found 1 entrypoint(s):
+
+- [REST_ENDPOINT] list [GET] /products
+  ID: com.example.multimodule.api.ProductResource#list
+  Component: com.example.multimodule.api.ProductResource
+  Source: $ROOT/api/src/main/java/com/example/multimodule/api/ProductResource.java:14 [annotation, confidence=1.0]
+--- structured
+{entrypoints=[{evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/api/src/main/java/com/example/multimodule/api/ProductResource.java, sourceLine=14}, id=com.example.multimodule.api.ProductResource#list, label=Entrypoint, name=list, properties={ambiguous=false, componentId=com.example.multimodule.api.ProductResource, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=GET, path=/products, protocol=http, sourceFile=$ROOT/api/src/main/java/com/example/multimodule/api/ProductResource.java, sourceLine=14, type=REST_ENDPOINT}}]}
+
+=== find_components {} error=false
+Found 3 component(s):
+
+- [SERVICE] ProductService (quarkus)
+  QN: com.example.multimodule.service.ProductService
+  Stereotypes: service
+  Source: $ROOT/service/src/main/java/com/example/multimodule/service/ProductService.java:6 [annotation, confidence=0.9]
+
+- [UNKNOWN] Product (java)
+  QN: com.example.multimodule.domain.Product
+  Stereotypes: plain-java, domain
+  Source: $ROOT/domain/src/main/java/com/example/multimodule/domain/Product.java:6 [type-relation, confidence=0.55]
+
+- [REST_RESOURCE] ProductResource (quarkus)
+  QN: com.example.multimodule.api.ProductResource
+  Stereotypes: jax-rs
+  Source: $ROOT/api/src/main/java/com/example/multimodule/api/ProductResource.java:8 [annotation, confidence=0.9]
+--- structured
+{components=[{evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/service/src/main/java/com/example/multimodule/service/ProductService.java, sourceLine=6}, id=com.example.multimodule.service.ProductService, label=Component, name=ProductService, properties={agentCategory=supporting-infrastructure, ambiguous=false, architecturalWeight=2, businessRelevant=true, classificationEvidence=type:SERVICE,package:service,name:ProductService,stereotype:service, componentType=SERVICE, confidence=0.9, confidenceBand=known, degree=0, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=0, infrastructureRole=business-service, module=service, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.multimodule.service, primaryRole=business-service, qualifiedName=com.example.multimodule.service.ProductService, simpleName=ProductService, sourceFile=$ROOT/service/src/main/java/com/example/multimodule/service/ProductService.java, sourceLine=6, stereotypes=service, technology=quarkus, type=SERVICE, workflowBridgeScore=0, workflowRelevant=false}}, {evidence={ambiguous=true, confidence=0.55, confidenceBand=ambiguous, derivedFrom=type-relation, evidence=type-relation, sourceFile=$ROOT/domain/src/main/java/com/example/multimodule/domain/Product.java, sourceLine=6}, id=com.example.multimodule.domain.Product, label=Component, name=Product, properties={agentCategory=low-signal, ambiguous=true, architecturalWeight=0, businessRelevant=false, classificationEvidence=type:UNKNOWN,package:domain,name:Product,stereotype:plain-java,stereotype:domain, componentType=UNKNOWN, confidence=0.55, confidenceBand=ambiguous, degree=0, derivedFrom=type-relation, entrypointReachable=false, evidence=type-relation, fanIn=0, fanOut=0, infrastructureRole=unknown, module=domain, noiseScore=2, ownedEntrypointCount=0, packageName=com.example.multimodule.domain, primaryRole=unknown, qualifiedName=com.example.multimodule.domain.Product, simpleName=Product, sourceFile=$ROOT/domain/src/main/java/com/example/multimodule/domain/Product.java, sourceLine=6, stereotypes=plain-java,domain, technology=java, type=UNKNOWN, workflowBridgeScore=0, workflowRelevant=false}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/api/src/main/java/com/example/multimodule/api/ProductResource.java, sourceLine=8}, id=com.example.multimodule.api.ProductResource, label=Component, name=ProductResource, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=6, businessRelevant=true, classificationEvidence=type:REST_RESOURCE,package:api,name:ProductResource,stereotype:jax-rs, componentType=REST_RESOURCE, confidence=0.9, confidenceBand=known, degree=0, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=0, infrastructureRole=entrypoint, module=api, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.multimodule.api, primaryRole=entrypoint, qualifiedName=com.example.multimodule.api.ProductResource, simpleName=ProductResource, sourceFile=$ROOT/api/src/main/java/com/example/multimodule/api/ProductResource.java, sourceLine=8, stereotypes=jax-rs, technology=quarkus, type=REST_RESOURCE, workflowBridgeScore=0, workflowRelevant=true}}]}
+
+=== detect_use_cases {} error=false
+Detected 1 use case(s):
+
+## GET List
+  id:           com.example.multimodule.api.ProductResource#list
+  type:         REST_ENDPOINT
+  channel/path: /products
+  components:   ProductResource, ProductService
+  call chain:
+    - ProductResource.list → ProductService.findAll
+--- structured
+{useCases=[{channelOrPath=/products, components=ProductResource, ProductService, id=com.example.multimodule.api.ProductResource#list, methodChain=[ProductResource.list → ProductService.findAll], name=GET List, type=REST_ENDPOINT}]}
+
+=== render_pipeline {maxChains=50} error=false
+No pipeline chains:
+- data-flow path(s): 0
+- path(s) with linked sinks: 0
+- messaging sink(s): 0
+- unresolved messaging destination(s): 0
+- consumer topic(s): 0
+- persistence write sink(s): 0
+- persistence read sink(s): 0
+Re-index after improving topic/property resolution or repository handoff metadata.
+--- structured
+{}
+
+=== trace_data_flow {} error=false
+No data-flow paths found for the given filters.
+--- structured
+{paths=[]}
+
+
+- Application: 3
+- CALLS: 1
+- CONTAINS: 3
+- Component: 3
+- Container: 3
+- EXPOSES: 1
+- Entrypoint: 1
+- FLOW_CALLS: 1
+- HAS_STEP: 2
+- Interface: 1
+- OWNS: 3
+- RuntimeFlow: 1
+- RuntimeFlowStep: 2
+- STARTED_BY: 1
+- STARTS_AT: 1
+- VISITS: 2
+--- structured
+=== query_architecture_graph {action=summary} error=false
+Architecture graph
+Edge labels:
+Edges: 15
+Node labels:
+Nodes: 14
+{action=summary, edgeCount=15, edges={CALLS=1, CONTAINS=3, EXPOSES=1, FLOW_CALLS=1, HAS_STEP=2, OWNS=3, STARTED_BY=1, STARTS_AT=1, VISITS=2}, labels={Application=3, Component=3, Container=3, Entrypoint=1, Interface=1, RuntimeFlow=1, RuntimeFlowStep=2}, nodeCount=14}
+
+=== get_component_dependencies {componentId=com.example.multimodule.api.ProductResource, depth=2} error=false
+No dependencies found for component: ProductResource (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.multimodule.domain.Product, depth=2} error=false
+No dependencies found for component: Product (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.multimodule.service.ProductService, depth=2} error=false
+No dependencies found for component: ProductService (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== call_flow {entrypointId=com.example.multimodule.api.ProductResource#list} error=false
+Runtime flow for: [REST_ENDPOINT] list [GET] /products
+
+Flow (2 steps):
+  1. [REST_RESOURCE] ProductResource (id=com.example.multimodule.api.ProductResource)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] ProductService (id=com.example.multimodule.service.ProductService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    box api
+        participant ProductResource as ProductResource«rest_resource»
+    end
+    box service
+        participant ProductService as ProductService«service»
+    end
+    Client->>+ProductResource: GET /products
+    ProductResource->>+ProductService: findAll
+    deactivate ProductService
+    deactivate ProductResource
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    box api
+        participant ProductResource as ProductResource«rest_resource»
+    end
+    box service
+        participant ProductService as ProductService«service»
+    end
+    Client->>+ProductResource: GET /products
+    ProductResource->>+ProductService: findAll
+    deactivate ProductService
+    deactivate ProductResource
+, steps=[{componentId=com.example.multimodule.api.ProductResource, componentType=rest_resource, method=list, name=ProductResource, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.multimodule.service.ProductService, componentType=service, method=findAll, name=ProductService, order=1, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+

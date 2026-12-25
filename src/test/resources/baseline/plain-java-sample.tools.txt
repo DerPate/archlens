@@ -1,0 +1,142 @@
+=== index_workspace {paths=[$ROOT]} error=false
+Indexed 1 project(s).
+Found 1 application(s), 2 component(s), 1 entrypoint(s), 0 interface(s), 1 runtime flow(s).
+Workspace ID: HASH-plain-java-sample
+
+App: plain-java-sample [java, jar]
+  Root: $ROOT
+  Components: 2
+--- structured
+{appCount=1, componentCount=2, entrypointCount=1, workspaceId=HASH-plain-java-sample}
+
+=== list_apps {} error=false
+Applications (1):
+
+- plain-java-sample
+  id:          plain-java-sample
+  technology:  java
+  packaging:   jar
+  root:        $ROOT
+
+Total components:    2
+Total entrypoints:   1
+Total interfaces:    0
+Total runtime flows: 1
+--- structured
+{apps=[{id=plain-java-sample, label=Application, name=plain-java-sample, properties={packagingType=jar, role=deployment_unit, rootPath=$ROOT, technology=java}}], componentCount=2, entrypointCount=1, interfaceCount=0, runtimeFlowCount=1}
+
+=== find_entrypoints {} error=false
+Found 1 entrypoint(s):
+
+- [MAIN_METHOD] main
+  ID: com.example.plain.PlainServer#main
+  Component: com.example.plain.PlainServer
+  Source: $ROOT/src/main/java/com/example/plain/PlainServer.java:6 [signature, confidence=1.0]
+--- structured
+{entrypoints=[{evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=signature, evidence=signature, sourceFile=$ROOT/src/main/java/com/example/plain/PlainServer.java, sourceLine=6}, id=com.example.plain.PlainServer#main, label=Entrypoint, name=main, properties={ambiguous=false, componentId=com.example.plain.PlainServer, confidence=1.0, confidenceBand=known, derivedFrom=signature, entrypointType=MAIN_METHOD, evidence=signature, parameters=args, protocol=main, sourceFile=$ROOT/src/main/java/com/example/plain/PlainServer.java, sourceLine=6, type=MAIN_METHOD}}]}
+
+=== find_components {} error=false
+Found 2 component(s):
+
+- [SERVICE] PlainServer (java)
+  QN: com.example.plain.PlainServer
+  Stereotypes: plain-java, plain
+  Source: $ROOT/src/main/java/com/example/plain/PlainServer.java:3 [type-relation, confidence=0.55]
+
+- [SERVICE] PlainTool (java)
+  QN: com.example.plain.PlainTool
+  Stereotypes: plain-java, plain
+  Source: $ROOT/src/main/java/com/example/plain/PlainTool.java:3 [type-relation, confidence=0.55]
+--- structured
+{components=[{evidence={ambiguous=true, confidence=0.55, confidenceBand=ambiguous, derivedFrom=type-relation, evidence=type-relation, sourceFile=$ROOT/src/main/java/com/example/plain/PlainServer.java, sourceLine=3}, id=com.example.plain.PlainServer, label=Component, name=PlainServer, properties={agentCategory=core-workflow, ambiguous=true, architecturalWeight=7, businessRelevant=true, classificationEvidence=type:SERVICE,package:plain,name:PlainServer,stereotype:plain-java,stereotype:plain, componentType=SERVICE, confidence=0.55, confidenceBand=ambiguous, degree=1, derivedFrom=type-relation, entrypointReachable=true, evidence=type-relation, fanIn=0, fanOut=1, infrastructureRole=business-service, module=plain-java-sample, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.plain, primaryRole=business-service, qualifiedName=com.example.plain.PlainServer, simpleName=PlainServer, sourceFile=$ROOT/src/main/java/com/example/plain/PlainServer.java, sourceLine=3, stereotypes=plain-java,plain, technology=java, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=true, confidence=0.55, confidenceBand=ambiguous, derivedFrom=type-relation, evidence=type-relation, sourceFile=$ROOT/src/main/java/com/example/plain/PlainTool.java, sourceLine=3}, id=com.example.plain.PlainTool, label=Component, name=PlainTool, properties={agentCategory=supporting-infrastructure, ambiguous=true, architecturalWeight=3, businessRelevant=true, classificationEvidence=type:SERVICE,package:plain,name:PlainTool,stereotype:plain-java,stereotype:plain, componentType=SERVICE, confidence=0.55, confidenceBand=ambiguous, degree=1, derivedFrom=type-relation, entrypointReachable=true, evidence=type-relation, fanIn=1, fanOut=0, infrastructureRole=business-service, module=plain-java-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.plain, primaryRole=business-service, qualifiedName=com.example.plain.PlainTool, simpleName=PlainTool, sourceFile=$ROOT/src/main/java/com/example/plain/PlainTool.java, sourceLine=3, stereotypes=plain-java,plain, technology=java, type=SERVICE, workflowBridgeScore=0, workflowRelevant=false}}]}
+
+=== detect_use_cases {} error=false
+Detected 1 use case(s) (injection-edge fallback — re-index for call-graph accuracy):
+
+## Main
+  id:           com.example.plain.PlainServer#main
+  type:         MAIN_METHOD
+  components:   PlainServer, PlainTool
+--- structured
+{useCases=[{channelOrPath=null, components=PlainServer, PlainTool, id=com.example.plain.PlainServer#main, methodChain=[], name=Main, type=MAIN_METHOD}]}
+
+=== render_pipeline {maxChains=50} error=true
+No call-graph data available. Re-index the workspace to enable pipeline rendering.
+--- structured
+{}
+
+=== trace_data_flow {} error=true
+No call-graph data available. Re-index the workspace to enable data-flow tracing.
+--- structured
+{paths=[]}
+
+
+- Application: 1
+- CONTAINS: 2
+- Component: 2
+- Container: 1
+- DEPENDS_ON: 1
+- Entrypoint: 1
+- FLOW_CALLS: 1
+- HAS_STEP: 2
+- OWNS: 2
+- RuntimeFlow: 1
+- RuntimeFlowStep: 2
+- STARTED_BY: 1
+- STARTS_AT: 1
+- VISITS: 2
+--- structured
+=== query_architecture_graph {action=summary} error=false
+Architecture graph
+Edge labels:
+Edges: 12
+Node labels:
+Nodes: 8
+{action=summary, edgeCount=12, edges={CONTAINS=2, DEPENDS_ON=1, FLOW_CALLS=1, HAS_STEP=2, OWNS=2, STARTED_BY=1, STARTS_AT=1, VISITS=2}, labels={Application=1, Component=2, Container=1, Entrypoint=1, RuntimeFlow=1, RuntimeFlowStep=2}, nodeCount=8}
+
+=== get_component_dependencies {componentId=com.example.plain.PlainServer, depth=2} error=false
+Dependencies for [SERVICE] PlainServer (depth=2, condensed=true):
+
+  -> [SERVICE] PlainTool [field-reference, type-relation, evidence-score=0.65]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.plain.PlainServer, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=plain-java-sample], id=com.example.plain.PlainServer->com.example.plain.PlainTool, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, toModule=AppId[value=plain-java-sample], weight=0.65}, toId=com.example.plain.PlainTool}]}
+
+=== get_component_dependencies {componentId=com.example.plain.PlainTool, depth=2} error=false
+No dependencies found for component: PlainTool (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== call_flow {entrypointId=com.example.plain.PlainServer#main} error=false
+Runtime flow for: [MAIN_METHOD] main
+
+Flow (2 steps):
+  1. [SERVICE] PlainServer (id=com.example.plain.PlainServer)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] PlainTool (id=com.example.plain.PlainTool)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant PlainServer as PlainServer«service»
+    participant PlainTool as PlainTool«service»
+    Client->>+PlainServer: main
+    PlainServer->>+PlainTool: field-reference
+    deactivate PlainTool
+    deactivate PlainServer
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant PlainServer as PlainServer«service»
+    participant PlainTool as PlainTool«service»
+    Client->>+PlainServer: main
+    PlainServer->>+PlainTool: field-reference
+    deactivate PlainTool
+    deactivate PlainServer
+, steps=[{componentId=com.example.plain.PlainServer, componentType=service, method=null, name=PlainServer, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.plain.PlainTool, componentType=service, method=null, name=PlainTool, order=1, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+

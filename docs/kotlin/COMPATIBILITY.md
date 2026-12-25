@@ -2,7 +2,7 @@
 
 [Kotlin indexing](../KOTLIN_INDEXING.md) · Design target
 
-No production version range or performance budget has been verified yet. MQTT Discover's reported Kotlin version and JVM target describe one acceptance project. Record exact passing versions and failed combinations before claiming a range.
+No production Kotlin version range has been verified yet. The [Java baseline](#m1-java-baseline-on-2026-12-25) sets the regression limits for Java indexing. MQTT Discover's reported Kotlin version and JVM target describe one acceptance project. Record exact passing versions and failed combinations before claiming a range.
 
 ## Environment checks
 
@@ -48,3 +48,28 @@ Per-session disposal succeeded. Global shutdown threw NoSuchMethodError for an a
 The clean Java 25 build uses kotlin-analysis-api and kotlin-stdlib 2.5.0. The Maven experiment exposes the matching IntelliJ implementation components and kotlinx-collections-immutable-jvm 0.5.1 at compile time for javac's annotated PSI signatures. This replaces the original detekt pairing in the experiment.
 
 Eleven scans passed in 4.24 s with natural shutdown. The first took 2,435 ms, subsequent scans 106–363 ms and heap after requested GC settled at 20.5 MiB. Peak process RSS was 364.1 MiB. The probe JAR was 93,867,279 bytes and the dual-mode test bundle was 133,141,058 bytes. Single runs are descriptive. The IntelliJ Unsafe warning persists. Earlier MQTT measurements used the original dependency set.
+
+## M1 Java baseline on 2026-12-25
+
+Production code at `ecdb198`, packaged with `mvn package`. OpenJDK 25.0.5.1, Maven 3.9.12, 24 processors, Linux-local storage under WSL2, `-Xmx1g`. [benchmark-java-indexing.py](../../scripts/benchmark-java-indexing.py) indexes this repository's production source pinned at `ecdb198` (240 components) in three fresh servers, once cold and twice warm each. Run it alone on an otherwise idle machine:
+
+```sh
+python3 scripts/benchmark-java-indexing.py target/archlens.jar
+```
+
+| Measurement | Median | Range | Limit for the median |
+| --- | ---: | ---: | ---: |
+| Startup to the initialize response | 0.71 s | 0.71–0.74 s | 1.0 s |
+| Cold index | 9.50 s | 9.37–9.56 s | 11.0 s |
+| Warm index | 5.30 s | 4.97–5.65 s | 6.4 s |
+| Peak heap | 385 MiB | 329–511 MiB | 512 MiB |
+| Peak RSS | 743 MiB | 674–871 MiB | 900 MiB |
+| JAR size | 39,262,573 bytes | | 41,000,000 bytes until M6 embeds the worker |
+
+The limits allow 15–20% for time and RSS and more for heap, where collection timing dominates the spread. They apply to this machine and corpus. On other hardware measure `ecdb198` first and apply the same ratios. M6 sets a separate size and memory budget for the worker.
+
+[JavaBaselineTest](../../src/test/java/dev/dominikbreu/archlens/mcp/JavaBaselineTest.java) freezes the graph and tool answers for seven Java projects. The baseline records current behavior, including these gaps in `plain-java-calls-sample`, which later milestones may correct deliberately:
+
+- Calls between methods of one component through a local variable produce no edge, so `main` ends after one step.
+- The static call `PriceTable.lookup` and constructor calls produce no edge.
+- `price(String)` and `price(int)` share the target name `price`. Two calls to `price(int)` in one method yield one edge carrying the first line.

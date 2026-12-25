@@ -1,0 +1,1189 @@
+=== index_workspace {paths=[$ROOT]} error=false
+Indexed 1 project(s).
+Found 1 application(s), 19 component(s), 19 entrypoint(s), 24 interface(s), 19 runtime flow(s).
+Workspace ID: HASH-quarkus-sample
+
+App: quarkus-sample [quarkus, jar]
+  Root: $ROOT
+  Components: 19
+--- structured
+{appCount=1, componentCount=19, entrypointCount=19, workspaceId=HASH-quarkus-sample}
+
+=== list_apps {} error=false
+Applications (1):
+
+- quarkus-sample
+  id:          quarkus-sample
+  technology:  quarkus
+  packaging:   jar
+  root:        $ROOT
+
+Total components:    19
+Total entrypoints:   19
+Total interfaces:    24
+Total runtime flows: 19
+--- structured
+{apps=[{id=quarkus-sample, label=Application, name=quarkus-sample, properties={packagingType=jar, role=deployment_unit, rootPath=$ROOT, technology=quarkus}}], componentCount=19, entrypointCount=19, interfaceCount=24, runtimeFlowCount=19}
+
+=== find_entrypoints {} error=false
+Found 19 entrypoint(s):
+
+- [REST_ENDPOINT] delete [DELETE] /orders/{id}
+  ID: com.example.api.OrderResource#delete
+  Component: com.example.api.OrderResource
+  Source: $ROOT/src/main/java/com/example/api/OrderResource.java:26 [annotation, confidence=1.0]
+
+- [MESSAGING_CONSUMER] handle
+  ID: com.example.messaging.CachingConsumer#handle:msg-in:events
+  Component: com.example.messaging.CachingConsumer
+  Source: $ROOT/src/main/java/com/example/messaging/CachingConsumer.java:19 [annotation, confidence=1.0]
+
+- [SSE_ENDPOINT] stream [GET] /events/stream
+  ID: com.example.api.EventsResource#stream:sse
+  Component: com.example.api.EventsResource
+  Source: $ROOT/src/main/java/com/example/api/EventsResource.java:13 [annotation, confidence=1.0]
+
+- [GRPC_METHOD] sayHello GreeterService/sayHello
+  ID: com.example.api.GreeterService#sayHello:grpc
+  Component: com.example.api.GreeterService
+  Source: $ROOT/src/main/java/com/example/api/GreeterService.java:8 [annotation, confidence=0.95]
+
+- [WEBSOCKET_ENDPOINT] onMessage /chat/{id}
+  ID: com.example.api.ChatResource#onMessage:websocket
+  Component: com.example.api.ChatResource
+  Source: $ROOT/src/main/java/com/example/api/ChatResource.java:11 [annotation, confidence=1.0]
+
+- [GRPC_METHOD] sayGoodbye GreeterService/sayGoodbye
+  ID: com.example.api.GreeterService#sayGoodbye:grpc
+  Component: com.example.api.GreeterService
+  Source: $ROOT/src/main/java/com/example/api/GreeterService.java:12 [annotation, confidence=0.95]
+
+- [REST_ENDPOINT] list [GET] /orders
+  ID: com.example.api.OrderResource#list
+  Component: com.example.api.OrderResource
+  Source: $ROOT/src/main/java/com/example/api/OrderResource.java:15 [annotation, confidence=1.0]
+
+- [SCHEDULER] forward
+  ID: com.example.messaging.OrderForwarder#forward:scheduled
+  Component: com.example.messaging.OrderForwarder
+  Source: $ROOT/src/main/java/com/example/messaging/OrderForwarder.java:26 [annotation, confidence=1.0]
+
+- [MESSAGING_PRODUCER] outEmitter
+  ID: com.example.messaging.OrderForwarder#outEmitter:emitter:orders-out
+  Component: com.example.messaging.OrderForwarder
+  Source: $ROOT/src/main/java/com/example/messaging/OrderForwarder.java:23 [annotation, confidence=1.0]
+
+- [REST_ENDPOINT] get [GET] /orders/{id}
+  ID: com.example.api.OrderResource#get
+  Component: com.example.api.OrderResource
+  Source: $ROOT/src/main/java/com/example/api/OrderResource.java:19 [annotation, confidence=1.0]
+
+- [SCHEDULER] cleanup
+  ID: com.example.scheduler.OrderCleanupScheduler#cleanup:scheduled
+  Component: com.example.scheduler.OrderCleanupScheduler
+  Source: $ROOT/src/main/java/com/example/scheduler/OrderCleanupScheduler.java:10 [annotation, confidence=1.0]
+
+- [MESSAGING_PRODUCER] produceOrder
+  ID: com.example.messaging.KafkaService#produceOrder:msg-out:orders-out
+  Component: com.example.messaging.KafkaService
+  Source: $ROOT/src/main/java/com/example/messaging/KafkaService.java:24 [annotation, confidence=1.0]
+
+- [MESSAGING_CONSUMER] consume
+  ID: com.example.messaging.OrderIngest#consume:msg-in:orders-in
+  Component: com.example.messaging.OrderIngest
+  Source: $ROOT/src/main/java/com/example/messaging/OrderIngest.java:19 [annotation, confidence=1.0]
+
+- [MESSAGING_CONSUMER] consumeOrder
+  ID: com.example.messaging.KafkaService#consumeOrder:msg-in:orders-in
+  Component: com.example.messaging.KafkaService
+  Source: $ROOT/src/main/java/com/example/messaging/KafkaService.java:20 [annotation, confidence=1.0]
+
+- [MESSAGING_CONSUMER] process
+  ID: com.example.messaging.OrderNextStage#process:msg-in:orders-out
+  Component: com.example.messaging.OrderNextStage
+  Source: $ROOT/src/main/java/com/example/messaging/OrderNextStage.java:15 [annotation, confidence=1.0]
+
+- [SCHEDULER] dailyReport
+  ID: com.example.scheduler.OrderCleanupScheduler#dailyReport:scheduled
+  Component: com.example.scheduler.OrderCleanupScheduler
+  Source: $ROOT/src/main/java/com/example/scheduler/OrderCleanupScheduler.java:13 [annotation, confidence=1.0]
+
+- [MESSAGING_CONSUMER] consumeDeviceEvent
+  ID: com.example.messaging.MqttService#consumeDeviceEvent:msg-in:device-events
+  Component: com.example.messaging.MqttService
+  Source: $ROOT/src/main/java/com/example/messaging/MqttService.java:10 [annotation, confidence=1.0]
+
+- [MESSAGING_PRODUCER] auditEmitter
+  ID: com.example.messaging.KafkaService#auditEmitter:emitter:audit-log
+  Component: com.example.messaging.KafkaService
+  Source: $ROOT/src/main/java/com/example/messaging/KafkaService.java:17 [annotation, confidence=1.0]
+
+- [REST_ENDPOINT] create [POST] /orders
+  ID: com.example.api.OrderResource#create
+  Component: com.example.api.OrderResource
+  Source: $ROOT/src/main/java/com/example/api/OrderResource.java:22 [annotation, confidence=1.0]
+--- structured
+{entrypoints=[{evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/OrderResource.java, sourceLine=26}, id=com.example.api.OrderResource#delete, label=Entrypoint, name=delete, properties={ambiguous=false, componentId=com.example.api.OrderResource, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=DELETE, parameters=id, path=/orders/{id}, protocol=http, sourceFile=$ROOT/src/main/java/com/example/api/OrderResource.java, sourceLine=26, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/CachingConsumer.java, sourceLine=19}, id=com.example.messaging.CachingConsumer#handle:msg-in:events, label=Entrypoint, name=handle, properties={ambiguous=false, broker=UNKNOWN, channelName=events, componentId=com.example.messaging.CachingConsumer, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_CONSUMER, evidence=annotation, parameters=event, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/messaging/CachingConsumer.java, sourceLine=19, type=MESSAGING_CONSUMER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/EventsResource.java, sourceLine=13}, id=com.example.api.EventsResource#stream:sse, label=Entrypoint, name=stream, properties={ambiguous=false, componentId=com.example.api.EventsResource, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=SSE_ENDPOINT, evidence=annotation, httpMethod=GET, path=/events/stream, protocol=sse, sourceFile=$ROOT/src/main/java/com/example/api/EventsResource.java, sourceLine=13, type=SSE_ENDPOINT}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/GreeterService.java, sourceLine=8}, id=com.example.api.GreeterService#sayHello:grpc, label=Entrypoint, name=sayHello, properties={ambiguous=false, componentId=com.example.api.GreeterService, confidence=0.95, confidenceBand=known, derivedFrom=annotation, entrypointType=GRPC_METHOD, evidence=annotation, parameters=request, path=GreeterService/sayHello, protocol=grpc, sourceFile=$ROOT/src/main/java/com/example/api/GreeterService.java, sourceLine=8, type=GRPC_METHOD}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/ChatResource.java, sourceLine=11}, id=com.example.api.ChatResource#onMessage:websocket, label=Entrypoint, name=onMessage, properties={ambiguous=false, componentId=com.example.api.ChatResource, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=WEBSOCKET_ENDPOINT, evidence=annotation, parameters=message,session, path=/chat/{id}, protocol=websocket, sourceFile=$ROOT/src/main/java/com/example/api/ChatResource.java, sourceLine=11, type=WEBSOCKET_ENDPOINT}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/GreeterService.java, sourceLine=12}, id=com.example.api.GreeterService#sayGoodbye:grpc, label=Entrypoint, name=sayGoodbye, properties={ambiguous=false, componentId=com.example.api.GreeterService, confidence=0.95, confidenceBand=known, derivedFrom=annotation, entrypointType=GRPC_METHOD, evidence=annotation, parameters=request, path=GreeterService/sayGoodbye, protocol=grpc, sourceFile=$ROOT/src/main/java/com/example/api/GreeterService.java, sourceLine=12, type=GRPC_METHOD}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/OrderResource.java, sourceLine=15}, id=com.example.api.OrderResource#list, label=Entrypoint, name=list, properties={ambiguous=false, componentId=com.example.api.OrderResource, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=GET, path=/orders, protocol=http, sourceFile=$ROOT/src/main/java/com/example/api/OrderResource.java, sourceLine=15, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderForwarder.java, sourceLine=26}, id=com.example.messaging.OrderForwarder#forward:scheduled, label=Entrypoint, name=forward, properties={ambiguous=false, componentId=com.example.messaging.OrderForwarder, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=SCHEDULER, evidence=annotation, protocol=scheduler, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderForwarder.java, sourceLine=26, triggerExpression=1s, triggerKind=EVERY, type=SCHEDULER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderForwarder.java, sourceLine=23}, id=com.example.messaging.OrderForwarder#outEmitter:emitter:orders-out, label=Entrypoint, name=outEmitter, properties={ambiguous=false, broker=KAFKA, channelName=orders-out, componentId=com.example.messaging.OrderForwarder, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_PRODUCER, evidence=annotation, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderForwarder.java, sourceLine=23, type=MESSAGING_PRODUCER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/OrderResource.java, sourceLine=19}, id=com.example.api.OrderResource#get, label=Entrypoint, name=get, properties={ambiguous=false, componentId=com.example.api.OrderResource, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=GET, parameters=id, path=/orders/{id}, protocol=http, sourceFile=$ROOT/src/main/java/com/example/api/OrderResource.java, sourceLine=19, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/scheduler/OrderCleanupScheduler.java, sourceLine=10}, id=com.example.scheduler.OrderCleanupScheduler#cleanup:scheduled, label=Entrypoint, name=cleanup, properties={ambiguous=false, componentId=com.example.scheduler.OrderCleanupScheduler, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=SCHEDULER, evidence=annotation, protocol=scheduler, sourceFile=$ROOT/src/main/java/com/example/scheduler/OrderCleanupScheduler.java, sourceLine=10, triggerExpression=1h, triggerKind=EVERY, type=SCHEDULER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/KafkaService.java, sourceLine=24}, id=com.example.messaging.KafkaService#produceOrder:msg-out:orders-out, label=Entrypoint, name=produceOrder, properties={ambiguous=false, broker=KAFKA, channelName=orders-out, componentId=com.example.messaging.KafkaService, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_PRODUCER, evidence=annotation, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/messaging/KafkaService.java, sourceLine=24, type=MESSAGING_PRODUCER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderIngest.java, sourceLine=19}, id=com.example.messaging.OrderIngest#consume:msg-in:orders-in, label=Entrypoint, name=consume, properties={ambiguous=false, broker=KAFKA, channelName=orders-in, componentId=com.example.messaging.OrderIngest, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_CONSUMER, evidence=annotation, parameters=payload, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderIngest.java, sourceLine=19, type=MESSAGING_CONSUMER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/KafkaService.java, sourceLine=20}, id=com.example.messaging.KafkaService#consumeOrder:msg-in:orders-in, label=Entrypoint, name=consumeOrder, properties={ambiguous=false, broker=KAFKA, channelName=orders-in, componentId=com.example.messaging.KafkaService, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_CONSUMER, evidence=annotation, parameters=payload, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/messaging/KafkaService.java, sourceLine=20, type=MESSAGING_CONSUMER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderNextStage.java, sourceLine=15}, id=com.example.messaging.OrderNextStage#process:msg-in:orders-out, label=Entrypoint, name=process, properties={ambiguous=false, broker=KAFKA, channelName=orders-out, componentId=com.example.messaging.OrderNextStage, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_CONSUMER, evidence=annotation, parameters=order, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderNextStage.java, sourceLine=15, type=MESSAGING_CONSUMER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/scheduler/OrderCleanupScheduler.java, sourceLine=13}, id=com.example.scheduler.OrderCleanupScheduler#dailyReport:scheduled, label=Entrypoint, name=dailyReport, properties={ambiguous=false, componentId=com.example.scheduler.OrderCleanupScheduler, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=SCHEDULER, evidence=annotation, protocol=scheduler, sourceFile=$ROOT/src/main/java/com/example/scheduler/OrderCleanupScheduler.java, sourceLine=13, triggerExpression=0 0 * * *, triggerKind=CRON, type=SCHEDULER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/MqttService.java, sourceLine=10}, id=com.example.messaging.MqttService#consumeDeviceEvent:msg-in:device-events, label=Entrypoint, name=consumeDeviceEvent, properties={ambiguous=false, broker=MQTT, channelName=device-events, componentId=com.example.messaging.MqttService, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_CONSUMER, evidence=annotation, parameters=payload, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/messaging/MqttService.java, sourceLine=10, type=MESSAGING_CONSUMER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/KafkaService.java, sourceLine=17}, id=com.example.messaging.KafkaService#auditEmitter:emitter:audit-log, label=Entrypoint, name=auditEmitter, properties={ambiguous=false, broker=KAFKA, channelName=audit-log, componentId=com.example.messaging.KafkaService, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_PRODUCER, evidence=annotation, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/messaging/KafkaService.java, sourceLine=17, type=MESSAGING_PRODUCER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/OrderResource.java, sourceLine=22}, id=com.example.api.OrderResource#create, label=Entrypoint, name=create, properties={ambiguous=false, componentId=com.example.api.OrderResource, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=POST, parameters=order, path=/orders, protocol=http, sourceFile=$ROOT/src/main/java/com/example/api/OrderResource.java, sourceLine=22, type=REST_ENDPOINT}}]}
+
+=== find_components {} error=false
+Found 19 component(s):
+
+- [REPOSITORY] OrderRepository (quarkus)
+  QN: com.example.repository.OrderRepository
+  Stereotypes: repository
+  Source: $ROOT/src/main/java/com/example/repository/OrderRepository.java:10 [annotation, confidence=0.9]
+
+- [SERVICE] OrderService (quarkus)
+  QN: com.example.service.OrderService
+  Stereotypes: service
+  Source: $ROOT/src/main/java/com/example/service/OrderService.java:11 [annotation, confidence=0.9]
+
+- [ENTITY] Order (jpa)
+  QN: com.example.model.Order
+  Stereotypes: entity
+  Source: $ROOT/src/main/java/com/example/model/Order.java:6 [annotation, confidence=0.9]
+
+- [REST_RESOURCE] EventsResource (quarkus)
+  QN: com.example.api.EventsResource
+  Stereotypes: jax-rs
+  Source: $ROOT/src/main/java/com/example/api/EventsResource.java:8 [annotation, confidence=0.9]
+
+- [SCHEDULER] OrderForwarder (quarkus)
+  QN: com.example.messaging.OrderForwarder
+  Stereotypes: scheduled
+  Source: $ROOT/src/main/java/com/example/messaging/OrderForwarder.java:16 [annotation, confidence=0.9]
+
+- [SCHEDULER] OrderCleanupScheduler (quarkus)
+  QN: com.example.scheduler.OrderCleanupScheduler
+  Stereotypes: scheduled
+  Source: $ROOT/src/main/java/com/example/scheduler/OrderCleanupScheduler.java:7 [annotation, confidence=0.9]
+
+- [SERVICE] KafkaService (quarkus)
+  QN: com.example.messaging.KafkaService
+  Stereotypes: service, messaging
+  Source: $ROOT/src/main/java/com/example/messaging/KafkaService.java:11 [annotation, confidence=0.9]
+
+- [HTTP_CLIENT] BillingClient (microprofile-rest-client)
+  QN: com.example.client.BillingClient
+  Stereotypes: rest-client, interface
+  Source: $ROOT/src/main/java/com/example/client/BillingClient.java:10 [annotation, confidence=0.9]
+
+- [SERVICE] OrderNextStage (quarkus)
+  QN: com.example.messaging.OrderNextStage
+  Stereotypes: messaging
+  Source: $ROOT/src/main/java/com/example/messaging/OrderNextStage.java:12 [annotation, confidence=0.9]
+
+- [SERVICE] PahoMqttClientService (quarkus)
+  QN: com.example.messaging.PahoMqttClientService
+  Stereotypes: service, messaging
+  Source: $ROOT/src/main/java/com/example/messaging/PahoMqttClientService.java:9 [annotation, confidence=0.9]
+
+- [SERVICE] OrderBuffer (quarkus)
+  QN: com.example.messaging.OrderBuffer
+  Source: $ROOT/src/main/java/com/example/messaging/OrderBuffer.java:13 [annotation, confidence=0.9]
+
+- [SERVICE] HiveMqClientService (quarkus)
+  QN: com.example.messaging.HiveMqClientService
+  Stereotypes: service, messaging
+  Source: $ROOT/src/main/java/com/example/messaging/HiveMqClientService.java:9 [annotation, confidence=0.9]
+
+- [REST_RESOURCE] GreeterService (grpc)
+  QN: com.example.api.GreeterService
+  Stereotypes: grpc
+  Source: $ROOT/src/main/java/com/example/api/GreeterService.java:6 [annotation, confidence=0.9]
+
+- [SERVICE] CachingConsumer (quarkus)
+  QN: com.example.messaging.CachingConsumer
+  Stereotypes: messaging
+  Source: $ROOT/src/main/java/com/example/messaging/CachingConsumer.java:14 [annotation, confidence=0.9]
+
+- [REST_RESOURCE] OrderResource (quarkus)
+  QN: com.example.api.OrderResource
+  Stereotypes: jax-rs
+  Source: $ROOT/src/main/java/com/example/api/OrderResource.java:9 [annotation, confidence=0.9]
+
+- [SERVICE] OrderIngest (quarkus)
+  QN: com.example.messaging.OrderIngest
+  Stereotypes: messaging
+  Source: $ROOT/src/main/java/com/example/messaging/OrderIngest.java:13 [annotation, confidence=0.9]
+
+- [SERVICE] MqttService (quarkus)
+  QN: com.example.messaging.MqttService
+  Stereotypes: service, messaging
+  Source: $ROOT/src/main/java/com/example/messaging/MqttService.java:7 [annotation, confidence=0.9]
+
+- [SERVICE] KafkaClientService (quarkus)
+  QN: com.example.messaging.KafkaClientService
+  Stereotypes: service, messaging
+  Source: $ROOT/src/main/java/com/example/messaging/KafkaClientService.java:11 [annotation, confidence=0.9]
+
+- [REST_RESOURCE] ChatResource (websocket)
+  QN: com.example.api.ChatResource
+  Stereotypes: websocket
+  Source: $ROOT/src/main/java/com/example/api/ChatResource.java:8 [annotation, confidence=0.9]
+--- structured
+{components=[{evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/repository/OrderRepository.java, sourceLine=10}, id=com.example.repository.OrderRepository, label=Component, name=OrderRepository, properties={agentCategory=data, ambiguous=false, architecturalWeight=4, businessRelevant=true, classificationEvidence=type:REPOSITORY,package:repository,name:OrderRepository,stereotype:repository, componentType=REPOSITORY, confidence=0.9, confidenceBand=known, degree=2, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=1, fanOut=1, infrastructureRole=repository, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.repository, primaryRole=data-access, qualifiedName=com.example.repository.OrderRepository, simpleName=OrderRepository, sourceFile=$ROOT/src/main/java/com/example/repository/OrderRepository.java, sourceLine=10, stereotypes=repository, technology=quarkus, type=REPOSITORY, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/service/OrderService.java, sourceLine=11}, id=com.example.service.OrderService, label=Component, name=OrderService, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=5, businessRelevant=true, classificationEvidence=type:SERVICE,package:service,name:OrderService,stereotype:service, componentType=SERVICE, confidence=0.9, confidenceBand=known, degree=3, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=1, fanOut=2, infrastructureRole=business-service, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.service, primaryRole=business-service, qualifiedName=com.example.service.OrderService, simpleName=OrderService, sourceFile=$ROOT/src/main/java/com/example/service/OrderService.java, sourceLine=11, stereotypes=service, technology=quarkus, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/model/Order.java, sourceLine=6}, id=com.example.model.Order, label=Component, name=Order, properties={agentCategory=data, ambiguous=false, architecturalWeight=4, businessRelevant=true, classificationEvidence=type:ENTITY,package:model,name:Order,stereotype:entity, componentType=ENTITY, confidence=0.9, confidenceBand=known, degree=2, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=2, fanOut=0, infrastructureRole=domain-entity, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.model, primaryRole=domain-model, qualifiedName=com.example.model.Order, simpleName=Order, sourceFile=$ROOT/src/main/java/com/example/model/Order.java, sourceLine=6, stereotypes=entity, technology=jpa, type=ENTITY, workflowBridgeScore=0, workflowRelevant=false}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/EventsResource.java, sourceLine=8}, id=com.example.api.EventsResource, label=Component, name=EventsResource, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=6, businessRelevant=true, classificationEvidence=type:REST_RESOURCE,package:api,name:EventsResource,stereotype:jax-rs, componentType=REST_RESOURCE, confidence=0.9, confidenceBand=known, degree=0, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=0, infrastructureRole=entrypoint, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.api, primaryRole=entrypoint, qualifiedName=com.example.api.EventsResource, simpleName=EventsResource, sourceFile=$ROOT/src/main/java/com/example/api/EventsResource.java, sourceLine=8, stereotypes=jax-rs, technology=quarkus, type=REST_RESOURCE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderForwarder.java, sourceLine=16}, id=com.example.messaging.OrderForwarder, label=Component, name=OrderForwarder, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=36, businessRelevant=true, classificationEvidence=type:SCHEDULER,package:messaging,name:OrderForwarder,stereotype:scheduled, componentType=SCHEDULER, confidence=0.9, confidenceBand=known, degree=2, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=2, infrastructureRole=scheduler, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=2, packageName=com.example.messaging, primaryRole=entrypoint, qualifiedName=com.example.messaging.OrderForwarder, simpleName=OrderForwarder, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderForwarder.java, sourceLine=16, stereotypes=scheduled, technology=quarkus, type=SCHEDULER, workflowBridgeScore=8, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/scheduler/OrderCleanupScheduler.java, sourceLine=7}, id=com.example.scheduler.OrderCleanupScheduler, label=Component, name=OrderCleanupScheduler, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=13, businessRelevant=true, classificationEvidence=type:SCHEDULER,package:scheduler,name:OrderCleanupScheduler,stereotype:scheduled, componentType=SCHEDULER, confidence=0.9, confidenceBand=known, degree=0, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=0, infrastructureRole=scheduler, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=2, packageName=com.example.scheduler, primaryRole=entrypoint, qualifiedName=com.example.scheduler.OrderCleanupScheduler, simpleName=OrderCleanupScheduler, sourceFile=$ROOT/src/main/java/com/example/scheduler/OrderCleanupScheduler.java, sourceLine=7, stereotypes=scheduled, technology=quarkus, type=SCHEDULER, workflowBridgeScore=1, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/KafkaService.java, sourceLine=11}, id=com.example.messaging.KafkaService, label=Component, name=KafkaService, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=15, businessRelevant=true, classificationEvidence=type:SERVICE,package:messaging,name:KafkaService,stereotype:service,stereotype:messaging, componentType=SERVICE, confidence=0.9, confidenceBand=known, degree=1, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=1, infrastructureRole=business-service, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=3, packageName=com.example.messaging, primaryRole=business-service, qualifiedName=com.example.messaging.KafkaService, simpleName=KafkaService, sourceFile=$ROOT/src/main/java/com/example/messaging/KafkaService.java, sourceLine=11, stereotypes=service,messaging, technology=quarkus, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/client/BillingClient.java, sourceLine=10}, id=com.example.client.BillingClient, label=Component, name=BillingClient, properties={agentCategory=integration, ambiguous=false, architecturalWeight=3, businessRelevant=true, classificationEvidence=type:HTTP_CLIENT,package:client,name:BillingClient,stereotype:rest-client,stereotype:interface, componentType=HTTP_CLIENT, confidence=0.9, confidenceBand=known, degree=1, derivedFrom=annotation, entrypointReachable=false, evidence=annotation, fanIn=0, fanOut=1, infrastructureRole=external-client, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.client, primaryRole=integration, qualifiedName=com.example.client.BillingClient, simpleName=BillingClient, sourceFile=$ROOT/src/main/java/com/example/client/BillingClient.java, sourceLine=10, stereotypes=rest-client,interface, technology=microprofile-rest-client, type=HTTP_CLIENT, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderNextStage.java, sourceLine=12}, id=com.example.messaging.OrderNextStage, label=Component, name=OrderNextStage, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=7, businessRelevant=true, classificationEvidence=type:SERVICE,package:messaging,name:OrderNextStage,stereotype:messaging, componentType=SERVICE, confidence=0.9, confidenceBand=known, degree=1, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=1, infrastructureRole=business-service, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.messaging, primaryRole=business-service, qualifiedName=com.example.messaging.OrderNextStage, simpleName=OrderNextStage, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderNextStage.java, sourceLine=12, stereotypes=messaging, technology=quarkus, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/PahoMqttClientService.java, sourceLine=9}, id=com.example.messaging.PahoMqttClientService, label=Component, name=PahoMqttClientService, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=3, businessRelevant=true, classificationEvidence=type:SERVICE,package:messaging,name:PahoMqttClientService,stereotype:service,stereotype:messaging, componentType=SERVICE, confidence=0.9, confidenceBand=known, degree=1, derivedFrom=annotation, entrypointReachable=false, evidence=annotation, fanIn=0, fanOut=1, infrastructureRole=business-service, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.messaging, primaryRole=business-service, qualifiedName=com.example.messaging.PahoMqttClientService, simpleName=PahoMqttClientService, sourceFile=$ROOT/src/main/java/com/example/messaging/PahoMqttClientService.java, sourceLine=9, stereotypes=service,messaging, technology=quarkus, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderBuffer.java, sourceLine=13}, id=com.example.messaging.OrderBuffer, label=Component, name=OrderBuffer, properties={agentCategory=supporting-infrastructure, ambiguous=false, architecturalWeight=13, businessRelevant=true, classificationEvidence=type:SERVICE,package:messaging,name:OrderBuffer, componentType=SERVICE, confidence=0.9, confidenceBand=known, degree=2, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=2, fanOut=0, infrastructureRole=business-service, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.messaging, primaryRole=business-service, qualifiedName=com.example.messaging.OrderBuffer, simpleName=OrderBuffer, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderBuffer.java, sourceLine=13, technology=quarkus, type=SERVICE, workflowBridgeScore=3, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/HiveMqClientService.java, sourceLine=9}, id=com.example.messaging.HiveMqClientService, label=Component, name=HiveMqClientService, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=3, businessRelevant=true, classificationEvidence=type:SERVICE,package:messaging,name:HiveMqClientService,stereotype:service,stereotype:messaging, componentType=SERVICE, confidence=0.9, confidenceBand=known, degree=1, derivedFrom=annotation, entrypointReachable=false, evidence=annotation, fanIn=0, fanOut=1, infrastructureRole=business-service, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.messaging, primaryRole=business-service, qualifiedName=com.example.messaging.HiveMqClientService, simpleName=HiveMqClientService, sourceFile=$ROOT/src/main/java/com/example/messaging/HiveMqClientService.java, sourceLine=9, stereotypes=service,messaging, technology=quarkus, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/GreeterService.java, sourceLine=6}, id=com.example.api.GreeterService, label=Component, name=GreeterService, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=10, businessRelevant=true, classificationEvidence=type:REST_RESOURCE,package:api,name:GreeterService,stereotype:grpc, componentType=REST_RESOURCE, confidence=0.9, confidenceBand=known, degree=0, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=0, infrastructureRole=entrypoint, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=2, packageName=com.example.api, primaryRole=entrypoint, qualifiedName=com.example.api.GreeterService, simpleName=GreeterService, sourceFile=$ROOT/src/main/java/com/example/api/GreeterService.java, sourceLine=6, stereotypes=grpc, technology=grpc, type=REST_RESOURCE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/CachingConsumer.java, sourceLine=14}, id=com.example.messaging.CachingConsumer, label=Component, name=CachingConsumer, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=7, businessRelevant=true, classificationEvidence=type:SERVICE,package:messaging,name:CachingConsumer,stereotype:messaging, componentType=SERVICE, confidence=0.9, confidenceBand=known, degree=1, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=1, infrastructureRole=business-service, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.messaging, primaryRole=business-service, qualifiedName=com.example.messaging.CachingConsumer, simpleName=CachingConsumer, sourceFile=$ROOT/src/main/java/com/example/messaging/CachingConsumer.java, sourceLine=14, stereotypes=messaging, technology=quarkus, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/OrderResource.java, sourceLine=9}, id=com.example.api.OrderResource, label=Component, name=OrderResource, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=22, businessRelevant=true, classificationEvidence=type:REST_RESOURCE,package:api,name:OrderResource,stereotype:jax-rs, componentType=REST_RESOURCE, confidence=0.9, confidenceBand=known, degree=1, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=1, infrastructureRole=entrypoint, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=4, packageName=com.example.api, primaryRole=entrypoint, qualifiedName=com.example.api.OrderResource, simpleName=OrderResource, sourceFile=$ROOT/src/main/java/com/example/api/OrderResource.java, sourceLine=9, stereotypes=jax-rs, technology=quarkus, type=REST_RESOURCE, workflowBridgeScore=1, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderIngest.java, sourceLine=13}, id=com.example.messaging.OrderIngest, label=Component, name=OrderIngest, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=17, businessRelevant=true, classificationEvidence=type:SERVICE,package:messaging,name:OrderIngest,stereotype:messaging, componentType=SERVICE, confidence=0.9, confidenceBand=known, degree=2, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=2, infrastructureRole=business-service, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.messaging, primaryRole=business-service, qualifiedName=com.example.messaging.OrderIngest, simpleName=OrderIngest, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderIngest.java, sourceLine=13, stereotypes=messaging, technology=quarkus, type=SERVICE, workflowBridgeScore=3, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/MqttService.java, sourceLine=7}, id=com.example.messaging.MqttService, label=Component, name=MqttService, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=7, businessRelevant=true, classificationEvidence=type:SERVICE,package:messaging,name:MqttService,stereotype:service,stereotype:messaging, componentType=SERVICE, confidence=0.9, confidenceBand=known, degree=1, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=1, infrastructureRole=business-service, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.messaging, primaryRole=business-service, qualifiedName=com.example.messaging.MqttService, simpleName=MqttService, sourceFile=$ROOT/src/main/java/com/example/messaging/MqttService.java, sourceLine=7, stereotypes=service,messaging, technology=quarkus, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/messaging/KafkaClientService.java, sourceLine=11}, id=com.example.messaging.KafkaClientService, label=Component, name=KafkaClientService, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=3, businessRelevant=true, classificationEvidence=type:SERVICE,package:messaging,name:KafkaClientService,stereotype:service,stereotype:messaging, componentType=SERVICE, confidence=0.9, confidenceBand=known, degree=1, derivedFrom=annotation, entrypointReachable=false, evidence=annotation, fanIn=0, fanOut=1, infrastructureRole=business-service, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.messaging, primaryRole=business-service, qualifiedName=com.example.messaging.KafkaClientService, simpleName=KafkaClientService, sourceFile=$ROOT/src/main/java/com/example/messaging/KafkaClientService.java, sourceLine=11, stereotypes=service,messaging, technology=quarkus, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/api/ChatResource.java, sourceLine=8}, id=com.example.api.ChatResource, label=Component, name=ChatResource, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=6, businessRelevant=true, classificationEvidence=type:REST_RESOURCE,package:api,name:ChatResource,stereotype:websocket, componentType=REST_RESOURCE, confidence=0.9, confidenceBand=known, degree=0, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=0, infrastructureRole=entrypoint, module=quarkus-sample, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.api, primaryRole=entrypoint, qualifiedName=com.example.api.ChatResource, simpleName=ChatResource, sourceFile=$ROOT/src/main/java/com/example/api/ChatResource.java, sourceLine=8, stereotypes=websocket, technology=websocket, type=REST_RESOURCE, workflowBridgeScore=0, workflowRelevant=true}}]}
+
+=== detect_use_cases {} error=false
+Detected 19 use case(s):
+
+## DELETE Delete
+  id:           com.example.api.OrderResource#delete
+  type:         REST_ENDPOINT
+  channel/path: /orders/{id}
+  components:   OrderResource
+
+## Process Events
+  id:           com.example.messaging.CachingConsumer#handle:msg-in:events
+  type:         MESSAGING_CONSUMER
+  channel/path: events
+  components:   CachingConsumer
+
+## Stream
+  id:           com.example.api.EventsResource#stream:sse
+  type:         SSE_ENDPOINT
+  channel/path: /events/stream
+  components:   EventsResource
+
+## Say Hello
+  id:           com.example.api.GreeterService#sayHello:grpc
+  type:         GRPC_METHOD
+  channel/path: GreeterService/sayHello
+  components:   GreeterService
+
+## On Message
+  id:           com.example.api.ChatResource#onMessage:websocket
+  type:         WEBSOCKET_ENDPOINT
+  channel/path: /chat/{id}
+  components:   ChatResource
+
+## Say Goodbye
+  id:           com.example.api.GreeterService#sayGoodbye:grpc
+  type:         GRPC_METHOD
+  channel/path: GreeterService/sayGoodbye
+  components:   GreeterService
+
+## GET List
+  id:           com.example.api.OrderResource#list
+  type:         REST_ENDPOINT
+  channel/path: /orders
+  components:   OrderResource
+
+## Scheduled: Forward
+  id:           com.example.messaging.OrderForwarder#forward:scheduled
+  type:         SCHEDULER
+  components:   OrderForwarder, OrderBuffer
+  call chain:
+    - OrderForwarder.forward → OrderBuffer.peek
+
+## Publish Orders Out
+  id:           com.example.messaging.OrderForwarder#outEmitter:emitter:orders-out
+  type:         MESSAGING_PRODUCER
+  channel/path: orders-out
+  components:   OrderForwarder
+
+## GET Get
+  id:           com.example.api.OrderResource#get
+  type:         REST_ENDPOINT
+  channel/path: /orders/{id}
+  components:   OrderResource, OrderService, OrderRepository
+  call chain:
+    - OrderResource.get → OrderService.find
+    - OrderService.find → OrderRepository.findById
+
+## Scheduled: Cleanup
+  id:           com.example.scheduler.OrderCleanupScheduler#cleanup:scheduled
+  type:         SCHEDULER
+  components:   OrderCleanupScheduler
+
+## Publish Orders Out
+  id:           com.example.messaging.KafkaService#produceOrder:msg-out:orders-out
+  type:         MESSAGING_PRODUCER
+  channel/path: orders-out
+  components:   KafkaService
+
+## Process Orders In
+  id:           com.example.messaging.OrderIngest#consume:msg-in:orders-in
+  type:         MESSAGING_CONSUMER
+  channel/path: orders-in
+  components:   OrderIngest, OrderBuffer
+  call chain:
+    - OrderIngest.consume → OrderBuffer.store
+
+## Process Orders In
+  id:           com.example.messaging.KafkaService#consumeOrder:msg-in:orders-in
+  type:         MESSAGING_CONSUMER
+  channel/path: orders-in
+  components:   KafkaService
+
+## Process Orders Out
+  id:           com.example.messaging.OrderNextStage#process:msg-in:orders-out
+  type:         MESSAGING_CONSUMER
+  channel/path: orders-out
+  components:   OrderNextStage
+
+## Scheduled: Daily Report
+  id:           com.example.scheduler.OrderCleanupScheduler#dailyReport:scheduled
+  type:         SCHEDULER
+  components:   OrderCleanupScheduler
+
+## Process Device Events
+  id:           com.example.messaging.MqttService#consumeDeviceEvent:msg-in:device-events
+  type:         MESSAGING_CONSUMER
+  channel/path: device-events
+  components:   MqttService
+
+## Publish Audit Log
+  id:           com.example.messaging.KafkaService#auditEmitter:emitter:audit-log
+  type:         MESSAGING_PRODUCER
+  channel/path: audit-log
+  components:   KafkaService
+
+## POST Create
+  id:           com.example.api.OrderResource#create
+  type:         REST_ENDPOINT
+  channel/path: /orders
+  components:   OrderResource
+--- structured
+{useCases=[{channelOrPath=/orders/{id}, components=OrderResource, id=com.example.api.OrderResource#delete, methodChain=[], name=DELETE Delete, type=REST_ENDPOINT}, {channelOrPath=events, components=CachingConsumer, id=com.example.messaging.CachingConsumer#handle:msg-in:events, methodChain=[], name=Process Events, type=MESSAGING_CONSUMER}, {channelOrPath=/events/stream, components=EventsResource, id=com.example.api.EventsResource#stream:sse, methodChain=[], name=Stream, type=SSE_ENDPOINT}, {channelOrPath=GreeterService/sayHello, components=GreeterService, id=com.example.api.GreeterService#sayHello:grpc, methodChain=[], name=Say Hello, type=GRPC_METHOD}, {channelOrPath=/chat/{id}, components=ChatResource, id=com.example.api.ChatResource#onMessage:websocket, methodChain=[], name=On Message, type=WEBSOCKET_ENDPOINT}, {channelOrPath=GreeterService/sayGoodbye, components=GreeterService, id=com.example.api.GreeterService#sayGoodbye:grpc, methodChain=[], name=Say Goodbye, type=GRPC_METHOD}, {channelOrPath=/orders, components=OrderResource, id=com.example.api.OrderResource#list, methodChain=[], name=GET List, type=REST_ENDPOINT}, {channelOrPath=null, components=OrderForwarder, OrderBuffer, id=com.example.messaging.OrderForwarder#forward:scheduled, methodChain=[OrderForwarder.forward → OrderBuffer.peek], name=Scheduled: Forward, type=SCHEDULER}, {channelOrPath=orders-out, components=OrderForwarder, id=com.example.messaging.OrderForwarder#outEmitter:emitter:orders-out, methodChain=[], name=Publish Orders Out, type=MESSAGING_PRODUCER}, {channelOrPath=/orders/{id}, components=OrderResource, OrderService, OrderRepository, id=com.example.api.OrderResource#get, methodChain=[OrderResource.get → OrderService.find, OrderService.find → OrderRepository.findById], name=GET Get, type=REST_ENDPOINT}, {channelOrPath=null, components=OrderCleanupScheduler, id=com.example.scheduler.OrderCleanupScheduler#cleanup:scheduled, methodChain=[], name=Scheduled: Cleanup, type=SCHEDULER}, {channelOrPath=orders-out, components=KafkaService, id=com.example.messaging.KafkaService#produceOrder:msg-out:orders-out, methodChain=[], name=Publish Orders Out, type=MESSAGING_PRODUCER}, {channelOrPath=orders-in, components=OrderIngest, OrderBuffer, id=com.example.messaging.OrderIngest#consume:msg-in:orders-in, methodChain=[OrderIngest.consume → OrderBuffer.store], name=Process Orders In, type=MESSAGING_CONSUMER}, {channelOrPath=orders-in, components=KafkaService, id=com.example.messaging.KafkaService#consumeOrder:msg-in:orders-in, methodChain=[], name=Process Orders In, type=MESSAGING_CONSUMER}, {channelOrPath=orders-out, components=OrderNextStage, id=com.example.messaging.OrderNextStage#process:msg-in:orders-out, methodChain=[], name=Process Orders Out, type=MESSAGING_CONSUMER}, {channelOrPath=null, components=OrderCleanupScheduler, id=com.example.scheduler.OrderCleanupScheduler#dailyReport:scheduled, methodChain=[], name=Scheduled: Daily Report, type=SCHEDULER}, {channelOrPath=device-events, components=MqttService, id=com.example.messaging.MqttService#consumeDeviceEvent:msg-in:device-events, methodChain=[], name=Process Device Events, type=MESSAGING_CONSUMER}, {channelOrPath=audit-log, components=KafkaService, id=com.example.messaging.KafkaService#auditEmitter:emitter:audit-log, methodChain=[], name=Publish Audit Log, type=MESSAGING_PRODUCER}, {channelOrPath=/orders, components=OrderResource, id=com.example.api.OrderResource#create, methodChain=[], name=POST Create, type=REST_ENDPOINT}]}
+
+=== render_pipeline {maxChains=50} error=false
+%% chain 1: root=com.example.messaging.OrderIngest#consume:msg-in:orders-in segments=3
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+flowchart TD
+    S0_0("OrderIngest.consume")
+    S0_N1("OrderBuffer.store")
+    B1[("OrderBuffer.cache")]
+    S1_0(["OrderForwarder.forward"])
+    S1_N2("OrderBuffer.peek")
+    B2(["orders-out"])
+    S2_0("OrderNextStage.process")
+
+    S0_0 --> S0_N1
+    S0_N1 -->|cache| B1
+    B1 -->|forward| S1_0
+    S1_0 --> S1_N2
+    S1_N2 -->|send| B2
+    B2 -->|process| S2_0
+
+    classDef service fill:#b2dfdb,stroke:#00796b,color:#00352f
+    classDef store fill:#a5d6a7,stroke:#1b5e20,color:#0b3d12
+    classDef messaging fill:#ffe0b2,stroke:#e65100,color:#4a2300
+    classDef scheduler fill:#ffecb3,stroke:#ff8f00,color:#4d2c00
+    class S0_0 service
+    class S0_N1 service
+    class B1 store
+    class S1_0 scheduler
+    class S1_N2 service
+    class B2 messaging
+    class S2_0 service
+--- structured
+{diagramType=mermaid}
+
+=== trace_data_flow {} error=false
+10 data-flow path(s):
+
+## forward → param: cache
+  id: com.example.messaging.OrderForwarder#forward:scheduled#cache
+  flow graph:
+    N0 OrderForwarder.forward [root]
+    N1 OrderForwarder.send [sink]
+  edges:
+    N0 -> N1 [unconditional]
+  sinks:
+    - [messaging] OrderForwarder.send  evidence=inferred  (OrderForwarder.java:28)
+
+## process → param: order
+  id: com.example.messaging.OrderNextStage#process:msg-in:orders-out#order
+  flow graph:
+    N0 OrderNextStage.process [root]
+
+## GET /orders/{id} → param: id
+  id: com.example.api.OrderResource#get#id
+  flow graph:
+    N0 OrderResource.get [root]
+    N1 OrderService.find [method]
+    N2 OrderRepository.findById [sink]
+  edges:
+    N0 -> N1 [unconditional]
+    N1 -> N2 [unconditional]
+  sinks:
+    - [persistence] OrderRepository.findById  evidence=known  (OrderService.java:17)
+
+## forward → param: buffer
+  id: com.example.messaging.OrderForwarder#forward:scheduled#buffer
+  flow graph:
+    N0 OrderForwarder.forward [root]
+    N1 OrderForwarder.send [sink]
+    N2 OrderBuffer.peek [method]
+  edges:
+    N0 -> N1 [unconditional]
+    N0 -> N2 [unconditional]
+  sinks:
+    - [messaging] OrderForwarder.send  evidence=inferred  (OrderForwarder.java:28)
+
+## forward → param: v
+  id: com.example.messaging.OrderForwarder#forward:scheduled#v
+  flow graph:
+    N0 OrderForwarder.forward [root]
+    N1 OrderForwarder.send [sink]
+  edges:
+    N0 -> N1 [unconditional]
+  sinks:
+    - [messaging] OrderForwarder.send  evidence=inferred  (OrderForwarder.java:28)
+
+## handle → param: event
+  id: com.example.messaging.CachingConsumer#handle:msg-in:events#event
+  flow graph:
+    N0 CachingConsumer.handle [root]
+    N1 CachingConsumer.cache [sink]
+  edges:
+    N0 -> N1 [unconditional]
+  sinks:
+    - [store] CachingConsumer.cache  field=cache  evidence=known  (CachingConsumer.java:22)
+
+## consumeOrder → param: payload
+  id: com.example.messaging.KafkaService#consumeOrder:msg-in:orders-in#payload
+  flow graph:
+    N0 KafkaService.consumeOrder [root]
+
+## consume → param: payload
+  id: com.example.messaging.OrderIngest#consume:msg-in:orders-in#payload
+  flow graph:
+    N0 OrderIngest.consume [root]
+    N1 OrderBuffer.store [method]
+    N2 OrderBuffer.cache [sink]
+  edges:
+    N0 -> N1 [unconditional]
+    N1 -> N2 [unconditional]
+  sinks:
+    - [store] OrderBuffer.cache  field=cache  evidence=known  (OrderBuffer.java:18)
+
+## forward → param: *
+  id: com.example.messaging.OrderForwarder#forward:scheduled#*
+  flow graph:
+    N0 OrderForwarder.forward [root]
+    N1 OrderForwarder.send [sink]
+    N2 OrderBuffer.peek [method]
+  edges:
+    N0 -> N1 [unconditional]
+    N0 -> N2 [unconditional]
+  sinks:
+    - [messaging] OrderForwarder.send  evidence=inferred  (OrderForwarder.java:28)
+
+## consumeDeviceEvent → param: payload
+  id: com.example.messaging.MqttService#consumeDeviceEvent:msg-in:device-events#payload
+  flow graph:
+    N0 MqttService.consumeDeviceEvent [root]
+--- structured
+{paths=[{entrypoint=forward, entrypointId=com.example.messaging.OrderForwarder#forward:scheduled, id=com.example.messaging.OrderForwarder#forward:scheduled#cache, sinks=[{channel=orders-out, evidence={ambiguous=false, confidence=0.85, confidenceBand=inferred, derivedFrom=invocation, evidence=invocation, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderForwarder.java, sourceLine=28}, kind=messaging, method=send, name=OrderForwarder}], trackedParam=cache}, {entrypoint=process, entrypointId=com.example.messaging.OrderNextStage#process:msg-in:orders-out, id=com.example.messaging.OrderNextStage#process:msg-in:orders-out#order, sinks=[], trackedParam=order}, {entrypoint=GET /orders/{id}, entrypointId=com.example.api.OrderResource#get, id=com.example.api.OrderResource#get#id, sinks=[{entityType=com.example.model.Order, evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=invocation, evidence=invocation, sourceFile=$ROOT/src/main/java/com/example/service/OrderService.java, sourceLine=17}, kind=persistence, method=findById, name=OrderRepository, repositoryOperation=findById}], trackedParam=id}, {entrypoint=forward, entrypointId=com.example.messaging.OrderForwarder#forward:scheduled, id=com.example.messaging.OrderForwarder#forward:scheduled#buffer, sinks=[{channel=orders-out, evidence={ambiguous=false, confidence=0.85, confidenceBand=inferred, derivedFrom=invocation, evidence=invocation, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderForwarder.java, sourceLine=28}, kind=messaging, method=send, name=OrderForwarder}], trackedParam=buffer}, {entrypoint=forward, entrypointId=com.example.messaging.OrderForwarder#forward:scheduled, id=com.example.messaging.OrderForwarder#forward:scheduled#v, sinks=[{channel=orders-out, evidence={ambiguous=false, confidence=0.85, confidenceBand=inferred, derivedFrom=invocation, evidence=invocation, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderForwarder.java, sourceLine=28}, kind=messaging, method=send, name=OrderForwarder}], trackedParam=v}, {entrypoint=handle, entrypointId=com.example.messaging.CachingConsumer#handle:msg-in:events, id=com.example.messaging.CachingConsumer#handle:msg-in:events#event, sinks=[{evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=field-access, evidence=field-access, sourceFile=$ROOT/src/main/java/com/example/messaging/CachingConsumer.java, sourceLine=22}, fieldName=cache, kind=store, method=cache, name=CachingConsumer}], trackedParam=event}, {entrypoint=consumeOrder, entrypointId=com.example.messaging.KafkaService#consumeOrder:msg-in:orders-in, id=com.example.messaging.KafkaService#consumeOrder:msg-in:orders-in#payload, sinks=[], trackedParam=payload}, {entrypoint=consume, entrypointId=com.example.messaging.OrderIngest#consume:msg-in:orders-in, id=com.example.messaging.OrderIngest#consume:msg-in:orders-in#payload, sinks=[{evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=field-access, evidence=field-access, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderBuffer.java, sourceLine=18}, fieldName=cache, kind=store, method=cache, name=OrderBuffer}], trackedParam=payload}, {entrypoint=forward, entrypointId=com.example.messaging.OrderForwarder#forward:scheduled, id=com.example.messaging.OrderForwarder#forward:scheduled#*, sinks=[{channel=orders-out, evidence={ambiguous=false, confidence=0.85, confidenceBand=inferred, derivedFrom=invocation, evidence=invocation, sourceFile=$ROOT/src/main/java/com/example/messaging/OrderForwarder.java, sourceLine=28}, kind=messaging, method=send, name=OrderForwarder}], trackedParam=*}, {entrypoint=consumeDeviceEvent, entrypointId=com.example.messaging.MqttService#consumeDeviceEvent:msg-in:device-events, id=com.example.messaging.MqttService#consumeDeviceEvent:msg-in:device-events#payload, sinks=[], trackedParam=payload}]}
+
+
+- AT_COMPONENT: 5
+- Application: 1
+- CALLS: 7
+- CONTAINS: 19
+- Component: 19
+- ConfigProperty: 4
+- Container: 6
+- DECLARES_PERSISTENCE_UNIT: 1
+- DEPENDS_ON: 16
+- DataFlowNode: 21
+- DataFlowPath: 10
+- DataFlowSink: 7
+- DataFlowStep: 14
+- DataSource: 1
+- EXPOSES: 24
+- Entrypoint: 19
+- ExternalSystem: 4
+- FLOW_CALLS: 4
+- FLOW_EDGE: 11
+- HAS_DATA_STEP: 14
+- HAS_FLOW_NODE: 21
+- HAS_SEGMENT: 3
+- HAS_STEP: 23
+- HAS_TRANSACTION_BOUNDARY: 4
+- Interface: 24
+- LINKS_TO: 8
+- MANAGES_ENTITY: 1
+- ON_FIELD: 2
+- ORIGINATES: 10
+- OWNS: 19
+- PersistenceUnit: 1
+- PipelineChain: 1
+- REACHES: 7
+- REACHES_NODE: 7
+- READS_STATE: 9
+- RuntimeFlow: 19
+- RuntimeFlowStep: 23
+- STARTED_BY: 19
+- STARTS_AT: 19
+- STATE_HANDOFF: 2
+- TransactionBoundary: 4
+- USES_DATASOURCE: 1
+- VISITS: 23
+- WORKFLOW_LINK: 8
+- WRITES_STATE: 2
+--- structured
+=== query_architecture_graph {action=summary} error=false
+Architecture graph
+Edge labels:
+Edges: 289
+Node labels:
+Nodes: 178
+{action=summary, edgeCount=289, edges={AT_COMPONENT=5, CALLS=7, CONTAINS=19, DECLARES_PERSISTENCE_UNIT=1, DEPENDS_ON=16, EXPOSES=24, FLOW_CALLS=4, FLOW_EDGE=11, HAS_DATA_STEP=14, HAS_FLOW_NODE=21, HAS_SEGMENT=3, HAS_STEP=23, HAS_TRANSACTION_BOUNDARY=4, LINKS_TO=8, MANAGES_ENTITY=1, ON_FIELD=2, ORIGINATES=10, OWNS=19, REACHES=7, REACHES_NODE=7, READS_STATE=9, STARTED_BY=19, STARTS_AT=19, STATE_HANDOFF=2, USES_DATASOURCE=1, VISITS=23, WORKFLOW_LINK=8, WRITES_STATE=2}, labels={Application=1, Component=19, ConfigProperty=4, Container=6, DataFlowNode=21, DataFlowPath=10, DataFlowSink=7, DataFlowStep=14, DataSource=1, Entrypoint=19, ExternalSystem=4, Interface=24, PersistenceUnit=1, PipelineChain=1, RuntimeFlow=19, RuntimeFlowStep=23, TransactionBoundary=4}, nodeCount=178}
+
+=== get_component_dependencies {componentId=com.example.api.ChatResource, depth=2} error=false
+No dependencies found for component: ChatResource (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.api.EventsResource, depth=2} error=false
+No dependencies found for component: EventsResource (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.api.GreeterService, depth=2} error=false
+No dependencies found for component: GreeterService (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.api.OrderResource, depth=2} error=false
+Dependencies for [REST_RESOURCE] OrderResource (depth=2, condensed=true):
+
+  -> [SERVICE] OrderService [injection, annotation, evidence-score=0.9]
+  -> [ENTITY] Order [type-usage, method-signature, evidence-score=0.5]
+  -> [REPOSITORY] OrderRepository [injection, annotation, evidence-score=0.93]
+  -> [ENTITY] Order [type-usage, method-signature, evidence-score=0.5]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation}, fromId=com.example.api.OrderResource, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.9, confidenceBand=known, dependencyKind=injection, derivedFrom=annotation, evidence=annotation, fromModule=AppId[value=quarkus-sample], id=com.example.api.OrderResource->com.example.service.OrderService, isCondensable=false, isCrossModule=false, isRuntimeRelevant=true, kind=injection, toModule=AppId[value=quarkus-sample], weight=0.9}, toId=com.example.service.OrderService}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.repository.OrderRepository, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=quarkus-sample], id=com.example.repository.OrderRepository->com.example.model.Order, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, toModule=AppId[value=quarkus-sample], weight=0.5}, toId=com.example.model.Order}, {evidence={ambiguous=false, confidence=0.93, confidenceBand=known, derivedFrom=annotation, evidence=annotation}, fromId=com.example.service.OrderService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.93, confidenceBand=known, dependencyKind=injection, derivedFrom=annotation, evidence=annotation, fromModule=AppId[value=quarkus-sample], id=com.example.service.OrderService->com.example.repository.OrderRepository, isCondensable=false, isCrossModule=false, isRuntimeRelevant=true, kind=injection, toModule=AppId[value=quarkus-sample], weight=0.93}, toId=com.example.repository.OrderRepository}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.service.OrderService, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=quarkus-sample], id=com.example.service.OrderService->com.example.model.Order, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, toModule=AppId[value=quarkus-sample], weight=0.5}, toId=com.example.model.Order}]}
+
+=== get_component_dependencies {componentId=com.example.client.BillingClient, depth=2} error=false
+Dependencies for [HTTP_CLIENT] BillingClient (depth=2, condensed=true):
+
+  -> ext:rest:billing [rest-client, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.client.BillingClient, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=rest-client, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=quarkus-sample], id=com.example.client.BillingClient->ext:rest:billing:rest-client, isCondensable=false, isCrossModule=false, isRuntimeRelevant=true, kind=rest-client, weight=0.95}, toId=ext:rest:billing}]}
+
+=== get_component_dependencies {componentId=com.example.messaging.CachingConsumer, depth=2} error=false
+Dependencies for [SERVICE] CachingConsumer (depth=2, condensed=true):
+
+  -> ext:messaging:unknown [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.messaging.CachingConsumer, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=quarkus-sample], id=com.example.messaging.CachingConsumer->ext:messaging:unknown:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:unknown}]}
+
+=== get_component_dependencies {componentId=com.example.messaging.HiveMqClientService, depth=2} error=false
+Dependencies for [SERVICE] HiveMqClientService (depth=2, condensed=true):
+
+  -> ext:messaging:mqtt [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.messaging.HiveMqClientService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=quarkus-sample], id=com.example.messaging.HiveMqClientService->ext:messaging:mqtt:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:mqtt}]}
+
+=== get_component_dependencies {componentId=com.example.messaging.KafkaClientService, depth=2} error=false
+Dependencies for [SERVICE] KafkaClientService (depth=2, condensed=true):
+
+  -> ext:messaging:kafka [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.messaging.KafkaClientService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=quarkus-sample], id=com.example.messaging.KafkaClientService->ext:messaging:kafka:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:kafka}]}
+
+=== get_component_dependencies {componentId=com.example.messaging.KafkaService, depth=2} error=false
+Dependencies for [SERVICE] KafkaService (depth=2, condensed=true):
+
+  -> ext:messaging:kafka [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.messaging.KafkaService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=quarkus-sample], id=com.example.messaging.KafkaService->ext:messaging:kafka:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:kafka}]}
+
+=== get_component_dependencies {componentId=com.example.messaging.MqttService, depth=2} error=false
+Dependencies for [SERVICE] MqttService (depth=2, condensed=true):
+
+  -> ext:messaging:mqtt [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.messaging.MqttService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=quarkus-sample], id=com.example.messaging.MqttService->ext:messaging:mqtt:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:mqtt}]}
+
+=== get_component_dependencies {componentId=com.example.messaging.OrderBuffer, depth=2} error=false
+No dependencies found for component: OrderBuffer (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.messaging.OrderForwarder, depth=2} error=false
+Dependencies for [SCHEDULER] OrderForwarder (depth=2, condensed=true):
+
+  -> [SERVICE] OrderBuffer [injection, annotation, evidence-score=0.9]
+  -> ext:messaging:kafka [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation}, fromId=com.example.messaging.OrderForwarder, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.9, confidenceBand=known, dependencyKind=injection, derivedFrom=annotation, evidence=annotation, fromModule=AppId[value=quarkus-sample], id=com.example.messaging.OrderForwarder->com.example.messaging.OrderBuffer, isCondensable=false, isCrossModule=false, isRuntimeRelevant=true, kind=injection, toModule=AppId[value=quarkus-sample], weight=0.9}, toId=com.example.messaging.OrderBuffer}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.messaging.OrderForwarder, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=quarkus-sample], id=com.example.messaging.OrderForwarder->ext:messaging:kafka:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:kafka}]}
+
+=== get_component_dependencies {componentId=com.example.messaging.OrderIngest, depth=2} error=false
+Dependencies for [SERVICE] OrderIngest (depth=2, condensed=true):
+
+  -> [SERVICE] OrderBuffer [injection, annotation, evidence-score=0.9]
+  -> ext:messaging:kafka [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.9, confidenceBand=known, derivedFrom=annotation, evidence=annotation}, fromId=com.example.messaging.OrderIngest, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.9, confidenceBand=known, dependencyKind=injection, derivedFrom=annotation, evidence=annotation, fromModule=AppId[value=quarkus-sample], id=com.example.messaging.OrderIngest->com.example.messaging.OrderBuffer, isCondensable=false, isCrossModule=false, isRuntimeRelevant=true, kind=injection, toModule=AppId[value=quarkus-sample], weight=0.9}, toId=com.example.messaging.OrderBuffer}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.messaging.OrderIngest, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=quarkus-sample], id=com.example.messaging.OrderIngest->ext:messaging:kafka:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:kafka}]}
+
+=== get_component_dependencies {componentId=com.example.messaging.OrderNextStage, depth=2} error=false
+Dependencies for [SERVICE] OrderNextStage (depth=2, condensed=true):
+
+  -> ext:messaging:kafka [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.messaging.OrderNextStage, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=quarkus-sample], id=com.example.messaging.OrderNextStage->ext:messaging:kafka:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:kafka}]}
+
+=== get_component_dependencies {componentId=com.example.messaging.PahoMqttClientService, depth=2} error=false
+Dependencies for [SERVICE] PahoMqttClientService (depth=2, condensed=true):
+
+  -> ext:messaging:mqtt [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.messaging.PahoMqttClientService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=quarkus-sample], id=com.example.messaging.PahoMqttClientService->ext:messaging:mqtt:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:mqtt}]}
+
+=== get_component_dependencies {componentId=com.example.model.Order, depth=2} error=false
+No dependencies found for component: Order (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.repository.OrderRepository, depth=2} error=false
+Dependencies for [REPOSITORY] OrderRepository (depth=2, condensed=true):
+
+  -> [ENTITY] Order [type-usage, method-signature, evidence-score=0.5]
+--- structured
+{dependencies=[{evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.repository.OrderRepository, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=quarkus-sample], id=com.example.repository.OrderRepository->com.example.model.Order, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, toModule=AppId[value=quarkus-sample], weight=0.5}, toId=com.example.model.Order}]}
+
+=== get_component_dependencies {componentId=com.example.scheduler.OrderCleanupScheduler, depth=2} error=false
+No dependencies found for component: OrderCleanupScheduler (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.service.OrderService, depth=2} error=false
+Dependencies for [SERVICE] OrderService (depth=2, condensed=true):
+
+  -> [ENTITY] Order [type-usage, method-signature, evidence-score=0.5]
+  -> [REPOSITORY] OrderRepository [injection, annotation, evidence-score=0.93]
+  -> [ENTITY] Order [type-usage, method-signature, evidence-score=0.5]
+--- structured
+{dependencies=[{evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.repository.OrderRepository, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=quarkus-sample], id=com.example.repository.OrderRepository->com.example.model.Order, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, toModule=AppId[value=quarkus-sample], weight=0.5}, toId=com.example.model.Order}, {evidence={ambiguous=false, confidence=0.93, confidenceBand=known, derivedFrom=annotation, evidence=annotation}, fromId=com.example.service.OrderService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.93, confidenceBand=known, dependencyKind=injection, derivedFrom=annotation, evidence=annotation, fromModule=AppId[value=quarkus-sample], id=com.example.service.OrderService->com.example.repository.OrderRepository, isCondensable=false, isCrossModule=false, isRuntimeRelevant=true, kind=injection, toModule=AppId[value=quarkus-sample], weight=0.93}, toId=com.example.repository.OrderRepository}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.service.OrderService, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=quarkus-sample], id=com.example.service.OrderService->com.example.model.Order, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, toModule=AppId[value=quarkus-sample], weight=0.5}, toId=com.example.model.Order}]}
+
+=== call_flow {entrypointId=com.example.api.ChatResource#onMessage:websocket} error=false
+Runtime flow for: [WEBSOCKET_ENDPOINT] onMessage
+
+Flow (1 steps):
+  1. [REST_RESOURCE] ChatResource (id=com.example.api.ChatResource)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant ChatResource as ChatResource«rest_resource»
+    Client->>+ChatResource: onMessage
+    deactivate ChatResource
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant ChatResource as ChatResource«rest_resource»
+    Client->>+ChatResource: onMessage
+    deactivate ChatResource
+, steps=[{componentId=com.example.api.ChatResource, componentType=rest_resource, method=onMessage, name=ChatResource, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.api.EventsResource#stream:sse} error=false
+Runtime flow for: [SSE_ENDPOINT] stream [GET] /events/stream
+
+Flow (1 steps):
+  1. [REST_RESOURCE] EventsResource (id=com.example.api.EventsResource)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant EventsResource as EventsResource«rest_resource»
+    Client->>+EventsResource: GET /events/stream
+    deactivate EventsResource
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant EventsResource as EventsResource«rest_resource»
+    Client->>+EventsResource: GET /events/stream
+    deactivate EventsResource
+, steps=[{componentId=com.example.api.EventsResource, componentType=rest_resource, method=stream, name=EventsResource, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.api.GreeterService#sayGoodbye:grpc} error=false
+Runtime flow for: [GRPC_METHOD] sayGoodbye
+
+Flow (1 steps):
+  1. [REST_RESOURCE] GreeterService (id=com.example.api.GreeterService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant GreeterService as GreeterService«rest_resource»
+    Client->>+GreeterService: sayGoodbye
+    deactivate GreeterService
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant GreeterService as GreeterService«rest_resource»
+    Client->>+GreeterService: sayGoodbye
+    deactivate GreeterService
+, steps=[{componentId=com.example.api.GreeterService, componentType=rest_resource, method=sayGoodbye, name=GreeterService, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.api.GreeterService#sayHello:grpc} error=false
+Runtime flow for: [GRPC_METHOD] sayHello
+
+Flow (1 steps):
+  1. [REST_RESOURCE] GreeterService (id=com.example.api.GreeterService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant GreeterService as GreeterService«rest_resource»
+    Client->>+GreeterService: sayHello
+    deactivate GreeterService
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant GreeterService as GreeterService«rest_resource»
+    Client->>+GreeterService: sayHello
+    deactivate GreeterService
+, steps=[{componentId=com.example.api.GreeterService, componentType=rest_resource, method=sayHello, name=GreeterService, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.api.OrderResource#create} error=false
+Runtime flow for: [REST_ENDPOINT] create [POST] /orders
+
+Flow (1 steps):
+  1. [REST_RESOURCE] OrderResource (id=com.example.api.OrderResource)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderResource as OrderResource«rest_resource»
+    Client->>+OrderResource: POST /orders
+    deactivate OrderResource
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderResource as OrderResource«rest_resource»
+    Client->>+OrderResource: POST /orders
+    deactivate OrderResource
+, steps=[{componentId=com.example.api.OrderResource, componentType=rest_resource, method=create, name=OrderResource, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.api.OrderResource#delete} error=false
+Runtime flow for: [REST_ENDPOINT] delete [DELETE] /orders/{id}
+
+Flow (1 steps):
+  1. [REST_RESOURCE] OrderResource (id=com.example.api.OrderResource)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderResource as OrderResource«rest_resource»
+    Client->>+OrderResource: DELETE /orders/{id}
+    deactivate OrderResource
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderResource as OrderResource«rest_resource»
+    Client->>+OrderResource: DELETE /orders/{id}
+    deactivate OrderResource
+, steps=[{componentId=com.example.api.OrderResource, componentType=rest_resource, method=delete, name=OrderResource, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.api.OrderResource#get} error=false
+Runtime flow for: [REST_ENDPOINT] get [GET] /orders/{id}
+
+Flow (3 steps):
+  1. [REST_RESOURCE] OrderResource (id=com.example.api.OrderResource)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] OrderService (id=com.example.service.OrderService)
+     tx=SUPPORTS, transition=none
+  3. [REPOSITORY] OrderRepository (id=com.example.repository.OrderRepository)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderResource as OrderResource«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderResource: GET /orders/{id}
+    OrderResource->>+OrderService: find
+    OrderService->>+OrderRepository: findById
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderResource
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderResource as OrderResource«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    Client->>+OrderResource: GET /orders/{id}
+    OrderResource->>+OrderService: find
+    OrderService->>+OrderRepository: findById
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderResource
+, steps=[{componentId=com.example.api.OrderResource, componentType=rest_resource, method=get, name=OrderResource, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.service.OrderService, componentType=service, method=find, name=OrderService, order=1, transactionConfidence=1.0, transactionLimitations=null, transactionPolicy=SUPPORTS, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.repository.OrderRepository, componentType=repository, method=findById, name=OrderRepository, order=2, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.api.OrderResource#list} error=false
+Runtime flow for: [REST_ENDPOINT] list [GET] /orders
+
+Flow (1 steps):
+  1. [REST_RESOURCE] OrderResource (id=com.example.api.OrderResource)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderResource as OrderResource«rest_resource»
+    Client->>+OrderResource: GET /orders
+    deactivate OrderResource
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderResource as OrderResource«rest_resource»
+    Client->>+OrderResource: GET /orders
+    deactivate OrderResource
+, steps=[{componentId=com.example.api.OrderResource, componentType=rest_resource, method=list, name=OrderResource, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.messaging.CachingConsumer#handle:msg-in:events} error=false
+Runtime flow for: [MESSAGING_CONSUMER] handle
+
+Flow (1 steps):
+  1. [SERVICE] CachingConsumer (id=com.example.messaging.CachingConsumer)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant CachingConsumer as CachingConsumer«service»
+    Client->>+CachingConsumer: events
+    deactivate CachingConsumer
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant CachingConsumer as CachingConsumer«service»
+    Client->>+CachingConsumer: events
+    deactivate CachingConsumer
+, steps=[{componentId=com.example.messaging.CachingConsumer, componentType=service, method=handle, name=CachingConsumer, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.messaging.KafkaService#auditEmitter:emitter:audit-log} error=false
+Runtime flow for: [MESSAGING_PRODUCER] auditEmitter
+
+Flow (1 steps):
+  1. [SERVICE] KafkaService (id=com.example.messaging.KafkaService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant KafkaService as KafkaService«service»
+    Client->>+KafkaService: audit-log
+    deactivate KafkaService
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant KafkaService as KafkaService«service»
+    Client->>+KafkaService: audit-log
+    deactivate KafkaService
+, steps=[{componentId=com.example.messaging.KafkaService, componentType=service, method=auditEmitter, name=KafkaService, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.messaging.KafkaService#consumeOrder:msg-in:orders-in} error=false
+Runtime flow for: [MESSAGING_CONSUMER] consumeOrder
+
+Flow (1 steps):
+  1. [SERVICE] KafkaService (id=com.example.messaging.KafkaService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant KafkaService as KafkaService«service»
+    Client->>+KafkaService: orders-in
+    deactivate KafkaService
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant KafkaService as KafkaService«service»
+    Client->>+KafkaService: orders-in
+    deactivate KafkaService
+, steps=[{componentId=com.example.messaging.KafkaService, componentType=service, method=consumeOrder, name=KafkaService, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.messaging.KafkaService#produceOrder:msg-out:orders-out} error=false
+Runtime flow for: [MESSAGING_PRODUCER] produceOrder
+
+Flow (1 steps):
+  1. [SERVICE] KafkaService (id=com.example.messaging.KafkaService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant KafkaService as KafkaService«service»
+    Client->>+KafkaService: orders-out
+    deactivate KafkaService
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant KafkaService as KafkaService«service»
+    Client->>+KafkaService: orders-out
+    deactivate KafkaService
+, steps=[{componentId=com.example.messaging.KafkaService, componentType=service, method=produceOrder, name=KafkaService, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.messaging.MqttService#consumeDeviceEvent:msg-in:device-events} error=false
+Runtime flow for: [MESSAGING_CONSUMER] consumeDeviceEvent
+
+Flow (1 steps):
+  1. [SERVICE] MqttService (id=com.example.messaging.MqttService)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant MqttService as MqttService«service»
+    Client->>+MqttService: device-events
+    deactivate MqttService
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant MqttService as MqttService«service»
+    Client->>+MqttService: device-events
+    deactivate MqttService
+, steps=[{componentId=com.example.messaging.MqttService, componentType=service, method=consumeDeviceEvent, name=MqttService, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.messaging.OrderForwarder#forward:scheduled} error=false
+Runtime flow for: [SCHEDULER] forward
+
+Flow (2 steps):
+  1. [SCHEDULER] OrderForwarder (id=com.example.messaging.OrderForwarder)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] OrderBuffer (id=com.example.messaging.OrderBuffer)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderForwarder as OrderForwarder«scheduler»
+    participant OrderBuffer as OrderBuffer«service»
+    Client->>+OrderForwarder: forward
+    OrderForwarder->>+OrderBuffer: peek
+    deactivate OrderBuffer
+    deactivate OrderForwarder
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderForwarder as OrderForwarder«scheduler»
+    participant OrderBuffer as OrderBuffer«service»
+    Client->>+OrderForwarder: forward
+    OrderForwarder->>+OrderBuffer: peek
+    deactivate OrderBuffer
+    deactivate OrderForwarder
+, steps=[{componentId=com.example.messaging.OrderForwarder, componentType=scheduler, method=forward, name=OrderForwarder, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.messaging.OrderBuffer, componentType=service, method=peek, name=OrderBuffer, order=1, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.messaging.OrderForwarder#outEmitter:emitter:orders-out} error=false
+Runtime flow for: [MESSAGING_PRODUCER] outEmitter
+
+Flow (1 steps):
+  1. [SCHEDULER] OrderForwarder (id=com.example.messaging.OrderForwarder)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderForwarder as OrderForwarder«scheduler»
+    Client->>+OrderForwarder: orders-out
+    deactivate OrderForwarder
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderForwarder as OrderForwarder«scheduler»
+    Client->>+OrderForwarder: orders-out
+    deactivate OrderForwarder
+, steps=[{componentId=com.example.messaging.OrderForwarder, componentType=scheduler, method=outEmitter, name=OrderForwarder, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.messaging.OrderIngest#consume:msg-in:orders-in} error=false
+Runtime flow for: [MESSAGING_CONSUMER] consume
+
+Flow (2 steps):
+  1. [SERVICE] OrderIngest (id=com.example.messaging.OrderIngest)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] OrderBuffer (id=com.example.messaging.OrderBuffer)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderIngest as OrderIngest«service»
+    participant OrderBuffer as OrderBuffer«service»
+    Client->>+OrderIngest: orders-in
+    OrderIngest->>+OrderBuffer: store
+    deactivate OrderBuffer
+    deactivate OrderIngest
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderIngest as OrderIngest«service»
+    participant OrderBuffer as OrderBuffer«service»
+    Client->>+OrderIngest: orders-in
+    OrderIngest->>+OrderBuffer: store
+    deactivate OrderBuffer
+    deactivate OrderIngest
+, steps=[{componentId=com.example.messaging.OrderIngest, componentType=service, method=consume, name=OrderIngest, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.messaging.OrderBuffer, componentType=service, method=store, name=OrderBuffer, order=1, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.messaging.OrderNextStage#process:msg-in:orders-out} error=false
+Runtime flow for: [MESSAGING_CONSUMER] process
+
+Flow (1 steps):
+  1. [SERVICE] OrderNextStage (id=com.example.messaging.OrderNextStage)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderNextStage as OrderNextStage«service»
+    Client->>+OrderNextStage: orders-out
+    deactivate OrderNextStage
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderNextStage as OrderNextStage«service»
+    Client->>+OrderNextStage: orders-out
+    deactivate OrderNextStage
+, steps=[{componentId=com.example.messaging.OrderNextStage, componentType=service, method=process, name=OrderNextStage, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.scheduler.OrderCleanupScheduler#cleanup:scheduled} error=false
+Runtime flow for: [SCHEDULER] cleanup
+
+Flow (1 steps):
+  1. [SCHEDULER] OrderCleanupScheduler (id=com.example.scheduler.OrderCleanupScheduler)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderCleanupScheduler as OrderCleanupScheduler«scheduler»
+    Client->>+OrderCleanupScheduler: cleanup
+    deactivate OrderCleanupScheduler
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderCleanupScheduler as OrderCleanupScheduler«scheduler»
+    Client->>+OrderCleanupScheduler: cleanup
+    deactivate OrderCleanupScheduler
+, steps=[{componentId=com.example.scheduler.OrderCleanupScheduler, componentType=scheduler, method=cleanup, name=OrderCleanupScheduler, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.scheduler.OrderCleanupScheduler#dailyReport:scheduled} error=false
+Runtime flow for: [SCHEDULER] dailyReport
+
+Flow (1 steps):
+  1. [SCHEDULER] OrderCleanupScheduler (id=com.example.scheduler.OrderCleanupScheduler)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderCleanupScheduler as OrderCleanupScheduler«scheduler»
+    Client->>+OrderCleanupScheduler: dailyReport
+    deactivate OrderCleanupScheduler
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderCleanupScheduler as OrderCleanupScheduler«scheduler»
+    Client->>+OrderCleanupScheduler: dailyReport
+    deactivate OrderCleanupScheduler
+, steps=[{componentId=com.example.scheduler.OrderCleanupScheduler, componentType=scheduler, method=dailyReport, name=OrderCleanupScheduler, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
