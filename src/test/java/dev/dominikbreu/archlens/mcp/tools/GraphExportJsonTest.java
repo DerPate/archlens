@@ -65,6 +65,7 @@ class GraphExportJsonTest {
                                 "example",
                                 AppId.of("app:example"),
                                 "spring",
+                                "java",
                                 List.of("controller"),
                                 new SourceInfo("CustomerController.java", 1, "annotation", 0.95),
                                 0,

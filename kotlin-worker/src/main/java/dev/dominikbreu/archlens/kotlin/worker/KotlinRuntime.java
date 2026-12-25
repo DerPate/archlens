@@ -140,34 +140,39 @@ final class KotlinRuntime implements AutoCloseable {
             Map<VirtualFile, Origin> origins = new HashMap<>();
             StandaloneAnalysisAPISession session = open(modules, version, origins, lifetime);
             KaSessionProvider analyzer = KaSessionProvider.Companion.getInstance(session.getProject());
+            Declared declared = new Declared();
+            Map<KtFile, FileFacts> found = new LinkedHashMap<>();
             for (List<PsiFile> files : session.getModulesWithFiles().values()) {
                 for (PsiFile file : files) {
-                    if (cancelled.getAsBoolean()) throw new CancellationException();
                     Origin origin = origins.get(file.getVirtualFile());
                     if (origin == null || !(file instanceof KtFile source)) continue;
-                    extractFile(
-                            analyzer,
-                            source,
-                            origin,
-                            collectors.get(origin.module().id()));
+                    FactCollector collector = collectors.get(origin.module().id());
+                    // One session per file: the compiler may drop what it no longer needs in between.
+                    collector.attempt(origin.path(), cancelled, () -> {
+                        FileFacts facts = analyzer.analyze(
+                                source,
+                                analysis ->
+                                        new DeclarationExtractor(analysis, source, origin.path(), declared).extract());
+                        found.put(source, facts);
+                    });
                 }
             }
+            // References need the names of all declarations, in whatever file they are.
+            found.forEach((source, facts) -> {
+                Origin origin = origins.get(source.getVirtualFile());
+                FactCollector collector = collectors.get(origin.module().id());
+                collector.attempt(origin.path(), cancelled, () -> {
+                    analyzer.analyze(source, analysis -> {
+                        new ReferenceExtractor(analysis, declared, source, origin.path()).extractInto(facts);
+                        return null;
+                    });
+                    collector.add(origin.path(), facts);
+                });
+            });
         } finally {
             Disposer.dispose(lifetime);
         }
         return collectors.values().stream().map(FactCollector::facts).toList();
-    }
-
-    private static void extractFile(KaSessionProvider analyzer, KtFile file, Origin origin, FactCollector collector) {
-        try {
-            // One session per file: the compiler may drop what it no longer needs in between.
-            FileFacts facts =
-                    analyzer.analyze(file, session -> new DeclarationExtractor(session, file, origin.path()).extract());
-            collector.add(origin.path(), facts);
-        } catch (RuntimeException | LinkageError | StackOverflowError failure) {
-            failure.printStackTrace(System.err);
-            collector.fail(origin.path(), "Extraction failed: " + failure);
-        }
     }
 
     private StandaloneAnalysisAPISession open(
@@ -284,6 +289,17 @@ final class KotlinRuntime implements AutoCloseable {
             all.addAll(facts);
         }
 
+        /** Runs a step for one file, which alone is lost if it fails. */
+        private void attempt(String file, BooleanSupplier cancelled, Runnable step) {
+            if (cancelled.getAsBoolean()) throw new CancellationException();
+            try {
+                step.run();
+            } catch (RuntimeException | LinkageError | StackOverflowError failure) {
+                failure.printStackTrace(System.err);
+                fail(file, "Extraction failed: " + failure);
+            }
+        }
+
         private void fail(String file, String reason) {
             missing.remove(file);
             failed.add(file);
@@ -298,7 +314,8 @@ final class KotlinRuntime implements AutoCloseable {
                     all.types,
                     all.callables,
                     all.properties,
-                    List.of(),
+                    all.references,
+                    all.counts,
                     all.mains,
                     failed,
                     all.diagnostics);

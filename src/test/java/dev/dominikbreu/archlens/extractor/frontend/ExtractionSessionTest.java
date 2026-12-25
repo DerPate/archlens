@@ -111,6 +111,7 @@ class ExtractionSessionTest {
                         List.of(method(SERVICE, "B.kt", 1)),
                         List.of(),
                         List.of(),
+                        ReferenceCounts.NONE,
                         List.of(),
                         List.of("Broken.kt"),
                         List.of())));
@@ -120,7 +121,7 @@ class ExtractionSessionTest {
                 List.of(partial),
                 extraction -> extraction.registry().resolve("core", SERVICE));
 
-        assertThat(resolution.status()).isEqualTo(Resolution.Status.RESOLVED);
+        assertThat(resolution.status()).isEqualTo(ResolutionStatus.RESOLVED);
     }
 
     @Test

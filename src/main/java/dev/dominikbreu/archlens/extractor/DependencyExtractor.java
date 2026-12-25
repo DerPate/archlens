@@ -76,9 +76,9 @@ public class DependencyExtractor {
                 extractFieldDependency(model, componentsById, implementorsByInterface, fromId, field);
             }
             for (CtMethod<?> method : type.getMethods()) {
-                extractTypeRefDeps(model, componentsById, fromId, method.getType());
+                extractTypeRefDeps(model, componentsById, fromId, method.getType(), "return-type");
                 for (CtParameter<?> param : method.getParameters()) {
-                    extractTypeRefDeps(model, componentsById, fromId, param.getType());
+                    extractTypeRefDeps(model, componentsById, fromId, param.getType(), "parameter-type");
                 }
             }
         }
@@ -112,14 +112,15 @@ public class DependencyExtractor {
             ArchitectureModel model,
             Map<ComponentId, Component> componentsById,
             ComponentId fromId,
-            CtTypeReference<?> typeRef) {
+            CtTypeReference<?> typeRef,
+            String origin) {
         if (typeRef == null) return;
         ComponentId toId = target(componentsById, fromId, typeRef.getQualifiedName());
         if (componentsById.containsKey(toId) && !fromId.equals(toId)) {
-            addDep(model, fromId, toId, "type-usage", "method-signature", 0.5);
+            addDep(model, fromId, toId, "type-usage", "method-signature", 0.5, origin);
         }
         for (CtTypeReference<?> arg : typeRef.getActualTypeArguments()) {
-            extractTypeRefDeps(model, componentsById, fromId, arg);
+            extractTypeRefDeps(model, componentsById, fromId, arg, origin);
         }
     }
 
@@ -150,18 +151,27 @@ public class DependencyExtractor {
 
         double confidence = evidenceScorer.score(componentsById.get(fromId), componentsById.get(toId), isInjected);
         if (isInjected) {
-            addDep(model, fromId, toId, "injection", "annotation", confidence);
+            addDep(model, fromId, toId, "injection", "annotation", confidence, "property-type");
         } else {
-            addDep(model, fromId, toId, "field-reference", "type-relation", confidence);
+            addDep(model, fromId, toId, "field-reference", "type-relation", confidence, "property-type");
         }
     }
 
     private void addDep(
-            ArchitectureModel model, ComponentId from, ComponentId to, String kind, String derived, double conf) {
+            ArchitectureModel model,
+            ComponentId from,
+            ComponentId to,
+            String kind,
+            String derived,
+            double conf,
+            String origin) {
         dev.dominikbreu.archlens.model.ids.DependencyId id =
                 dev.dominikbreu.archlens.model.ids.DependencyId.of(from, to);
         for (Dependency d : model.dependencies) {
-            if (id.equals(d.id)) return;
+            if (id.equals(d.id)) {
+                d.origins.add(origin);
+                return;
+            }
         }
         Dependency dep = new Dependency();
         dep.id = id;
@@ -170,6 +180,7 @@ public class DependencyExtractor {
         dep.kind = kind;
         dep.derivedFrom = derived;
         dep.confidence = conf;
+        dep.origins.add(origin);
         model.dependencies.add(dep);
     }
 

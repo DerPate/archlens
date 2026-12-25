@@ -8,6 +8,7 @@ import dev.dominikbreu.archlens.extractor.frontend.CallableDeclaration;
 import dev.dominikbreu.archlens.extractor.frontend.CallableKind;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendDiagnostic;
 import dev.dominikbreu.archlens.extractor.frontend.PropertyDeclaration;
+import dev.dominikbreu.archlens.extractor.frontend.PropertyTrait;
 import dev.dominikbreu.archlens.extractor.frontend.Severity;
 import dev.dominikbreu.archlens.extractor.frontend.SymbolKey;
 import dev.dominikbreu.archlens.extractor.frontend.SymbolKind;
@@ -51,6 +52,7 @@ import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtParameter;
 import org.jetbrains.kotlin.psi.KtPrimaryConstructor;
 import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression;
 import org.jetbrains.kotlin.psi.KtSuperTypeList;
@@ -61,13 +63,14 @@ import org.jetbrains.kotlin.psi.KtTypeReference;
  * session types. Types that cannot be resolved keep the name the source gives them.
  */
 final class DeclarationExtractor {
-    private static final String CONSTRUCTOR = "<init>";
+    static final String CONSTRUCTOR = "<init>";
     private static final ClassId JVM_NAME = ClassId.fromString("kotlin/jvm/JvmName");
     private static final ClassId JVM_STATIC = ClassId.fromString("kotlin/jvm/JvmStatic");
     private static final ClassId JVM_FIELD = ClassId.fromString("kotlin/jvm/JvmField");
 
     private final KaSession session;
     private final KtFile file;
+    private final Declared declared;
     private final String path;
     private final Document document;
     private final TypeNames names;
@@ -77,8 +80,9 @@ final class DeclarationExtractor {
     /** Keys of functions inside code, which may repeat in separate blocks. */
     private final Set<SymbolKey> localKeys = new HashSet<>();
 
-    DeclarationExtractor(KaSession session, KtFile file, String path) {
+    DeclarationExtractor(KaSession session, KtFile file, String path, Declared declared) {
         this.session = session;
+        this.declared = declared;
         this.file = file;
         this.path = path;
         this.document = file.getViewProvider().getDocument();
@@ -143,6 +147,7 @@ final class DeclarationExtractor {
 
     private void members(List<KtDeclaration> declarations, Owner owner) {
         Map<KtDeclaration, SymbolKey> keys = keys(declarations, owner);
+        keys.forEach(declared::add);
         for (KtDeclaration declaration : declarations) {
             switch (declaration) {
                 // An entry's body belongs to an anonymous class; its functions are told apart by its name.
@@ -212,22 +217,24 @@ final class DeclarationExtractor {
 
     private void enumEntry(KtEnumEntry entry, Owner owner) {
         SymbolKey key = SymbolKey.property(owner.name(), entry.getName());
-        facts.properties.add(
-                new PropertyDeclaration(key, List.of(), owner.name(), false, locate(entry.getTextOffset())));
+        declared.add(entry, key);
+        facts.properties.add(new PropertyDeclaration(
+                key, List.of(), owner.name(), false, List.of(PropertyTrait.STORED), locate(entry.getTextOffset())));
         code(entry, key, owner, entry.getName());
     }
 
     private void constructors(KtClassOrObject type, TypeKind kind, Owner owner) {
         SymbolKey primary = SymbolKey.callable(owner.name(), CONSTRUCTOR, null, List.of());
         boolean constructible = kind != TypeKind.INTERFACE && kind != TypeKind.OBJECT && kind != TypeKind.COMPANION;
-        KtPrimaryConstructor declared = type.getPrimaryConstructor();
-        if (declared != null) {
-            primary = constructor(declared, owner);
-            for (KtParameter parameter : declared.getValueParameters()) {
+        KtPrimaryConstructor written = type.getPrimaryConstructor();
+        if (written != null) {
+            primary = constructor(written, owner);
+            for (KtParameter parameter : written.getValueParameters()) {
                 if (parameter.hasValOrVar()) constructorProperty(parameter, owner);
             }
         } else if (constructible && type.getSecondaryConstructors().isEmpty()) {
             // The compiler supplies it, and other code can call it.
+            declared.add(type, primary);
             facts.callables.add(new CallableDeclaration(
                     primary, List.of(), CallableKind.CONSTRUCTOR, null, List.of(), null, locate(type.getTextOffset())));
         }
@@ -241,12 +248,13 @@ final class DeclarationExtractor {
         for (KtDeclaration member : type.getDeclarations()) {
             if (member instanceof KtClassInitializer initializer) code(initializer, primary, owner, CONSTRUCTOR);
         }
-        if (declared != null) code(declared, primary, owner, CONSTRUCTOR);
+        if (written != null) code(written, primary, owner, CONSTRUCTOR);
     }
 
     private SymbolKey constructor(KtConstructor<?> constructor, Owner owner) {
         KaConstructorSymbol symbol = session.getSymbol(constructor);
         SymbolKey key = SymbolKey.callable(owner.name(), CONSTRUCTOR, null, parameterTypes(symbol, constructor, false));
+        declared.add(constructor, key);
         SymbolKey alias = SymbolKey.callable(owner.name(), CONSTRUCTOR, null, jvmParameterTypes(symbol, constructor));
         facts.callables.add(new CallableDeclaration(
                 key,
@@ -263,6 +271,7 @@ final class DeclarationExtractor {
         if (!(session.getSymbol(parameter) instanceof KaValueParameterSymbol symbol)) return;
         KaPropertySymbol property = symbol.getPrimaryConstructorProperty();
         SymbolKey key = SymbolKey.property(owner.name(), parameter.getName());
+        declared.add(parameter, key);
         facts.properties.add(new PropertyDeclaration(
                 key,
                 property == null ? List.of() : propertyAliases(key, property, parameter, owner),
@@ -271,6 +280,7 @@ final class DeclarationExtractor {
                         parameter.getTypeReference(),
                         false),
                 parameter.isMutable(),
+                List.of(PropertyTrait.CONSTRUCTOR, PropertyTrait.STORED),
                 locate(parameter.getTextOffset())));
     }
 
@@ -283,8 +293,23 @@ final class DeclarationExtractor {
                 aliases,
                 names.name(session.getSymbol(property).getReturnType(), property.getTypeReference(), false),
                 property.isVar(),
+                traits(property),
                 locate(property.getTextOffset())));
         code(property, key, owner, property.getName());
+    }
+
+    private List<PropertyTrait> traits(KtProperty property) {
+        List<PropertyTrait> traits = new ArrayList<>();
+        if (property.hasDelegate()) {
+            traits.add(PropertyTrait.DELEGATED);
+        } else if (session.getSymbol(property) instanceof KaPropertySymbol symbol && symbol.getHasBackingField()) {
+            traits.add(PropertyTrait.STORED);
+        }
+        KtPropertyAccessor getter = property.getGetter();
+        KtPropertyAccessor setter = property.getSetter();
+        if (getter != null && getter.hasBody()) traits.add(PropertyTrait.CUSTOM_GETTER);
+        if (setter != null && setter.hasBody()) traits.add(PropertyTrait.CUSTOM_SETTER);
+        return traits;
     }
 
     private void function(KtNamedFunction function, SymbolKey key, Owner owner) {
@@ -353,6 +378,7 @@ final class DeclarationExtractor {
             CallableKind kind,
             SymbolKey enclosing,
             Owner owner) {
+        declared.add(declaration, key);
         KtTypeReference returned = declaration instanceof KtNamedFunction function ? function.getTypeReference() : null;
         facts.callables.add(new CallableDeclaration(
                 key,
@@ -408,22 +434,22 @@ final class DeclarationExtractor {
     private String receiver(KaCallableSymbol symbol, KtCallableDeclaration source, boolean arguments) {
         KaReceiverParameterSymbol receiver = symbol.getReceiverParameter();
         if (receiver == null) return null;
-        return known(names.name(receiver.getReturnType(), source.getReceiverTypeReference(), arguments));
+        return TypeNames.known(names.name(receiver.getReturnType(), source.getReceiverTypeReference(), arguments));
     }
 
     private List<String> parameterTypes(KaFunctionSymbol symbol, KtCallableDeclaration source, boolean arguments) {
         List<String> types = new ArrayList<>();
         for (KaContextParameterSymbol context : symbol.getContextParameters()) {
-            types.add(known(names.name(context.getReturnType(), null, arguments)));
+            types.add(TypeNames.known(names.name(context.getReturnType(), null, arguments)));
         }
         List<KtParameter> written = source.getValueParameters();
         List<KaValueParameterSymbol> parameters = symbol.getValueParameters();
         for (int i = 0; i < parameters.size(); i++) {
             KtTypeReference type = written.get(i).getTypeReference();
-            String name = known(names.name(typeOf(parameters.get(i)), type, arguments));
+            String name = TypeNames.known(names.name(typeOf(parameters.get(i)), type, arguments));
             boolean unresolvedArray =
                     parameters.get(i).isVararg() && names.name(parameters.get(i).getReturnType(), null, false) == null;
-            types.add(unresolvedArray ? "kotlin.Array<" + known(names.written(type)) + ">" : name);
+            types.add(unresolvedArray ? "kotlin.Array<" + TypeNames.known(names.written(type)) + ">" : name);
         }
         return types;
     }
@@ -431,16 +457,16 @@ final class DeclarationExtractor {
     private List<String> jvmParameterTypes(KaFunctionSymbol symbol, KtCallableDeclaration source) {
         List<String> types = new ArrayList<>();
         for (KaContextParameterSymbol context : symbol.getContextParameters()) {
-            types.add(known(names.jvmName(context.getReturnType(), null)));
+            types.add(TypeNames.known(names.jvmName(context.getReturnType(), null)));
         }
         KaReceiverParameterSymbol receiver = symbol.getReceiverParameter();
         if (receiver != null) {
-            types.add(known(names.jvmName(receiver.getReturnType(), source.getReceiverTypeReference())));
+            types.add(TypeNames.known(names.jvmName(receiver.getReturnType(), source.getReceiverTypeReference())));
         }
         List<KtParameter> written = source.getValueParameters();
         List<KaValueParameterSymbol> parameters = symbol.getValueParameters();
         for (int i = 0; i < parameters.size(); i++) {
-            types.add(known(
+            types.add(TypeNames.known(
                     names.jvmName(typeOf(parameters.get(i)), written.get(i).getTypeReference())));
         }
         if (symbol instanceof KaNamedFunctionSymbol named && named.isSuspend()) {
@@ -452,10 +478,6 @@ final class DeclarationExtractor {
     private KaType typeOf(KaValueParameterSymbol parameter) {
         KaType array = parameter.isVararg() ? session.getVarargArrayType(parameter) : null;
         return array != null ? array : parameter.getReturnType();
-    }
-
-    private static String known(String name) {
-        return name == null ? "?" : name;
     }
 
     private static List<String> parameterNames(KaFunctionSymbol symbol) {
@@ -482,13 +504,13 @@ final class DeclarationExtractor {
         KaReceiverParameterSymbol extended = property.getReceiverParameter();
         List<String> receiver = extended == null
                 ? List.of()
-                : List.of(known(names.jvmName(extended.getReturnType(), source.getReceiverTypeReference())));
+                : List.of(TypeNames.known(names.jvmName(extended.getReturnType(), source.getReceiverTypeReference())));
         aliases.add(SymbolKey.callable(
                 owner.jvmName(), session.getJavaGetterName(property).asString(), null, receiver));
         Name setter = session.getJavaSetterName(property);
         if (setter != null) {
             List<String> parameters = new ArrayList<>(receiver);
-            parameters.add(known(names.jvmName(property.getReturnType(), source.getTypeReference())));
+            parameters.add(TypeNames.known(names.jvmName(property.getReturnType(), source.getTypeReference())));
             aliases.add(SymbolKey.callable(owner.jvmName(), setter.asString(), null, parameters));
         }
         return aliases;

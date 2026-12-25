@@ -98,6 +98,7 @@ final class KotlinComponents {
         component.packageName = packageName;
         component.module = app.id;
         component.technology = "kotlin";
+        component.language = "kotlin";
         component.type = GenericJavaExtractor.classify(
                 qualifiedName,
                 type.kind() == TypeKind.FILE

@@ -13,6 +13,7 @@ import java.util.stream.Stream;
  * @param callables callable declarations
  * @param properties property and field declarations
  * @param references uses of other declarations
+ * @param counts how many uses were resolved
  * @param mains keys of the functions the JVM can start; Kotlin only, as Java finds its own
  * @param failedSources paths of the files that could not be processed
  * @param diagnostics problems and limitations
@@ -24,6 +25,7 @@ public record ModuleFacts(
         List<CallableDeclaration> callables,
         List<PropertyDeclaration> properties,
         List<SymbolReference> references,
+        ReferenceCounts counts,
         List<SymbolKey> mains,
         List<String> failedSources,
         List<FrontendDiagnostic> diagnostics) {
@@ -54,6 +56,7 @@ public record ModuleFacts(
                 List.of(),
                 List.of(),
                 List.of(),
+                ReferenceCounts.NONE,
                 List.of(),
                 module.pathsIn(language),
                 List.of(new FrontendDiagnostic(Severity.ERROR, "frontend-failure", reason, null)));

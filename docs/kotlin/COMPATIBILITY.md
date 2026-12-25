@@ -23,7 +23,8 @@ Java entries describe the existing broad capability. M1 captures the exact behav
 | --- | --- | --- |
 | Discovery | Existing | Implemented in M2 |
 | Components and main entrypoints | Existing | Implemented in M6 |
-| Constructor and property dependencies | Existing type dependencies, verify origins | M7 |
+| Constructor and property dependencies | Existing type dependencies, with origins since M7 | Implemented in M7 |
+| Types of supplied libraries | Not recognized | Implemented in M7 |
 | Basic invocation graph | Existing | M8 |
 | Cross-language calls | Planned M8 | M8 |
 | Coverage reporting | Planned M9–M10 | M9–M10 |

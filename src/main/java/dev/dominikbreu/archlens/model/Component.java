@@ -23,6 +23,8 @@ public class Component {
     public AppId module;
     /** Detected technology or framework associated with the component. */
     public String technology;
+    /** Source language: {@code java} or {@code kotlin}. */
+    public String language = "java";
     /** Additional framework or architecture labels discovered during extraction. */
     public List<String> stereotypes = new ArrayList<>();
     /**

@@ -22,6 +22,7 @@ import dev.dominikbreu.archlens.model.Dependency;
 import dev.dominikbreu.archlens.model.DeploymentEntry;
 import dev.dominikbreu.archlens.model.Entrypoint;
 import dev.dominikbreu.archlens.model.ExternalSystem;
+import dev.dominikbreu.archlens.model.ExternalTypeUse;
 import dev.dominikbreu.archlens.model.FieldAccess;
 import dev.dominikbreu.archlens.model.InterfaceEntry;
 import dev.dominikbreu.archlens.model.PersistenceOperation;
@@ -80,6 +81,7 @@ class GraphProjector {
     private static final String REL_STARTS_AT = "STARTS_AT";
 
     private static final String REL_DEPENDS_ON = "DEPENDS_ON";
+    private static final String REL_USES_EXTERNAL_TYPE = "USES_EXTERNAL_TYPE";
     private static final String REL_WRITES_STATE = "WRITES_STATE";
     private static final String REL_READS_STATE = "READS_STATE";
     private static final String REL_STATE_HANDOFF = "STATE_HANDOFF";
@@ -142,6 +144,7 @@ class GraphProjector {
                 dependency.toId.serialize(),
                 REL_DEPENDS_ON,
                 dependencyProperties(dependency)));
+        sourceModel.externalTypeUses.forEach(this::addExternalTypeUse);
         addCallEdges(sourceModel);
         addFieldAccessEdges(sourceModel);
         sourceModel.runtimeFlows.forEach(this::addRuntimeFlowEdges);
@@ -179,6 +182,7 @@ class GraphProjector {
         set(vertex, "simpleName", component.name);
         set(vertex, "module", component.module != null ? component.module.serialize() : null);
         set(vertex, TECHNOLOGY, component.technology);
+        set(vertex, "language", component.language);
         set(vertex, "stereotypes", String.join(",", component.stereotypes));
         setSource(vertex, component.source);
     }
@@ -250,6 +254,20 @@ class GraphProjector {
         setLower(vertex, "externalSystemKind", externalSystem.kind);
         set(vertex, TECHNOLOGY, externalSystem.technology);
         setSource(vertex, externalSystem.source);
+    }
+
+    /** Projects a library type as an {@code ExternalType} vertex and links the component using it. */
+    private void addExternalTypeUse(ExternalTypeUse use) {
+        String name = use.type.substring(use.type.lastIndexOf('.') + 1).replace('$', '.');
+        Vertex vertex = addVertex("external-type:" + use.type, "ExternalType", name);
+        set(vertex, "kind", "externalType");
+        set(vertex, "qualifiedName", use.type);
+        set(vertex, "packageName", packageName(use.type));
+        addEdge(
+                use.componentId.serialize(),
+                "external-type:" + use.type,
+                REL_USES_EXTERNAL_TYPE,
+                Map.of("kind", "external-type", "origins", String.join(",", use.origins), CONFIDENCE, 1.0));
     }
 
     /** Projects a configuration property as a {@code ConfigProperty} vertex. */
@@ -968,6 +986,7 @@ class GraphProjector {
         properties.put("dependencyKind", Objects.toString(dependency.kind, ""));
         properties.put(DERIVED_FROM, Objects.toString(dependency.derivedFrom, ""));
         properties.put(CONFIDENCE, dependency.confidence);
+        if (!dependency.origins.isEmpty()) properties.put("origins", String.join(",", dependency.origins));
         properties.put("isRuntimeRelevant", isRuntimeRelevant(dependency));
         properties.put("isCondensable", isCondensable(dependency));
         properties.put("weight", dependency.confidence);
@@ -1217,6 +1236,7 @@ class GraphProjector {
                                 REL_STARTS_AT,
                                 "CALLS",
                                 REL_DEPENDS_ON,
+                                REL_USES_EXTERNAL_TYPE,
                                 "VISITS",
                                 "ORIGINATES",
                                 "REACHES",
@@ -1366,7 +1386,9 @@ class GraphProjector {
                 || kind.contains("method")
                 || kind.contains("event")
                 || kind.contains("client")
-                || kind.contains("message");
+                || kind.contains("message")
+                || dependency.origins.contains("call")
+                || dependency.origins.contains("construction");
     }
 
     /** Returns true if either endpoint of a dependency is a utility-like component, making the edge a candidate for condensing in views that hide low-signal dependencies. */

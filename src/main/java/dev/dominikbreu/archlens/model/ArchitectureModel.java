@@ -23,6 +23,10 @@ public class ArchitectureModel {
     public List<InterfaceEntry> interfaces = new ArrayList<>();
     /** Directed component dependencies extracted from source evidence. */
     public List<Dependency> dependencies = new ArrayList<>();
+    /** Uses of types that a supplied library declares. */
+    @JsonProperty("external_type_uses")
+    public List<ExternalTypeUse> externalTypeUses = new ArrayList<>();
+
     /** Persisted runtime flow paths inferred from entrypoints and dependency evidence. */
     @JsonProperty("runtime_flows")
     public List<RuntimeFlow> runtimeFlows = new ArrayList<>();

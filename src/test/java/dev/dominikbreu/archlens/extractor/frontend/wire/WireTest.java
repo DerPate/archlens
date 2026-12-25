@@ -11,7 +11,10 @@ import dev.dominikbreu.archlens.extractor.frontend.FrontendSettings;
 import dev.dominikbreu.archlens.extractor.frontend.Language;
 import dev.dominikbreu.archlens.extractor.frontend.ModuleFacts;
 import dev.dominikbreu.archlens.extractor.frontend.PropertyDeclaration;
+import dev.dominikbreu.archlens.extractor.frontend.PropertyTrait;
+import dev.dominikbreu.archlens.extractor.frontend.ReferenceCounts;
 import dev.dominikbreu.archlens.extractor.frontend.ReferenceKind;
+import dev.dominikbreu.archlens.extractor.frontend.ResolutionStatus;
 import dev.dominikbreu.archlens.extractor.frontend.Severity;
 import dev.dominikbreu.archlens.extractor.frontend.SourceFile;
 import dev.dominikbreu.archlens.extractor.frontend.SymbolKey;
@@ -46,8 +49,16 @@ class WireTest {
                     List.of("it"),
                     null,
                     at(2))),
-            List.of(new PropertyDeclaration(SymbolKey.property("p.T", "x"), List.of(), "kotlin.Int", true, at(3))),
-            List.of(new SymbolReference(KEY, ReferenceKind.CALL, null, "missing()", at(4))),
+            List.of(new PropertyDeclaration(
+                    SymbolKey.property("p.T", "x"),
+                    List.of(),
+                    "kotlin.Int",
+                    true,
+                    List.of(PropertyTrait.DELEGATED),
+                    at(3))),
+            List.of(new SymbolReference(
+                    KEY, ReferenceKind.CALL, null, ResolutionStatus.AMBIGUOUS, true, "missing()", at(4))),
+            new ReferenceCounts(1, 2, 3, 4),
             List.of(KEY),
             List.of("Broken.kt"),
             List.of(new FrontendDiagnostic(Severity.WARNING, "syntax", "odd", null)));

@@ -19,7 +19,7 @@ Isolate frontend failures by module. If one Kotlin module fails, retain valid re
 
 ## Start here
 
-**[Continue with M7 in the implementation plan](kotlin/IMPLEMENTATION_PLAN.md).** M1 froze Java behavior and performance. M2 discovers production Kotlin files and keeps them away from Spoon. M3 defines the contract both frontends will share. M4 distinguishes overloads throughout the graph. M5 resolves Java through shared declarations. M6 ships the worker and extracts Kotlin components and main functions. M0 established feasibility with the [isolated probe](../experiments/kotlin-m0/README.md). The selected design uses [one standby JVM per server](kotlin/ARCHITECTURE.md#standby-kotlin-jvm). Kotlin dependencies and calls follow in M7 and M8.
+**[Continue with M8 in the implementation plan](kotlin/IMPLEMENTATION_PLAN.md).** M1 froze Java behavior and performance. M2 discovers production Kotlin files and keeps them away from Spoon. M3 defines the contract both frontends will share. M4 distinguishes overloads throughout the graph. M5 resolves Java through shared declarations. M6 ships the worker and extracts Kotlin components and main functions. M7 adds Kotlin dependencies and proven library types. M0 established feasibility with the [isolated probe](../experiments/kotlin-m0/README.md). The selected design uses [one standby JVM per server](kotlin/ARCHITECTURE.md#standby-kotlin-jvm). Kotlin calls follow in M8.
 
 The [worker benchmarks](kotlin/ACCEPTANCE.md#standby-worker-comparison) measure extraction only. Keep MQTT Discover read-only. Use the independent fixtures for automated regression tests.
 

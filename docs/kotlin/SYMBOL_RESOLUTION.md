@@ -26,3 +26,13 @@ Use a shared callable identity for Java and Kotlin that distinguishes overloads,
 Follow [source-level callable identity](../adr/0004-source-callable-identity.md). Test distinct declarations with identical simple names in different modules, packages and owners. Preserve overload signatures through graph serialization and caller queries. An alias collision must never select the first registered declaration. Reordering source discovery must leave results unchanged.
 
 Keep a call site's location separate from the target identity. Two calls to the same overload at different locations supply distinct evidence. When an interface method resolves but its implementation is unknown, record the interface call without inventing a concrete dispatch edge.
+
+## Reference extraction
+
+Implemented in M7. The worker reads a project's files twice: first it records every declaration, then what each one uses, so that a target gets the name it was declared with. Each use has a [kind](../../src/main/java/dev/dominikbreu/archlens/extractor/frontend/ReferenceKind.java) and a status.
+
+- The compiler's answer is `RESOLVED`. A call that does not fit its only candidate is `INFERRED`, and one with several candidates is `AMBIGUOUS` and names no target. An unknown type keeps its imported name.
+- Initializers, `init` blocks and superclass arguments belong to the constructors that run them. Accessor bodies belong to the property.
+- A lambda passed to an inline function runs in place and belongs to the function around it. Any other lambda is a callable of its own without a call to it, because registering it does not run it. `noinline` and `crossinline` parameters count as registration.
+- Uses of the JDK and the Kotlin standard library are counted but not reported one by one.
+- A property that only computes its value has no `STORED` trait. Property traits are extraction facts and are not part of the graph.

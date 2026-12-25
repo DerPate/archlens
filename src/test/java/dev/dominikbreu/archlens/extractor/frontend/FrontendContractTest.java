@@ -59,10 +59,26 @@ class FrontendContractTest {
                         List.of(SymbolKey.callable("app.Record", "getText", null, List.of())),
                         "kotlin.String",
                         false,
+                        List.of(PropertyTrait.STORED),
                         at("R.kt", 4))),
                 List.of(
-                        new SymbolReference(function, ReferenceKind.READ, property, "text", at("L.kt", 6)),
-                        new SymbolReference(function, ReferenceKind.CALL, null, "missing()", at("L.kt", 7))),
+                        new SymbolReference(
+                                function,
+                                ReferenceKind.READ,
+                                property,
+                                ResolutionStatus.RESOLVED,
+                                true,
+                                "text",
+                                at("L.kt", 6)),
+                        new SymbolReference(
+                                function,
+                                ReferenceKind.CALL,
+                                null,
+                                ResolutionStatus.UNRESOLVED,
+                                false,
+                                "missing()",
+                                at("L.kt", 7))),
+                new ReferenceCounts(1, 2, 3, 4),
                 List.of(function),
                 List.of("Broken.kt"),
                 List.of(new FrontendDiagnostic(Severity.ERROR, "syntax", "Unexpected token", at("Broken.kt", 1))));

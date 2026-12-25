@@ -8,7 +8,9 @@ import dev.dominikbreu.archlens.extractor.frontend.FrontendModule;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendSettings;
 import dev.dominikbreu.archlens.extractor.frontend.Language;
 import dev.dominikbreu.archlens.extractor.frontend.ModuleFacts;
+import dev.dominikbreu.archlens.extractor.frontend.ReferenceCounts;
 import dev.dominikbreu.archlens.extractor.frontend.Resolution;
+import dev.dominikbreu.archlens.extractor.frontend.ResolutionStatus;
 import dev.dominikbreu.archlens.extractor.frontend.SymbolKey;
 import dev.dominikbreu.archlens.extractor.frontend.SymbolRegistry;
 import dev.dominikbreu.archlens.extractor.sourcefacts.SourceLocation;
@@ -48,6 +50,7 @@ class CallableIdentityGraphTest {
                 List.of(declaration(PLAIN, FACADE), declaration(EXTENSION), declaration(CONSTRUCTOR)),
                 List.of(),
                 List.of(),
+                ReferenceCounts.NONE,
                 List.of(),
                 List.of(),
                 List.of());
@@ -82,7 +85,7 @@ class CallableIdentityGraphTest {
 
     private static CallableId identity(SymbolRegistry registry, SymbolKey name) {
         Resolution resolution = registry.resolve("work/shop", name);
-        assertThat(resolution.status()).isEqualTo(Resolution.Status.RESOLVED);
+        assertThat(resolution.status()).isEqualTo(ResolutionStatus.RESOLVED);
         return resolution.candidates().getFirst().callable("shop");
     }
 

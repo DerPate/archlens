@@ -283,6 +283,7 @@ public class UseCaseDetector {
     private Map<ComponentId, List<ComponentId>> buildDepAdj(List<Dependency> deps) {
         Map<ComponentId, List<ComponentId>> adj = new HashMap<>();
         for (Dependency d : deps) {
+            if (!d.mayExecute) continue;
             adj.computeIfAbsent(d.fromId, k -> new ArrayList<>()).add(d.toId);
         }
         return adj;

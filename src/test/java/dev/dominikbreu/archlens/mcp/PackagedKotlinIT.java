@@ -142,6 +142,40 @@ class PackagedKotlinIT {
     }
 
     @Test
+    void aMissingLibraryCostsOnlyItsOwnTypes() throws Exception {
+        Path source = temp.resolve("coroutines/kotlinx/coroutines/CoroutineScope.java");
+        Files.createDirectories(source.getParent());
+        Files.writeString(source, "package kotlinx.coroutines; public interface CoroutineScope {}");
+        assertThat(ToolProvider.getSystemJavaCompiler().run(null, null, null, source.toString()))
+                .isZero();
+        Path app = temp.resolve("app");
+        write(app, "src/main/kotlin/p/ConnectionManager.kt", "package p\nclass ConnectionManager");
+        write(app, "src/main/kotlin/p/SubscriptionManager.kt", """
+                package p
+
+                import kotlinx.coroutines.CoroutineScope
+
+                class SubscriptionManager(
+                    private val connections: ConnectionManager,
+                    private val scope: CoroutineScope,
+                ) {
+                    companion object { val NONE: SubscriptionManager? = null }
+                }
+                """);
+
+        try (Server server = new Server()) {
+            server.index(app);
+            assertThat(server.dependencies("p.SubscriptionManager"))
+                    .contains("ConnectionManager")
+                    .doesNotContain("CoroutineScope");
+            server.index(List.of(temp.resolve("coroutines").toString()), app);
+            assertThat(server.dependencies("p.SubscriptionManager"))
+                    .contains("ConnectionManager", "[EXTERNAL_TYPE] kotlinx.coroutines.CoroutineScope");
+            assertThat(server.components()).containsExactly("p.ConnectionManager:2", "p.SubscriptionManager:5");
+        }
+    }
+
+    @Test
     void aKilledWorkerIsReplaced() throws Exception {
         Path a = temp.resolve("a");
         write(a, "src/main/kotlin/p/A.kt", "package p\nclass A");

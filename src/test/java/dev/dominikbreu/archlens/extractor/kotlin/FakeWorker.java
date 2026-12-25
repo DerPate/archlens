@@ -2,6 +2,7 @@ package dev.dominikbreu.archlens.extractor.kotlin;
 
 import dev.dominikbreu.archlens.extractor.frontend.Language;
 import dev.dominikbreu.archlens.extractor.frontend.ModuleFacts;
+import dev.dominikbreu.archlens.extractor.frontend.ReferenceCounts;
 import dev.dominikbreu.archlens.extractor.frontend.wire.Frame;
 import dev.dominikbreu.archlens.extractor.frontend.wire.FrameChannel;
 import dev.dominikbreu.archlens.extractor.frontend.wire.Job;
@@ -66,7 +67,16 @@ final class FakeWorker {
 
     private static void facts(FrameChannel channel, long job, String module) throws IOException {
         ModuleFacts facts = new ModuleFacts(
-                module, Language.KOTLIN, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+                module,
+                Language.KOTLIN,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                ReferenceCounts.NONE,
+                List.of(),
+                List.of(),
+                List.of());
         channel.write(new Frame(Frame.Type.FACTS, job, RecordCodec.encode(facts)));
     }
 }

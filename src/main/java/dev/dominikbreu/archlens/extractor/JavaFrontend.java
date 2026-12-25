@@ -7,6 +7,8 @@ import dev.dominikbreu.archlens.extractor.frontend.Language;
 import dev.dominikbreu.archlens.extractor.frontend.LanguageFrontend;
 import dev.dominikbreu.archlens.extractor.frontend.ModuleFacts;
 import dev.dominikbreu.archlens.extractor.frontend.PropertyDeclaration;
+import dev.dominikbreu.archlens.extractor.frontend.PropertyTrait;
+import dev.dominikbreu.archlens.extractor.frontend.ReferenceCounts;
 import dev.dominikbreu.archlens.extractor.frontend.SymbolKey;
 import dev.dominikbreu.archlens.extractor.frontend.TypeDeclaration;
 import dev.dominikbreu.archlens.extractor.frontend.TypeKind;
@@ -100,11 +102,21 @@ final class JavaFrontend implements LanguageFrontend {
                         List.of(),
                         JavaCallables.erased(field.getType()),
                         !field.isFinal(),
+                        List.of(PropertyTrait.STORED),
                         location(field, type, root)));
             }
         }
         return new ModuleFacts(
-                module.id(), Language.JAVA, types, callables, properties, List.of(), List.of(), List.of(), List.of());
+                module.id(),
+                Language.JAVA,
+                types,
+                callables,
+                properties,
+                List.of(),
+                ReferenceCounts.NONE,
+                List.of(),
+                List.of(),
+                List.of());
     }
 
     /** Adds a type and the named types nested in it. */

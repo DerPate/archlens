@@ -80,7 +80,7 @@ public final class SymbolRegistry implements AutoCloseable {
         List<Symbol> candidates = visible(module, symbols.getOrDefault(name, List.of()));
         if (candidates.isEmpty()) return Resolution.UNRESOLVED;
         return new Resolution(
-                candidates.size() == 1 ? Resolution.Status.RESOLVED : Resolution.Status.AMBIGUOUS, candidates);
+                candidates.size() == 1 ? ResolutionStatus.RESOLVED : ResolutionStatus.AMBIGUOUS, candidates);
     }
 
     /**

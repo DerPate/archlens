@@ -8,20 +8,10 @@ import java.util.List;
  * @param status whether the name identifies a declaration
  * @param candidates the declaration if resolved, all plausible ones if ambiguous, in a stable order
  */
-public record Resolution(Status status, List<Symbol> candidates) {
+public record Resolution(ResolutionStatus status, List<Symbol> candidates) {
 
     /** Result for a name no visible module declares. */
-    public static final Resolution UNRESOLVED = new Resolution(Status.UNRESOLVED, List.of());
-
-    /** How far a lookup got. */
-    public enum Status {
-        /** Exactly one declaration has the name. */
-        RESOLVED,
-        /** Several declarations have the name. */
-        AMBIGUOUS,
-        /** No declaration has the name. */
-        UNRESOLVED
-    }
+    public static final Resolution UNRESOLVED = new Resolution(ResolutionStatus.UNRESOLVED, List.of());
 
     /** Copies the candidates. */
     public Resolution {

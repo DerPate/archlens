@@ -40,6 +40,20 @@ final class TypeNames {
         }
     }
 
+    /** Names a type that may be unknown. */
+    static String known(String name) {
+        return name == null ? "?" : name;
+    }
+
+    /** Returns the class a type stands for, or the type itself if there is none. */
+    KaType classOf(KaType type) {
+        return switch (type) {
+            case KaFlexibleType flexible -> classOf(flexible.getLowerBound());
+            case KaDefinitelyNotNullType definite -> classOf(definite.getOriginal());
+            default -> type;
+        };
+    }
+
     /** Names a class with {@code $} between nested classes, as the JVM and the Java frontend do. */
     static String of(ClassId id) {
         String nested = id.getRelativeClassName().asString().replace('.', '$');

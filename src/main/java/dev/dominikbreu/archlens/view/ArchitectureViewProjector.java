@@ -4,6 +4,7 @@ import dev.dominikbreu.archlens.cache.GraphQuery;
 import dev.dominikbreu.archlens.model.ids.GraphNodeId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,33 +31,51 @@ public final class ArchitectureViewProjector {
      */
     public ArchitectureViewProjection projectComponentView(
             GraphQuery graph, String scopeId, String title, int maxNodes) {
+        return projectComponentView(graph, scopeId, title, maxNodes, false);
+    }
+
+    /**
+     * Projects a component view for the given scope.
+     *
+     * @param graph the architecture graph to project from
+     * @param scopeId the application or module id to restrict the view to (blank for global)
+     * @param title the title for the resulting view
+     * @param maxNodes the maximum number of components to include
+     * @param externalTypes whether to add the library types that the components use
+     * @return the projected component view
+     */
+    public ArchitectureViewProjection projectComponentView(
+            GraphQuery graph, String scopeId, String title, int maxNodes, boolean externalTypes) {
 
         Set<String> scopeIds = resolveScope(graph, scopeId);
 
-        List<ArchitectureViewProjection.Node> nodes = graph.findNodes("Component", null, Map.of(), 0).stream()
-                .filter(node ->
-                        scopeIds.isEmpty() || scopeIds.contains(node.id().serialize()))
-                .sorted(componentPriority())
-                .limit(Math.max(1, maxNodes))
-                .map(node -> new ArchitectureViewProjection.Node(
-                        node.id().serialize(),
-                        String.valueOf(
-                                node.properties().getOrDefault("name", node.id().serialize())),
-                        "component",
-                        node.properties()))
-                .toList();
+        List<ArchitectureViewProjection.Node> nodes =
+                new ArrayList<>(graph.findNodes("Component", null, Map.of(), 0).stream()
+                        .filter(node -> scopeIds.isEmpty()
+                                || scopeIds.contains(node.id().serialize()))
+                        .sorted(componentPriority())
+                        .limit(Math.max(1, maxNodes))
+                        .map(node -> new ArchitectureViewProjection.Node(
+                                node.id().serialize(),
+                                String.valueOf(node.properties()
+                                        .getOrDefault("name", node.id().serialize())),
+                                "component",
+                                node.properties()))
+                        .toList());
 
         Set<GraphNodeId> selectedIds =
                 nodes.stream().map(node -> GraphNodeId.of(node.id())).collect(Collectors.toSet());
 
-        List<ArchitectureViewProjection.Edge> edges = graph.findEdgesBetween(selectedIds, VIEW_RELATIONSHIPS).stream()
-                .filter(edge -> !edge.fromId().equals(edge.toId()))
-                .map(edge -> new ArchitectureViewProjection.Edge(
-                        edge.fromId().serialize(),
-                        edge.toId().serialize(),
-                        edge.label(),
-                        relationshipTitle(edge.label(), edge.properties())))
-                .toList();
+        List<ArchitectureViewProjection.Edge> edges =
+                new ArrayList<>(graph.findEdgesBetween(selectedIds, VIEW_RELATIONSHIPS).stream()
+                        .filter(edge -> !edge.fromId().equals(edge.toId()))
+                        .map(edge -> new ArchitectureViewProjection.Edge(
+                                edge.fromId().serialize(),
+                                edge.toId().serialize(),
+                                edge.label(),
+                                relationshipTitle(edge.label(), edge.properties())))
+                        .toList());
+        if (externalTypes) addExternalTypes(graph, selectedIds, nodes, edges);
 
         List<String> warnings = new ArrayList<>();
         if (edges.isEmpty()) {
@@ -64,6 +83,23 @@ public final class ArchitectureViewProjector {
         }
 
         return new ArchitectureViewProjection(ArchitectureViewKind.COMPONENT, title, scopeId, nodes, edges, warnings);
+    }
+
+    private static void addExternalTypes(
+            GraphQuery graph,
+            Set<GraphNodeId> components,
+            List<ArchitectureViewProjection.Node> nodes,
+            List<ArchitectureViewProjection.Edge> edges) {
+        Set<GraphNodeId> added = new HashSet<>();
+        for (GraphQuery.GraphEdge use : graph.externalTypeEdges(components)) {
+            if (added.add(use.toId())) {
+                GraphQuery.GraphNode type = graph.node(use.toId());
+                nodes.add(new ArchitectureViewProjection.Node(
+                        type.id().serialize(), type.name(), "library", type.properties()));
+            }
+            edges.add(new ArchitectureViewProjection.Edge(
+                    use.fromId().serialize(), use.toId().serialize(), use.label(), "library type"));
+        }
     }
 
     // Resolves component IDs belonging to this scope via OWNS edges from the app node.

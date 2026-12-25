@@ -283,7 +283,11 @@ public class McpServer {
                                 "Component ID — the fully-qualified class name, e.g. com.example.UserService")
                         .opt("name", TYPE_STRING, "Component simple name (partial match)")
                         .opt("depth", TYPE_INTEGER, "Traversal depth (default 1, max 5)")
-                        .opt("condensed", "boolean", "Remove UTILITY/UNKNOWN intermediaries (default true)"),
+                        .opt("condensed", "boolean", "Remove UTILITY/UNKNOWN intermediaries (default true)")
+                        .opt(
+                                "includeExternal",
+                                "boolean",
+                                "Also list types of supplied libraries that the components use (default true)"),
                 "dependencies",
                 edgeItemSchema(),
                 dependenciesTool::execute));
@@ -347,7 +351,11 @@ public class McpServer {
                 "Render a focused Mermaid dependency diagram for one component.",
                 schema().opt("componentId", TYPE_STRING, "Component ID")
                         .opt("name", TYPE_STRING, "Component simple name or partial qualified name")
-                        .opt("depth", TYPE_INTEGER, "Traversal depth (default 2)"),
+                        .opt("depth", TYPE_INTEGER, "Traversal depth (default 2)")
+                        .opt(
+                                "includeExternalTypes",
+                                "boolean",
+                                "Show types of supplied libraries that the components use (default false)"),
                 diagramOutput(),
                 dependencyDiagramTool::execute));
 
@@ -411,7 +419,7 @@ public class McpServer {
                         .opt(
                                 "label",
                                 TYPE_STRING,
-                                "Node label for find_nodes: Application | Component | Entrypoint | Interface | Container | Deployment | ExternalSystem | PersistenceUnit | DataSource | PersistenceOperation | TransactionBoundary | RuntimeFlow | RuntimeFlowStep | DataFlowPath | DataFlowSink | PipelineChain")
+                                "Node label for find_nodes: Application | Component | Entrypoint | Interface | Container | Deployment | ExternalSystem | ExternalType | PersistenceUnit | DataSource | PersistenceOperation | TransactionBoundary | RuntimeFlow | RuntimeFlowStep | DataFlowPath | DataFlowSink | PipelineChain")
                         .opt("query", TYPE_STRING, "Free-text node search")
                         .opt(
                                 "filters",
@@ -641,7 +649,11 @@ public class McpServer {
                 "Render a projection-first architecture view from the indexed graph. Start with view=component for C4-style component views. Prioritizes workflow-relevant components over utility fan-in noise.",
                 schema().opt("app", TYPE_STRING, APP_NAME_OR_ID)
                         .opt("view", TYPE_STRING, "View kind: component")
-                        .opt(MAX_NODES, TYPE_INTEGER, "Maximum component nodes to include (default 18)"),
+                        .opt(MAX_NODES, TYPE_INTEGER, "Maximum component nodes to include (default 18)")
+                        .opt(
+                                "includeExternalTypes",
+                                "boolean",
+                                "Show types of supplied libraries that the components use (default false)"),
                 diagramOutput(),
                 renderArchitectureViewTool::call));
 

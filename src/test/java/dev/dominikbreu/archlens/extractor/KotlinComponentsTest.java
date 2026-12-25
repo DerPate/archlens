@@ -10,6 +10,7 @@ import dev.dominikbreu.archlens.extractor.frontend.FrontendModule;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendSettings;
 import dev.dominikbreu.archlens.extractor.frontend.Language;
 import dev.dominikbreu.archlens.extractor.frontend.ModuleFacts;
+import dev.dominikbreu.archlens.extractor.frontend.ReferenceCounts;
 import dev.dominikbreu.archlens.extractor.frontend.SymbolKey;
 import dev.dominikbreu.archlens.extractor.frontend.SymbolRegistry;
 import dev.dominikbreu.archlens.extractor.frontend.TypeDeclaration;
@@ -129,6 +130,7 @@ class KotlinComponentsTest {
                 List.of(main(MAIN, 3), main(TOOL, 9)),
                 List.of(),
                 List.of(),
+                ReferenceCounts.NONE,
                 List.of(MAIN, TOOL),
                 List.of(),
                 List.of());

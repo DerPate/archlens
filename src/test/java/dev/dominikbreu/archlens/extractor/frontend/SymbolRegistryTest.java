@@ -20,7 +20,7 @@ class SymbolRegistryTest {
                 List.of(facts("m", Language.KOTLIN, List.of(method(source, "Log.kt", 3, facade)), List.of())));
 
         Resolution bySource = registry.resolve("m", source);
-        assertThat(bySource.status()).isEqualTo(Resolution.Status.RESOLVED);
+        assertThat(bySource.status()).isEqualTo(ResolutionStatus.RESOLVED);
         assertThat(registry.resolve("m", facade)).isEqualTo(bySource);
         assertThat(bySource.candidates()).singleElement().satisfies(symbol -> {
             assertThat(symbol.key()).isEqualTo(source);
@@ -43,7 +43,7 @@ class SymbolRegistryTest {
         Resolution backward = SymbolRegistry.of(modules, List.of(facts("m", Language.KOTLIN, List.of(b, a), List.of())))
                 .resolve("m", facade);
 
-        assertThat(forward.status()).isEqualTo(Resolution.Status.AMBIGUOUS);
+        assertThat(forward.status()).isEqualTo(ResolutionStatus.AMBIGUOUS);
         assertThat(forward.candidates()).extracting(Symbol::key).containsExactly(first, second);
         assertThat(backward).isEqualTo(forward);
     }
@@ -86,7 +86,7 @@ class SymbolRegistryTest {
             assertThat(registry.resolve("a", SAVE).candidates())
                     .extracting(Symbol::module)
                     .containsExactly("a");
-            assertThat(registry.resolve("usesBoth", SAVE).status()).isEqualTo(Resolution.Status.AMBIGUOUS);
+            assertThat(registry.resolve("usesBoth", SAVE).status()).isEqualTo(ResolutionStatus.AMBIGUOUS);
             assertThat(registry.resolve("usesBoth", SAVE).candidates())
                     .extracting(Symbol::module)
                     .containsExactly("a", "b");

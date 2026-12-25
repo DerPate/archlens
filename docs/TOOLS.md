@@ -100,8 +100,8 @@ with the first workspace containing such sources, serves later calls and ends af
 or with the server. Java-only workspaces never start it. If it fails, Java results are kept and the
 summary contains a line starting with `Warning:`.
 
-From Kotlin sources ArchLens extracts components and main functions. Dependencies between Kotlin
-types, calls and data flow are not extracted yet.
+From Kotlin sources ArchLens extracts components, main functions and dependencies. Calls and data
+flow are not extracted yet. Types of libraries are only recognized if `classpath` supplies them.
 
 ---
 
@@ -232,6 +232,14 @@ Arguments:
 - `name` string, optional. Partial component simple-name match.
 - `depth` integer, optional. Traversal depth, default `1`, maximum `5`.
 - `condensed` boolean, optional. Remove utility or unknown intermediaries, default `true`.
+- `includeExternal` boolean, optional. Also list the types of supplied libraries that the components
+  use, default `true`. Such entries are `USES_EXTERNAL_TYPE` edges to an `ExternalType` node, not to
+  a component. Only Kotlin sources indexed with a `classpath` have them.
+
+Each entry has `origins`, the ways in which the component uses the target: `property-type`,
+`constructor-parameter`, `parameter-type`, `return-type`, `supertype`, `type-use`, `construction`,
+`call`, `read`, `write` and `callable-reference`. Java reports the property, parameter and return
+types only. No origin but `call` and `construction` says that code of the target runs.
 
 Example:
 
@@ -775,6 +783,8 @@ Arguments:
 - `componentId` string, optional. Component ID.
 - `name` string, optional. Component simple name or partial qualified-name match.
 - `depth` integer, optional. Default `2`.
+- `includeExternalTypes` boolean, optional. Show the types of supplied libraries that the components
+  use. Default `false`.
 
 Example:
 
@@ -870,6 +880,9 @@ Useful graph properties include:
   `query_architecture_graph`, but public graph exports omit them from
   `snapshot.nodes` because they are synthetic grouping hints.
 - ExternalSystem nodes: `externalSystemKind`, `technology`.
+- ExternalType nodes (label `ExternalType`): types a supplied library declares, found by the Kotlin
+  analysis. Properties: `qualifiedName`, `packageName`. A name that no library proves never becomes
+  one.
 - ConfigProperty nodes (label `ConfigProperty`): non-secret configuration properties read from
   `application.properties`/`.yaml`/`.yml`. Properties: `key`, `value` (absent when the key looks
   secret-like — `password`, `username`, `credential`, `secret`, `token`, `apikey`, `api-key`,
@@ -961,7 +974,12 @@ Edge labels:
 - `HAS_TRANSACTION_BOUNDARY` — Component → TransactionBoundary
 - `GOVERNS_OPERATION` — TransactionBoundary → PersistenceOperation for the same method signature
 - `USES_TRANSACTION_POLICY` — Entrypoint → effective TransactionBoundary
-- `DEPENDS_ON` — Component → Component (or Component → ExternalSystem)
+- `DEPENDS_ON` — Component → Component (or Component → ExternalSystem). `origins` lists how the
+  source uses the target; see `get_component_dependencies`. For Kotlin, `derivedFrom` is
+  `kotlin-analysis` if the compiler identified the target, `kotlin-inferred` if its only candidate
+  does not fit completely, and `name-match` if another indexed project merely has a component of the
+  imported name.
+- `USES_EXTERNAL_TYPE` — Component → ExternalType, with `origins`
 - `CALLS` — Component → Component method-call evidence from source invocations.
   Properties include `fromMethod`, `toMethod`, `callKind`, `receiverEvidence`,
   `receiverLocalName`, `receiverConfidence`, `receiverExpansionCapped`,
@@ -1389,6 +1407,8 @@ Arguments:
 - `app` string, optional. Application name or id.
 - `view` string, optional. View kind. Currently `component`.
 - `maxNodes` integer, optional. Maximum selected component nodes. Default `18`.
+- `includeExternalTypes` boolean, optional. Add the types of supplied libraries that the selected
+  components use. Default `false`.
 
 Use this before asking an agent to manually create C4-style diagrams. The view
 prioritizes `workflowRelevant`, `businessRelevant`, `workflowBridgeScore`,

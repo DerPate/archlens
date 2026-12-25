@@ -27,7 +27,7 @@ public final class RenderArchitectureViewTool {
     /**
      * Executes the tool with the given arguments.
      *
-     * @param args the tool arguments ({@code view}, {@code app}, {@code maxNodes}, {@code scopeId})
+     * @param args the tool arguments ({@code view}, {@code app}, {@code maxNodes}, {@code includeExternalTypes})
      * @return the rendered Mermaid diagram text (or an error message), plus a {diagramType} marker
      */
     public ToolResult call(Map<String, Object> args) {
@@ -44,7 +44,8 @@ public final class RenderArchitectureViewTool {
             GraphQuery.ApplicationNode app = resolveApp(graph, ToolArgs.getString(args, "app", ""));
             String scopeId = app != null ? app.id().value() : "";
             String title = (app != null && app.name() != null ? app.name() : "Workspace") + " - Component View";
-            String diagram = renderer.render(projector.projectComponentView(graph, scopeId, title, maxNodes));
+            String diagram = renderer.render(projector.projectComponentView(
+                    graph, scopeId, title, maxNodes, ToolArgs.getBool(args, "includeExternalTypes", false)));
             return new ToolResult(diagram, Map.of("diagramType", "mermaid"));
         } catch (Exception e) {
             return ToolResult.error("Error rendering architecture view: " + e.getMessage());

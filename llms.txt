@@ -169,8 +169,11 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   or `../` modules are missing from the result, pass their directories as additional paths.
 - Kotlin: every named type and every file with top-level functions or properties is a component
   (technology `kotlin`; id `pkg.Outer$Inner`, or `pkg.File.kt` for a file). Main functions are
-  entrypoints. Kotlin dependencies, calls and data flow are not extracted yet, so their absence proves
-  nothing. A `Warning:` line in the `index_workspace` text means Kotlin files are missing.
+  entrypoints. `DEPENDS_ON` edges carry `origins` (how the target is used); only `call` and
+  `construction` mean that it runs. Kotlin calls and data flow are not extracted yet, so their absence
+  proves nothing. Component nodes have `language` (`java`/`kotlin`). A `Warning:` line in the `index_workspace` text means Kotlin files are missing.
+- `ExternalType` nodes, linked by `USES_EXTERNAL_TYPE`, are types of libraries passed as `classpath`.
+  They are not workspace components and appear in diagrams only with `includeExternalTypes: true`.
 - `primary: true` on a `MAIN_METHOD` entrypoint marks the one the build starts.
 - `index_workspace` returns `workspaceId`; every query tool accepts it optionally (default: the
   workspace indexed last in this working directory). Pass it when tasks share a server.
@@ -187,9 +190,9 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   in `mcp/tools/` or `renderer/`. Only `model/ids/` value types are permitted as query
   parameters. `IndexWorkspaceTool` projects the model into the graph via `GraphProjector`
   then persists it as GraphSON; no JSON model file is written.
-- `GraphQuery.GraphNode` is a sealed interface with 21 typed per-label records:
+- `GraphQuery.GraphNode` is a sealed interface with 22 typed per-label records:
   `ComponentNode`, `EntrypointNode`, `ApplicationNode`, `InterfaceNode`, `ContainerNode`,
-  `DeploymentNode`, `ExternalSystemNode`, `PersistenceUnitNode`, `DataSourceNode`,
+  `DeploymentNode`, `ExternalSystemNode`, `ExternalTypeNode`, `PersistenceUnitNode`, `DataSourceNode`,
   `PersistenceOperationNode`, `TransactionBoundaryNode`, `RuntimeFlowNode`, `RuntimeFlowStepNode`,
   `DataFlowPathNode`, `DataFlowSinkNode`, `DataFlowNodeNode`, `DataFlowBranchNode`,
   `DataFlowBranchArmNode`, `PipelineChainNode`, and `UnknownNode` (fallback).

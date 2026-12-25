@@ -10,7 +10,7 @@
 
 **Spec** — [Feature scope](../KOTLIN_INDEXING.md) · [Architecture](ARCHITECTURE.md) · [Decisions](../adr/README.md) · [Glossary](../../GLOSSARY.md)
 
-**Continue with M7.** M0 established feasibility at `b30eb1e`. Production indexing covers Java and, since M6, Kotlin declarations. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
+**Continue with M8.** M0 established feasibility at `b30eb1e`. Production indexing covers Java and, since M7, Kotlin declarations and dependencies. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
 
 ## Global constraints
 
@@ -101,9 +101,9 @@ Evidence — `JavaFrontendTest`, `CrossModuleIdentityTest`, `SourceRoutingTest` 
 
 ## M7 — extract properties and dependencies
 
-- [ ] Preserve property ownership, constructor origin, storage, mutability, delegation, accessors and read/write evidence. Distinguish constructor, property, parameter, instantiation and invocation origins.
-- [ ] Represent proven external types separately from workspace components. Expose dependencies through typed graph queries and allow external types to be filtered from diagrams.
-- [ ] Test `SubscriptionManager` with and without a classpath supplying `CoroutineScope`. Preserve the workspace dependency on `ConnectionManager` in both cases.
+- [x] Preserve property ownership, constructor origin, storage, mutability, delegation, accessors and read/write evidence. Distinguish constructor, property, parameter, instantiation and invocation origins.
+- [x] Represent proven external types separately from workspace components. Expose dependencies through typed graph queries and allow external types to be filtered from diagrams.
+- [x] Test `SubscriptionManager` with and without a classpath supplying `CoroutineScope`. Preserve the workspace dependency on `ConnectionManager` in both cases.
 
 **Exit** — No inferred execution from a type reference, fabricated external component from an unresolved name or duplicate component for a companion.
 

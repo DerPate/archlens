@@ -31,13 +31,23 @@ final class FrontendFixtures {
     }
 
     static SymbolReference call(SymbolKey from, SymbolKey to, int line) {
-        return new SymbolReference(from, ReferenceKind.CALL, to, to.name() + "()", at("A.java", line));
+        return new SymbolReference(
+                from, ReferenceKind.CALL, to, ResolutionStatus.RESOLVED, false, to.name() + "()", at("A.java", line));
     }
 
     static ModuleFacts facts(
             String module, Language language, List<CallableDeclaration> callables, List<SymbolReference> references) {
         return new ModuleFacts(
-                module, language, List.of(), callables, List.of(), references, List.of(), List.of(), List.of());
+                module,
+                language,
+                List.of(),
+                callables,
+                List.of(),
+                references,
+                ReferenceCounts.NONE,
+                List.of(),
+                List.of(),
+                List.of());
     }
 
     /** A frontend answering from memory that records how it was used. */
