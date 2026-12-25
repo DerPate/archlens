@@ -2,7 +2,7 @@
 
 [Kotlin indexing](../KOTLIN_INDEXING.md) · Design target
 
-Start at M0. No milestone has been verified yet. Each row builds on the previous row. Keep incomplete capabilities explicit and the existing Java product releasable at every step. Apply the [test and documentation gates](TEST_STRATEGY.md) to each row.
+M0 is in progress. The [standalone fixture](../../experiments/kotlin-m0/README.md) passes. Global shutdown, production packaging and representative benchmarks remain open. Each row builds on the previous row. Keep incomplete capabilities explicit and the existing Java product releasable at every step. Apply the [test and documentation gates](TEST_STRATEGY.md) to each row.
 
 | ID | Deliverable | Evidence required to finish |
 | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 [Kotlin indexing](../KOTLIN_INDEXING.md) · Design target
 
-No Kotlin version or performance budget has been verified yet. MQTT Discover's reported Kotlin version and JVM target describe one acceptance project. Record exact passing versions and failed combinations before claiming a range.
+No production version range or performance budget has been verified yet. MQTT Discover's reported Kotlin version and JVM target describe one acceptance project. Record exact passing versions and failed combinations before claiming a range.
 
 ## Environment checks
 
@@ -34,3 +34,11 @@ Java entries describe the existing broad capability. M1 captures the exact behav
 ## Outside the first release
 
 Defer incremental indexing, automatic local artifact discovery, build-assisted indexing, custom Gradle source sets, Android-specific build semantics, Multiplatform, Kotlin/Native and Kotlin/JS. Spring and Ktor integration milestones remain unassigned. Track any additional limitations discovered during [acceptance](ACCEPTANCE.md).
+
+## M0 isolated run on 2026-12-25
+
+[Reproduction and lifecycle findings](../../experiments/kotlin-m0/README.md). Java 25.0.4, Maven 3.9.12, Linux under WSL, Kotlin compiler and reflect 2.4.10, detekt Analysis API and standalone artifacts 2.0.0-alpha.6. A Java frontend invoked both APIs directly. The standalone shaded JAR was 81,213,250 bytes.
+
+One JVM with a 512 MiB heap limit passed eleven alternating fixture scans. The first took 1,854 ms and subsequent scans took 80–255 ms. Total process time was 3.32 s and peak RSS was 365.1 MiB. Used heap after requested GC was 23.2 MiB initially and 31.3–31.4 MiB thereafter. This small sample cannot establish leak freedom or workspace performance.
+
+Per-session disposal succeeded. Global shutdown threw NoSuchMethodError for an absent IntelliJ executor method. The probe explicitly exits at EOF. Java also warned about IntelliJ use of sun.misc.Unsafe. Verify natural shutdown, real ArchLens packaging, peak heap and representative Java and MQTT Discover workloads before selecting production versions or budgets.

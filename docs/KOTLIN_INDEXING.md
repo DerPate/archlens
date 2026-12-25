@@ -19,7 +19,7 @@ Isolate frontend failures by module. If one Kotlin module fails, retain valid re
 
 ## Start here
 
-Design decisions through Q53 are recorded. Implementation has not started. Begin with **M0**, which exercises Kotlin PSI and the Kotlin Analysis API together in a packaged prototype. Keep MQTT Discover read-only. The [original baseline](kotlin/ACCEPTANCE.md) is the only recorded measurement.
+Design decisions through Q53 are recorded. **M0 is in progress.** The [isolated probe](../experiments/kotlin-m0/README.md) exercises PSI and the Analysis API together. Review [measurements and shutdown limitations](kotlin/COMPATIBILITY.md) before embedding it. Keep MQTT Discover read-only. Its [baseline](kotlin/ACCEPTANCE.md) has not been rerun.
 
 | Document | Use it to |
 | --- | --- |
