@@ -16,31 +16,40 @@ import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 
 final class Probe {
-    static void main() {
+    static void main(String[] args) {
         int status = 0;
         try {
-            var input = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
-            for (String line; (line = input.readLine()) != null; ) {
-                long start = System.nanoTime();
-                var facts = scan(Path.of(line).toAbsolutePath());
-                long elapsed = (System.nanoTime() - start) / 1_000_000;
-                facts.forEach(System.out::println);
-                // Probe only. Exclude forced collection from the scan time.
-                System.gc();
-                long heap = java.lang.management.ManagementFactory.getMemoryMXBean()
-                        .getHeapMemoryUsage().getUsed();
-                System.out.println("DONE " + elapsed + " " + heap);
+            if (args.length == 2 && args[0].equals("--worker")) {
+                var facts = new StringBuilder();
+                scan(Path.of(args[1]), facts);
+                System.out.print(facts);
+            } else {
+                runBenchmark();
             }
         } catch (Exception | LinkageError failure) {
             failure.printStackTrace(System.err);
             status = 1;
         }
-        // Only this standalone process owns the JVM. The pinned standalone API's
-        // global shutdown helper references a missing IntelliJ executor method.
+        // Only this standalone process owns the JVM.
         System.exit(status);
     }
 
-    private static List<String> scan(Path root) {
+    private static void runBenchmark() throws java.io.IOException {
+        var input = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
+        for (String line; (line = input.readLine()) != null; ) {
+            long start = System.nanoTime();
+            var facts = scan(Path.of(line).toAbsolutePath(), null);
+            long elapsed = (System.nanoTime() - start) / 1_000_000;
+            facts.forEach(System.out::println);
+            // Probe only. Exclude forced collection from the scan time.
+            System.gc();
+            long heap = java.lang.management.ManagementFactory.getMemoryMXBean()
+                    .getHeapMemoryUsage().getUsed();
+            System.out.println("DONE " + elapsed + " " + heap);
+        }
+    }
+
+    private static List<String> scan(Path root, StringBuilder worker) {
         var lifetime = Disposer.newDisposable();
         try {
             var builder = new StandaloneAnalysisAPISessionBuilder(lifetime, false);
@@ -66,6 +75,10 @@ final class Probe {
             for (var files : session.getModulesWithFiles().values()) {
                 for (var file : files) {
                     if (!(file instanceof KtFile kt)) continue;
+                    String id = kt.getPackageFqName().child(
+                            org.jetbrains.kotlin.name.Name.identifier(kt.getName())).asString();
+                    if (worker != null) worker.append("FILE\t").append(id).append('\t')
+                            .append(root.relativize(Path.of(kt.getVirtualFilePath()))).append('\n');
                     for (var declaration : kt.getDeclarations()) {
                         if (!(declaration instanceof KtNamedFunction function)) continue;
                         String owner = kt.getName() + "#" + function.getName();
@@ -74,6 +87,16 @@ final class Probe {
                             String target = analyzer.analyze(call, analysis -> {
                                 var symbol = analysis.resolveSymbol(call);
                                 if (symbol == null || symbol.getCallableId() == null) return "UNRESOLVED";
+                                var callable = symbol.getCallableId();
+                                if (worker != null && callable.getClassId() != null
+                                        && symbol.getValueParameters().isEmpty()) {
+                                    int line = kt.getViewProvider().getDocument().getLineNumber(call.getTextOffset()) + 1;
+                                    worker.append("CALL\t").append(id).append('\t')
+                                            .append(function.getName()).append('\t')
+                                            .append(callable.getClassId().asFqNameString()).append('\t')
+                                            .append(callable.getCallableName().asString()).append('\t')
+                                            .append(line).append('\n');
+                                }
                                 var types = symbol.getValueParameters().stream()
                                         .map(p -> p.getReturnType() instanceof KaClassType type
                                                 ? type.getClassId().asFqNameString() : "?")

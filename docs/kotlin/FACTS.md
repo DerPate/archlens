@@ -30,3 +30,11 @@ git ls-tree -r --name-only 2e61ec0 src |
 ## Evidence still needed
 
 The [M0 prototype](IMPLEMENTATION_PLAN.md) must establish version compatibility, memory behavior and packaged execution. Record measured results in [compatibility](COMPATIBILITY.md) and live runs in [acceptance](ACCEPTANCE.md). Keep predictions and release criteria separate from measurements.
+
+## M0 integration observations, 2026-12-25
+
+**F8 — Shutdown.** A thread dump after session disposal showed a non-daemon `ApplicationImpl pooled thread 1` waiting in ThreadPoolExecutor.getTask. The standalone global shutdown helper calls a method absent from the bundled AppExecutorUtil. The [probe instructions](../../experiments/kotlin-m0/README.md) include bytecode checks. Kotlin 2.4.20 with detekt 2.0.0-alpha.7 also lacked the method.
+
+**F9 — Dependency collision.** Adding the pre-existing shaded ArchLens JAR as an extra JAR to the probe's shade execution produced a warning about 122 overlapping Caffeine classes and resources. KotlinCachingPackageProviderFactory then failed with NoSuchMethodError for Caffeine.expireAfterAccess(Duration). This result applies to that flat merge and does not establish that all in-process configurations fail.
+
+**F10 — Isolation.** The [integration test](../../experiments/kotlin-m0/integration.py) retained separate classpaths in one 120,485,254-byte distribution using a freshly built ArchLens JAR. A new MCP process read the persisted edge from demo.Calls.kt#runProbe to demo.Transport#send at line 9. The fixture's missing Extra class contributed no edge. See [live worker measurements](ACCEPTANCE.md#m0-worker-only).

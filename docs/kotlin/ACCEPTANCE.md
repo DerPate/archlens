@@ -59,3 +59,14 @@ These are acceptance targets. Only the baseline above has been measured. Record 
 ## Run record
 
 For each run record both revisions, dirty working trees, platform, filesystem, classpath mode, JAR build, elapsed time, memory, discovered and failed files, graph counts, diagnostics and the evidence for each check. Recheck source locations when the external revision changes. Keep timeouts as separate observations. A Linux-local success does not explain a Windows-mount timeout.
+
+## M0 worker only
+
+On 2026-12-25 the [worker](../../experiments/kotlin-m0/README.md) scanned MQTT Discover at HEAD `2e61ec0` using Java 25, a 512 MiB heap limit, no project classpath and a fresh JVM per run. Both inputs contained the same production Kotlin source tree.
+
+| Input | Process wall time | FILE rows | CALL rows |
+| --- | ---: | ---: | ---: |
+| Windows mount, src/main/kotlin | 18.95 s | 202 | 130 |
+| Linux-local copy under /tmp | 11.08 s | 202 | 130 |
+
+Maximum child RSS across both runs was approximately 557 MiB. The counts cover files and zero-parameter member targets found inside top-level functions. They do not measure total call coverage. These single observations exclude build detection, the parent JVM, projection and MCP. The original full-checkout timeout remains unexplained.

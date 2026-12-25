@@ -2,7 +2,7 @@
 
 [Kotlin indexing](../KOTLIN_INDEXING.md) · Design target
 
-M0 is in progress. The [standalone fixture](../../experiments/kotlin-m0/README.md) passes. Global shutdown, production packaging and representative benchmarks remain open. Each row builds on the previous row. Keep incomplete capabilities explicit and the existing Java product releasable at every step. Apply the [test and documentation gates](TEST_STRATEGY.md) to each row.
+M0 is in progress. The [standalone fixture](../../experiments/kotlin-m0/README.md) passes. A [nested worker](ARCHITECTURE.md#m0-recommendation-pending-decision) passed the mixed fixture and MCP reload. Production isolation strategy, full-workspace benchmarks and budgets remain open. Each row builds on the previous row. Keep incomplete capabilities explicit and the existing Java product releasable at every step. Apply the [test and documentation gates](TEST_STRATEGY.md) to each row.
 
 | ID | Deliverable | Evidence required to finish |
 | --- | --- | --- |
