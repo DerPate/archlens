@@ -10,7 +10,7 @@
 
 **Spec** — [Feature scope](../KOTLIN_INDEXING.md) · [Architecture](ARCHITECTURE.md) · [Decisions](../adr/README.md) · [Glossary](../../GLOSSARY.md)
 
-**Continue with M2.** M0 established feasibility at `b30eb1e`. Production indexing still follows the Java path. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
+**Continue with M3.** M0 established feasibility at `b30eb1e`. Production indexing still follows the Java path. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
 
 ## Global constraints
 
@@ -51,9 +51,11 @@ Evidence — `JavaBaselineTest`, [measurements, limits and known gaps](COMPATIBI
 
 ## M2 — discover and route production sources
 
-- [ ] Extend `BuildMetadataServiceTest` with Maven Kotlin, Gradle Kotlin DSL with plugin aliases, mixed roots, standalone sources, empty modules and Java-only fallback. Include Kotlin in Java roots and Java in Kotlin roots.
-- [ ] Update `build/BuildModule` and Maven, Gradle and unknown-build detectors to list production inputs once per module by extension. Exclude scripts, tests, load tests, generated output and disallowed links. Extend `IndexReadContainmentTest`.
-- [ ] Guard `scanner/SpoonScanner` and both `pass1Scan` and `pass2Enrichment` in `extractor/ArchitectureExtractor`. Register applications and process resources once even when Java input is empty.
+- [x] Extend `BuildMetadataServiceTest` with Maven Kotlin, Gradle Kotlin DSL with plugin aliases, mixed roots, standalone sources, empty modules and Java-only fallback. Include Kotlin in Java roots and Java in Kotlin roots.
+- [x] Update `build/BuildModule` and Maven, Gradle and unknown-build detectors to list production inputs once per module by extension. Exclude scripts, tests, load tests, generated output and disallowed links. Extend `IndexReadContainmentTest`.
+- [x] Guard `scanner/SpoonScanner` and both `pass1Scan` and `pass2Enrichment` in `extractor/ArchitectureExtractor`. Register applications and process resources once even when Java input is empty.
+
+Evidence — `ProductionSourceDiscoveryTest`, `SourceRoutingTest`, `ArchitectureExtractorTracingTest` and `IndexReadContainmentTest`. [MQTT Discover result](ACCEPTANCE.md#m2-discovery). `JavaBaselineTest` is unchanged and the [Java limits](COMPATIBILITY.md#m2-check-against-the-java-limits) hold.
 
 **Exit** — At MQTT Discover revision `2e61ec0`, discover 202 production Kotlin files and exclude 173 other tracked Kotlin files. No Kotlin-only module enters Spoon. No Java-only module requires a Kotlin worker.
 

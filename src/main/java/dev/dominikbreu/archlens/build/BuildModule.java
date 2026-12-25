@@ -14,6 +14,8 @@ import org.apache.commons.lang3.StringUtils;
  * @param plugins the build plugin ids detected in this module
  * @param sourceRoots the source directories for this module
  * @param resourceRoots the resource directories for this module
+ * @param javaSources the production Java files of this module, each listed once
+ * @param kotlinSources the production Kotlin files of this module, each listed once
  * @param evidence description of how the module was detected
  */
 public record BuildModule(
@@ -24,6 +26,8 @@ public record BuildModule(
         List<String> plugins,
         List<File> sourceRoots,
         List<File> resourceRoots,
+        List<File> javaSources,
+        List<File> kotlinSources,
         String evidence) {
 
     /** Defensively copies list fields and normalises blank strings to {@code "unknown"}. */
@@ -31,6 +35,8 @@ public record BuildModule(
         plugins = List.copyOf(plugins == null ? List.of() : plugins);
         sourceRoots = List.copyOf(sourceRoots == null ? List.of() : sourceRoots);
         resourceRoots = List.copyOf(resourceRoots == null ? List.of() : resourceRoots);
+        javaSources = List.copyOf(javaSources == null ? List.of() : javaSources);
+        kotlinSources = List.copyOf(kotlinSources == null ? List.of() : kotlinSources);
         if (StringUtils.isBlank(packagingType)) packagingType = "unknown";
         if (StringUtils.isBlank(evidence)) evidence = "unknown";
     }

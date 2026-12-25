@@ -89,3 +89,14 @@ M0 on Java 25 with Kotlin 2.5.0 and a 512 MiB child heap limit. [Benchmark](../.
 The MQTT warm mean was 17.95 s versus 28.01 s fresh, about 36% lower. Across all three requests including startup the totals were 68.14 s and 84.04 s respectively. Fresh calls include process shutdown. Standby measurements end at receipt of the complete result. Some tests ran concurrently. These small samples cover worker extraction only and cannot establish production budgets.
 
 The small fixture worker still used 390,876 KiB RSS after two idle seconds. This is a process reading, not live heap. Evaluate idle eviction on representative projects before choosing a default.
+
+## M2 discovery
+
+On 2026-12-25 the packaged server registered MQTT Discover as one application with technology `kotlin` and packaging `jar`. Discovery at `2e61ec0`, extracted with `git archive`, lists 202 production Kotlin files, all below `src/main`. The other 173 tracked Kotlin files are excluded. No Spoon model is built. Components and entrypoints stay at zero until M6.
+
+| `index_workspace` on the Windows-mounted checkout at `92c3b57` | Observed |
+| --- | ---: |
+| After routing, before the descriptor fix | 27.5 s, 28.1 s |
+| After the descriptor fix | 5.4 s |
+
+Stack samples attributed about 85% of the slower runs to `PersistenceTopologyExtractor`, which walked `.git`, `build` and `site/node_modules` in search of XML descriptors. It now prunes these directories. This walk is a likely contributor to the 30-second timeout in the [baseline](#baseline). The original run was not reproduced. Remaining time is mostly file system access during discovery.

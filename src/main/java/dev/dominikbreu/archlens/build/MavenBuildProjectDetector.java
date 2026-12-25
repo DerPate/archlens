@@ -91,7 +91,7 @@ public class MavenBuildProjectDetector implements BuildProjectDetector {
                 }
             }
         }
-        File sourceRoot = new File(root, "src/main/java");
+        ProductionSources sources = ProductionSources.of(root, List.of());
         File resourceRoot = new File(root, "src/main/resources");
         return new BuildModule(
                 root.getName(),
@@ -99,8 +99,10 @@ public class MavenBuildProjectDetector implements BuildProjectDetector {
                 parentName,
                 StringUtils.isBlank(model.getPackaging()) ? "jar" : model.getPackaging(),
                 List.copyOf(plugins),
-                sourceRoot.isDirectory() ? List.of(sourceRoot) : List.of(),
+                sources.roots(),
                 resourceRoot.isDirectory() ? List.of(resourceRoot) : List.of(),
+                sources.java(),
+                sources.kotlin(),
                 POM_XML);
     }
 

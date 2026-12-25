@@ -40,6 +40,9 @@ public class ArchitectureExtractor {
     /** Fallback technology label for recognized Java build modules. */
     private static final String JAVA = "java";
 
+    /** Technology label for modules whose production sources are all Kotlin. */
+    private static final String KOTLIN = "kotlin";
+
     /** Adds configured source roots to Spoon launchers and reads Maven packaging metadata. */
     private final SpoonScanner scanner = new SpoonScanner();
 
@@ -190,8 +193,12 @@ public class ArchitectureExtractor {
         new TransactionScopeInferrer().infer(model);
     }
 
-    /** Builds a no-classpath Spoon model for one module and attributes its work to an extraction phase. */
+    /**
+     * Builds a no-classpath Spoon model for one module and attributes its work to an extraction phase.
+     * A module without Java yields an empty model without a scan, so that its resources are still read.
+     */
     private CtModel buildCtModel(BuildModule module, String phase) {
+        if (module.javaSources().isEmpty()) return new Launcher().getModel();
         return Spans.traced("ctmodel.build", () -> {
             Span.current().setAttribute("phase", phase);
             Span.current().setAttribute("module", module.name());
@@ -431,6 +438,7 @@ public class ArchitectureExtractor {
 
         String fromAnnotations = detectTechnologyFromAnnotations(types);
         if (fromAnnotations != null && !"unknown".equals(fromAnnotations)) return fromAnnotations;
+        if (module.javaSources().isEmpty() && !module.kotlinSources().isEmpty()) return KOTLIN;
         return hasMaven || new File(module.root(), "build.gradle").exists() ? JAVA : "unknown";
     }
 

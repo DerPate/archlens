@@ -1,6 +1,5 @@
 package dev.dominikbreu.archlens.scanner;
 
-import dev.dominikbreu.archlens.io.ReadBoundary;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -12,39 +11,43 @@ import spoon.compiler.SpoonResourceHelper;
 import spoon.support.compiler.FileSystemFolder;
 
 /**
- * A source folder that Spoon walks in its usual order, minus links out of the indexed projects and
- * links back to a folder that is already being walked.
+ * A source folder that Spoon walks in its usual order, limited to approved Java files and minus links
+ * back to a folder that is already being walked.
  */
 final class ContainedFolder extends FileSystemFolder {
 
     /** Canonical paths of this folder and those walked to reach it. */
     private final Set<File> walked;
 
-    ContainedFolder(File directory) {
-        this(directory, Set.of());
+    /** Java files that may be analyzed. */
+    private final ApprovedSources approved;
+
+    ContainedFolder(File directory, ApprovedSources approved) {
+        this(directory, approved, Set.of());
     }
 
-    private ContainedFolder(File directory, Set<File> walkedBefore) {
+    private ContainedFolder(File directory, ApprovedSources approved, Set<File> walkedBefore) {
         super(directory);
+        this.approved = approved;
         Set<File> all = new HashSet<>(walkedBefore);
         all.add(toFile());
         this.walked = Set.copyOf(all);
     }
 
     /**
-     * Lists this folder's files, without Java files that resolve outside the indexed projects.
+     * Lists this folder's files, without Java files that are not approved.
      *
      * @return files to analyze
      */
     @Override
     public List<SpoonFile> getFiles() {
         return super.getFiles().stream()
-                .filter(file -> !file.isJava() || ReadBoundary.allows(file.toFile()))
+                .filter(file -> !file.isJava() || approved.contains(toFile(), file.getName()))
                 .toList();
     }
 
     /**
-     * Lists the subfolders that are inside the indexed projects and not already being walked.
+     * Lists the subfolders that lead to an approved file and are not already being walked.
      *
      * @return folders to descend into
      */
@@ -54,8 +57,9 @@ final class ContainedFolder extends FileSystemFolder {
         File[] children = toFile().listFiles();
         if (children == null) return folders;
         for (File child : children) {
-            if (SpoonResourceHelper.isArchive(child) || !child.isDirectory() || !ReadBoundary.allows(child)) continue;
-            ContainedFolder folder = new ContainedFolder(child, walked);
+            if (SpoonResourceHelper.isArchive(child) || !child.isDirectory() || !approved.leadsToSource(child))
+                continue;
+            ContainedFolder folder = new ContainedFolder(child, approved, walked);
             if (!walked.contains(folder.toFile())) folders.add(folder);
         }
         return folders;

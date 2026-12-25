@@ -21,7 +21,7 @@ Java entries describe the existing broad capability. M1 captures the exact behav
 
 | Capability | Java baseline | Kotlin target |
 | --- | --- | --- |
-| Discovery | Existing | M2 |
+| Discovery | Existing | Implemented in M2 |
 | Components and main entrypoints | Existing | M6 |
 | Constructor and property dependencies | Existing type dependencies, verify origins | M7 |
 | Basic invocation graph | Existing | M8 |
@@ -73,3 +73,24 @@ The limits allow 15–20% for time and RSS and more for heap, where collection t
 - Calls between methods of one component through a local variable produce no edge, so `main` ends after one step.
 - The static call `PriceTable.lookup` and constructor calls produce no edge.
 - `price(String)` and `price(int)` share the target name `price`. Two calls to `price(int)` in one method yield one edge carrying the first line.
+
+## Discovery limits after M2
+
+- `src/main/java` and `src/main/kotlin` are read by file extension. Without either, the module is searched without tests, build output, hidden directories and other modules. Before M2 this Java fallback also analyzed tests and build output.
+- Modules with only Kotlin report technology `kotlin` unless their build names a framework.
+- Plugin aliases resolve through `gradle/libs.versions.toml` only. Projects applying Spring Boot through an alias now report it and its `boot-jar` packaging without relying on annotations.
+- Unchanged from before: Gradle `include` calls spanning several lines are not recognized, sources of a Gradle root project with included modules are ignored, and of two modules with the same directory name only the first is indexed.
+
+### M2 check against the Java limits
+
+Same machine and procedure as M1, 2026-12-25. Medians with ranges.
+
+| Measurement | M1 | M2 |
+| --- | ---: | ---: |
+| Startup | 0.71 s | 0.74 s (0.73–0.76) |
+| Cold index | 9.50 s | 9.79 s (9.69–9.94) |
+| Warm index | 5.30 s | 5.40 s (5.08–5.79) |
+| Peak heap | 385 MiB | 352 MiB (329–360) |
+| Peak RSS | 743 MiB | 723 MiB (697–737) |
+| JAR size | 39,262,573 bytes | 39,272,979 bytes |
+

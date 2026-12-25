@@ -15,8 +15,11 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -46,6 +49,9 @@ import spoon.reflect.declaration.CtType;
 
 /** Extracts JPA persistence units, datasource bindings, and safe database topology facts. */
 public class PersistenceTopologyExtractor {
+
+    /** Build-output and package directories that are not searched for descriptors. */
+    private static final Set<String> GENERATED_DIRECTORIES = Set.of("target", "build", "bin", "node_modules");
 
     /** Simple names of annotations that bind a field/method/parameter to a persistence unit. */
     private static final Set<String> PERSISTENCE_CONTEXT = Set.of("PersistenceContext");
@@ -466,9 +472,9 @@ public class PersistenceTopologyExtractor {
     private static List<Path> descriptorFiles(BuildModule module) {
         Set<Path> files = new LinkedHashSet<>();
         for (File resourceRoot : module.resourceRoots()) {
-            collectFiles(resourceRoot.toPath(), 8, files);
+            if (ReadBoundary.allows(resourceRoot)) collectFiles(resourceRoot.toPath(), 8, files);
         }
-        collectFiles(module.root().toPath(), 8, files);
+        if (ReadBoundary.allows(module.root())) collectFiles(module.root().toPath(), 8, files);
         return files.stream()
                 .filter(PersistenceTopologyExtractor::isRelevantDescriptor)
                 .sorted()
@@ -476,37 +482,34 @@ public class PersistenceTopologyExtractor {
     }
 
     /**
-     * Recursively adds every regular file under {@code root} (up to {@code maxDepth}) to
-     * {@code files}, skipping build/VCS output directories. Missing or unreadable roots are
-     * silently ignored.
+     * Recursively adds every regular file under {@code directory} (up to {@code depth}) to
+     * {@code files}, without entering build-output, hidden or linked directories: they can hold far
+     * more files than the project itself. Missing or unreadable directories are silently ignored. The
+     * caller checks the read boundary once, as links are not followed from here.
      *
-     * @param root directory to search; a no-op if it isn't a directory
-     * @param maxDepth maximum directory depth to descend
+     * @param directory directory to search; a no-op if it isn't a directory
+     * @param depth maximum directory depth to descend
      * @param files accumulator collection
      */
-    private static void collectFiles(Path root, int maxDepth, Set<Path> files) {
-        if (!Files.isDirectory(root) || !ReadBoundary.allows(root.toFile())) return;
-        try (var paths = Files.find(root, maxDepth, (path, attrs) -> attrs.isRegularFile())) {
-            paths.filter(path -> !isGeneratedPath(path)).forEach(files::add);
-        } catch (IOException _) {
+    private static void collectFiles(Path directory, int depth, Set<Path> files) {
+        if (depth == 0) return;
+        try (var children = Files.newDirectoryStream(directory)) {
+            for (Path child : children) {
+                var attributes = Files.readAttributes(child, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                if (attributes.isRegularFile()) {
+                    files.add(child);
+                } else if (attributes.isDirectory() && !isGenerated(child)) {
+                    collectFiles(child, depth - 1, files);
+                }
+            }
+        } catch (IOException | DirectoryIteratorException _) {
         }
     }
 
-    /**
-     * Returns true if any path segment is a build-output or VCS directory
-     * ({@code target}, {@code build}, {@code bin}, or {@code .git}).
-     *
-     * @param path path to check
-     * @return true if the path should be excluded from descriptor discovery
-     */
-    private static boolean isGeneratedPath(Path path) {
-        for (Path part : path) {
-            String value = part.toString();
-            if ("target".equals(value) || "build".equals(value) || "bin".equals(value) || ".git".equals(value)) {
-                return true;
-            }
-        }
-        return false;
+    /** Tells whether a directory holds build output, version control data or tool state. */
+    private static boolean isGenerated(Path directory) {
+        String name = fileName(directory);
+        return name.startsWith(".") || GENERATED_DIRECTORIES.contains(name);
     }
 
     /**

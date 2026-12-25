@@ -117,6 +117,8 @@ class PersistenceTopologyExtractorTest {
                 List.of(),
                 List.of(),
                 List.of(resources.toFile()),
+                List.of(),
+                List.of(),
                 "test");
         ArchitectureModel model = new ArchitectureModel(tempDir.toString());
 
@@ -132,5 +134,23 @@ class PersistenceTopologyExtractorTest {
         assertThat(model.externalSystems).isEmpty();
         assertThat(GraphQuery.from(model).findEdges("CONNECTS_TO", Map.of(), 10))
                 .isEmpty();
+    }
+
+    @Test
+    void buildOutputIsExcludedInsideTheModuleButNotAboveIt(@TempDir Path workspace) throws Exception {
+        Path root = workspace.resolve("build/app");
+        for (String directory : List.of("config", "target/classes", "nested/build", "site/node_modules/x", ".git")) {
+            Files.createDirectories(root.resolve(directory));
+            Files.writeString(
+                    root.resolve(directory).resolve("persistence.xml"),
+                    "<persistence><persistence-unit name=\"" + directory + "\"/></persistence>");
+        }
+        BuildModule module = new BuildModule(
+                "app", root.toFile(), null, "jar", List.of(), List.of(), List.of(), List.of(), List.of(), "test");
+        ArchitectureModel model = new ArchitectureModel(root.toString());
+
+        new PersistenceTopologyExtractor().extract(module, List.of(), model, AppId.of("app"));
+
+        assertThat(model.persistenceUnits).extracting(unit -> unit.name).containsExactly("config");
     }
 }

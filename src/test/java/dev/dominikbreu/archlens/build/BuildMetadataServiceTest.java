@@ -21,6 +21,8 @@ class BuildMetadataServiceTest {
                 List.of("java", "org.springframework.boot"),
                 List.of(new File(moduleRoot, "src/main/java")),
                 List.of(new File(moduleRoot, "src/main/resources")),
+                List.of(new File(moduleRoot, "src/main/java/Api.java")),
+                List.of(new File(moduleRoot, "src/main/kotlin/Api.kt")),
                 "literal-test");
 
         assertThat(module.name()).isEqualTo("api");
@@ -29,6 +31,8 @@ class BuildMetadataServiceTest {
         assertThat(module.plugins()).containsExactly("java", "org.springframework.boot");
         assertThat(module.sourceRoots()).containsExactly(new File(moduleRoot, "src/main/java"));
         assertThat(module.resourceRoots()).containsExactly(new File(moduleRoot, "src/main/resources"));
+        assertThat(module.javaSources()).containsExactly(new File(moduleRoot, "src/main/java/Api.java"));
+        assertThat(module.kotlinSources()).containsExactly(new File(moduleRoot, "src/main/kotlin/Api.kt"));
         assertThat(module.evidence()).isEqualTo("literal-test");
     }
 

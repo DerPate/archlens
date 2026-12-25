@@ -100,6 +100,9 @@ List recognized applications, modules, and packaging types from the indexed mode
 The summary includes total components, entrypoints, interfaces, dependencies, runtime flows,
 call edges, and data-flow paths.
 
+A module whose production sources are all Kotlin is listed with technology `kotlin`, unless its
+build names a framework. Its components and entrypoints are not extracted yet.
+
 Arguments: none.
 
 ---

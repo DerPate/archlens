@@ -97,7 +97,16 @@ class ArchitectureExtractorTechDetectionTest extends ExtractorTestBase {
                 ArchitectureExtractor.class.getDeclaredMethod("detectTechnology", Collection.class, BuildModule.class);
         method.setAccessible(true);
         BuildModule module = new BuildModule(
-                "test", new File("does-not-exist"), null, "unknown", List.of(), List.of(), List.of(), "test");
+                "test",
+                new File("does-not-exist"),
+                null,
+                "unknown",
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                "test");
         try {
             return (String) method.invoke(new ArchitectureExtractor(), types, module);
         } catch (InvocationTargetException e) {
