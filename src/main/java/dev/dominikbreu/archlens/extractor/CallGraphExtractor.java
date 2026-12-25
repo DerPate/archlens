@@ -146,6 +146,7 @@ public class CallGraphExtractor {
 
     private final ObjectFlowIndex objectFlowIndex;
     private final SourceFactIndex sourceFacts;
+    private final WorkspaceSymbols symbols;
 
     /** Creates a call graph extractor using default resolution rules. */
     public CallGraphExtractor() {
@@ -168,8 +169,20 @@ public class CallGraphExtractor {
      * @param sourceFacts the source-fact index, or {@code null} to skip source-fact lookups
      */
     public CallGraphExtractor(ObjectFlowIndex objectFlowIndex, SourceFactIndex sourceFacts) {
+        this(objectFlowIndex, sourceFacts, WorkspaceSymbols.none());
+    }
+
+    /**
+     * Creates an extractor that identifies call targets in all modules.
+     *
+     * @param objectFlowIndex the object-flow index for receiver resolution
+     * @param sourceFacts the source-fact index, or {@code null} to skip source-fact lookups
+     * @param symbols declarations of the workspace
+     */
+    CallGraphExtractor(ObjectFlowIndex objectFlowIndex, SourceFactIndex sourceFacts, WorkspaceSymbols symbols) {
         this.objectFlowIndex = objectFlowIndex == null ? ObjectFlowIndex.empty() : objectFlowIndex;
         this.sourceFacts = sourceFacts;
+        this.symbols = symbols;
     }
 
     /** Returns the OpenTelemetry tracer used to span the {@link #extract} pass. */
@@ -251,8 +264,7 @@ public class CallGraphExtractor {
     public void extract(CtModel ctModel, ArchitectureModel model) {
         Span span = tracer().spanBuilder("callgraph.extract").startSpan();
         try (var _ = span.makeCurrent()) {
-            ExtractionContext ctx =
-                    new ExtractionContext(ComponentIndex.build(model.components), ctModel.getAllTypes());
+            ExtractionContext ctx = new ExtractionContext(ComponentIndex.build(model.components));
             model.callEdges.forEach(edge -> ctx.addSeenId(edge.id));
             model.outboundSinkSites.forEach(site -> ctx.addSeenId(site.id));
             model.fieldAccesses.forEach(access -> ctx.addSeenId(access.id.serialize()));
@@ -659,7 +671,7 @@ public class CallGraphExtractor {
             if (target != null && !(target instanceof spoon.reflect.code.CtThisAccess<?>)) continue;
             String toMethod = inv.getExecutable().getSimpleName();
             if (!ownMethodNames.contains(toMethod)) continue;
-            CallableId callee = calleeId(inv, toMethod, fromComp, ctx);
+            CallableId callee = calleeId(inv, toMethod, fromComp, fromComp);
             if (toMethod.equals(from.method()) && from.mayBe(callee)) continue; // ignore trivial self-call
             BranchContext branch = branchContext(inv);
             String edgeId = callEdgeId(from, fromComp, toMethod, callee, branch);
@@ -859,7 +871,7 @@ public class CallGraphExtractor {
             ExtractionContext ctx,
             Set<String> killedSnapshot,
             String callKind) {
-        CallableId callee = calleeId(inv, toMethod, toComp, ctx);
+        CallableId callee = calleeId(inv, toMethod, fromComp, toComp);
         BranchContext branch = branchContext(inv);
         String edgeId = callEdgeId(from, toComp, toMethod, callee, branch);
         if (addCallSite(inv, edgeId, ctx)) return;
@@ -907,42 +919,24 @@ public class CallGraphExtractor {
 
     /**
      * Identifies the declaration a call reaches in a component. A call bound to an interface or a
-     * superclass counts as a call of the component's own method if exactly one method fits.
+     * superclass counts as a call of the component's own method if exactly one fits.
      *
-     * @return the identity, or {@code null} if the component's source is not in this Spoon model or
-     *     several overloads fit
+     * @return the identity, or {@code null} if no declaration or several overloads fit
      */
-    private static CallableId calleeId(
-            CtInvocation<?> inv, String methodName, Component target, ExtractionContext ctx) {
-        CtExecutable<?> bound = declarationOf(inv);
-        CtType<?> type = ctx.type(target.id);
-        if (bound instanceof CtMethod<?> method
-                && (type == null || method.getDeclaringType() == type)
-                && target.id.qualifiedName().equals(method.getDeclaringType().getQualifiedName())) {
-            return JavaCallables.id(method, target.module);
-        }
-        if (type == null) return null;
-        List<CtMethod<?>> own = type.getMethodsByName(methodName).stream()
-                .filter(method -> accepts(method, inv.getArguments().size()))
-                .toList();
-        if (own.size() > 1 && bound != null) {
-            List<String> parameters = JavaCallables.parameterTypes(bound);
-            own = own.stream()
-                    .filter(method -> JavaCallables.parameterTypes(method).equals(parameters))
-                    .toList();
-        }
-        if (own.size() == 1) return JavaCallables.id(own.getFirst(), target.module);
-        if (!own.isEmpty() || !(bound instanceof CtMethod<?> inherited)) return null;
-        Component owner =
-                ctx.components.getByQualifiedName(inherited.getDeclaringType().getQualifiedName());
-        return owner == null ? null : JavaCallables.id(inherited, owner.module);
-    }
+    private CallableId calleeId(CtInvocation<?> inv, String methodName, Component from, Component target) {
+        CtMethod<?> bound = declarationOf(inv) instanceof CtMethod<?> method ? method : null;
+        String boundOwner = bound == null ? null : bound.getDeclaringType().getQualifiedName();
+        if (target.id.qualifiedName().equals(boundOwner)) return JavaCallables.id(bound, target.module);
 
-    /** Tells whether a method can be called with a number of arguments. */
-    private static boolean accepts(CtMethod<?> method, int arguments) {
-        List<CtParameter<?>> parameters = method.getParameters();
-        return parameters.size() == arguments
-                || (!parameters.isEmpty() && parameters.getLast().isVarArgs() && arguments >= parameters.size() - 1);
+        List<String> parameterTypes = bound != null
+                ? JavaCallables.parameterTypes(bound)
+                : inv.getArguments().stream()
+                        .map(argument -> JavaCallables.erased(argument.getType()))
+                        .toList();
+        int arguments = inv.getArguments().size();
+        CallableId own = symbols.method(from.module, target.id.qualifiedName(), methodName, arguments, parameterTypes);
+        if (own != null || bound == null) return own;
+        return symbols.method(from.module, boundOwner, methodName, arguments, parameterTypes);
     }
 
     /** Names a method within generated ids, telling overloads apart where possible. */

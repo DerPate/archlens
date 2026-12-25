@@ -10,7 +10,7 @@
 
 **Spec** — [Feature scope](../KOTLIN_INDEXING.md) · [Architecture](ARCHITECTURE.md) · [Decisions](../adr/README.md) · [Glossary](../../GLOSSARY.md)
 
-**Continue with M5.** M0 established feasibility at `b30eb1e`. Production indexing still follows the Java path. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
+**Continue with M6.** M0 established feasibility at `b30eb1e`. Production indexing still follows the Java path. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
 
 ## Global constraints
 
@@ -81,8 +81,10 @@ Evidence — `CallableIdTest`, `OverloadIdentityTest`, `CallableIdentityGraphTes
 
 ## M5 — migrate Spoon behind the contract
 
-- [ ] Adapt Java declaration extraction first, then dependency and call evidence in `DependencyExtractor` and `CallGraphExtractor`. Preserve source locations, parameter mappings, receiver evidence and existing workflow inputs.
-- [ ] Compare every M1 case after each migration. Document intentional corrections with focused tests. Verify module registration, resource processing and Java-only startup.
+- [x] Adapt Java declaration extraction first, then dependency and call evidence in `DependencyExtractor` and `CallGraphExtractor`. Preserve source locations, parameter mappings, receiver evidence and existing workflow inputs.
+- [x] Compare every M1 case after each migration. Document intentional corrections with focused tests. Verify module registration, resource processing and Java-only startup.
+
+Evidence — `JavaFrontendTest`, `CrossModuleIdentityTest`, `SourceRoutingTest` and `JavaBaselineTest`. One reviewed baseline change identifies the cross-module call in `multimodule-sample`. [Division of work](ARCHITECTURE.md#java-behind-the-contract) and [limits check](COMPATIBILITY.md#m5-check-against-the-java-limits).
 
 **Exit** — All Java characterization checks pass or have an explicitly reviewed correction. No Kotlin process is started.
 

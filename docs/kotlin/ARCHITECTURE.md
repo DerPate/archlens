@@ -14,7 +14,7 @@ Define a language-neutral frontend contract in Java. Implement only Java and Kot
 
 ### Frontend contract
 
-Implemented in M3 as [extractor/frontend](../../src/main/java/dev/dominikbreu/archlens/extractor/frontend/package-info.java), not yet used by production indexing.
+Implemented in M3 as [extractor/frontend](../../src/main/java/dev/dominikbreu/archlens/extractor/frontend/package-info.java). Production indexing registers Java through it since M5.
 
 - `FrontendModule` is the immutable input: approved files with language, relative path and SHA-256, visible modules, explicit classpath and compiler settings. `ModuleFacts` is the output: declarations, references, failed files and diagnostics. Both consist of records, enums, strings, numbers and lists only.
 - `SymbolKey` names declarations, their JVM aliases and reference targets alike. It includes parameter types and receiver and excludes locations. A module id and a key identify a declaration. [Callable identity](#callable-identity) defines the form used in the graph.
@@ -24,6 +24,13 @@ Implemented in M3 as [extractor/frontend](../../src/main/java/dev/dominikbreu/ar
 Two inputs are approximations. Build files are not searched for module dependencies, so each module sees all others of its project. This can make a reference ambiguous. Compiler settings are always unknown so far. M6 needs the language version.
 
 `extractor/sourcefacts` remains internal to the Java analysis. It stores method bodies as text and finds types by qualified name alone, which cannot separate equal names in different modules.
+
+### Java behind the contract
+
+- `JavaFrontend` turns Spoon models into type, method, constructor and field facts. Every index run registers them for all modules before dependencies and calls are linked.
+- `DependencyExtractor` and `CallGraphExtractor` resolve type names and call targets through `WorkspaceSymbols`, a view of the registry. Calls into another module of the project now carry the overload. Names given by another language, such as a file facade, resolve to the component that declares them.
+- Spoon models outlive the frontend. Framework detection, object flow, parameter mappings and branch evidence still read them directly while linking and record their results in the model as before. They are not expressed as `SymbolReference` facts. M8 adds the references that cross languages.
+- Calls between separately indexed projects keep their edge but have no `toCallable`, because projects are not visible to each other.
 
 ### Callable identity
 

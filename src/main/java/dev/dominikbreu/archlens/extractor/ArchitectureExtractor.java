@@ -3,6 +3,9 @@ package dev.dominikbreu.archlens.extractor;
 import dev.dominikbreu.archlens.build.BuildMetadataService;
 import dev.dominikbreu.archlens.build.BuildModule;
 import dev.dominikbreu.archlens.build.BuildProject;
+import dev.dominikbreu.archlens.extractor.frontend.ExtractionSession;
+import dev.dominikbreu.archlens.extractor.frontend.FrontendModule;
+import dev.dominikbreu.archlens.extractor.frontend.FrontendModules;
 import dev.dominikbreu.archlens.extractor.objectflow.ObjectFlowIndex;
 import dev.dominikbreu.archlens.extractor.objectflow.ObjectFlowIndexBuilder;
 import dev.dominikbreu.archlens.extractor.sourcefacts.SourceFactIndex;
@@ -54,9 +57,6 @@ public class ArchitectureExtractor {
 
     /** Extracts framework-independent Java components when no supported framework is detected. */
     private final GenericJavaExtractor genericJavaExtractor = new GenericJavaExtractor();
-
-    /** Extracts dependencies between the registered components. */
-    private final DependencyExtractor dependencyExtractor = new DependencyExtractor();
 
     /** Groups extracted components into inferred runtime containers. */
     private final ContainerInferrer containerInferrer = new ContainerInferrer();
@@ -114,9 +114,12 @@ public class ArchitectureExtractor {
         ArchitectureModel model = new ArchitectureModel(String.join(",", projectPaths));
         Spans.traced("extract", () -> {
             Span.current().setAttribute("workspace-path", model.workspacePath);
-            List<ModuleWork> modules = collectAllModules(projectPaths, model);
+            List<BuildProject> projects = projectPaths.stream()
+                    .map(path -> buildMetadataService.detect(new File(path)))
+                    .toList();
+            List<ModuleWork> modules = collectAllModules(projects, model);
             Spans.traced("pass1-scan", () -> pass1Scan(modules, model));
-            Spans.traced("pass2-enrichment", () -> pass2Enrichment(modules, model));
+            Spans.traced("pass2-enrichment", () -> link(projects, modules, model));
             ModelIndex modelIndex = ModelIndex.build(model);
             Spans.traced("pass2c-dataflow", () -> pass2cDataflow(model, modelIndex));
             Spans.traced("pass3-4-runtime", () -> pass34Runtime(model, modelIndex));
@@ -154,21 +157,41 @@ public class ArchitectureExtractor {
         Span.current().setAttribute("modules", modules.size());
     }
 
+    /** Registers the declarations of all modules, then relates components on that basis. */
+    private void link(List<BuildProject> projects, List<ModuleWork> modules, ArchitectureModel model) {
+        List<FrontendModule> inputs = FrontendModules.of(projects, List.of());
+        Map<String, String> idByRoot = new HashMap<>();
+        inputs.forEach(input -> idByRoot.put(input.root(), input.id()));
+        Map<AppId, String> moduleByApp = new HashMap<>();
+        Map<String, CtModel> spoonModels = new HashMap<>();
+        for (ModuleWork work : modules) {
+            String id = idByRoot.get(
+                    work.module().root().toPath().toAbsolutePath().normalize().toString());
+            moduleByApp.put(work.app().id, id);
+            spoonModels.put(id, work.ctModel);
+        }
+        // A module dropped for its duplicate name has no application to attribute declarations to.
+        inputs = inputs.stream()
+                .filter(input -> spoonModels.containsKey(input.id()))
+                .toList();
+        ExtractionSession.run(inputs, List.of(new JavaFrontend(spoonModels)), extraction -> {
+            pass2Enrichment(modules, model, new WorkspaceSymbols(extraction.registry(), moduleByApp));
+            return null;
+        });
+    }
+
     /** Phase 2: enrich the component registry using the pass-1 Spoon models. */
-    private void pass2Enrichment(List<ModuleWork> modules, ArchitectureModel model) {
+    private void pass2Enrichment(List<ModuleWork> modules, ArchitectureModel model, WorkspaceSymbols symbols) {
         for (ModuleWork work : modules) {
             CtModel ctModel = work.ctModel;
-            if (ctModel == null) {
-                ctModel = buildCtModel(work.module(), "pass2-enrichment");
-            }
-            extractDependencies(ctModel, model, work.module());
+            extractDependencies(ctModel, model, work.module(), symbols);
             SourceFactIndex sourceFacts = sourceFactIndexBuilder.build(
                     ctModel, work.module().name(), work.module().sourceRoots().size());
             Span.current().setAttribute("sourceFactTypes." + work.module().name(), sourceFacts.typeCount());
             transactionPolicyExtractor.extract(sourceFacts, model, work.app().id, work.module());
             JavaCallables.identify(ctModel.getAllTypes(), model, work.app().id);
             ObjectFlowIndex objectFlowIndex = new ObjectFlowIndexBuilder().build(ctModel, model, sourceFacts);
-            new CallGraphExtractor(objectFlowIndex, sourceFacts).extract(ctModel, model);
+            new CallGraphExtractor(objectFlowIndex, sourceFacts, symbols).extract(ctModel, model);
             new TransactionPolicyPostProcessor().apply(model);
             work.ctModel = null;
         }
@@ -217,10 +240,11 @@ public class ArchitectureExtractor {
     }
 
     /** Runs dependency extraction under a module-labelled tracing span. */
-    private void extractDependencies(CtModel ctModel, ArchitectureModel model, BuildModule module) {
+    private void extractDependencies(
+            CtModel ctModel, ArchitectureModel model, BuildModule module, WorkspaceSymbols symbols) {
         Spans.traced("dependency.extract", () -> {
             Span.current().setAttribute("module", module.name());
-            dependencyExtractor.extract(ctModel, model);
+            new DependencyExtractor(symbols).extract(ctModel, model);
         });
     }
 
@@ -247,10 +271,9 @@ public class ArchitectureExtractor {
     }
 
     /** Detects all requested projects and registers their modules in stable input order. */
-    private List<ModuleWork> collectAllModules(List<String> projectPaths, ArchitectureModel model) {
+    private List<ModuleWork> collectAllModules(List<BuildProject> projects, ArchitectureModel model) {
         List<ModuleWork> result = new ArrayList<>();
-        for (String path : projectPaths) {
-            BuildProject project = buildMetadataService.detect(new File(path));
+        for (BuildProject project : projects) {
             collectProjectModules(project, model, result);
         }
         return result;

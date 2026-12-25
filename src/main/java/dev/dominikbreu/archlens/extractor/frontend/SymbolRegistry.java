@@ -17,6 +17,7 @@ public final class SymbolRegistry implements AutoCloseable {
 
     private final Map<String, FrontendModule> modules = new HashMap<>();
     private final Map<SymbolKey, List<Symbol>> symbols = new HashMap<>();
+    private final Map<MemberName, List<Symbol>> overloads = new HashMap<>();
     private boolean closed;
 
     private SymbolRegistry() {}
@@ -53,7 +54,16 @@ public final class SymbolRegistry implements AutoCloseable {
         for (SymbolKey name : names) {
             symbols.computeIfAbsent(name, _ -> new ArrayList<>()).add(symbol);
         }
+        names.stream()
+                .filter(name -> name.kind() == SymbolKind.CALLABLE && name.receiver() == null)
+                .map(name -> new MemberName(name.owner(), name.name()))
+                .distinct()
+                .forEach(name ->
+                        overloads.computeIfAbsent(name, _ -> new ArrayList<>()).add(symbol));
     }
+
+    /** A callable's owner and name, shared by its overloads. */
+    private record MemberName(String owner, String name) {}
 
     /**
      * Finds the declaration a name refers to in a module. The module's own declarations come first, as
@@ -66,22 +76,47 @@ public final class SymbolRegistry implements AutoCloseable {
      * @throws IllegalArgumentException if the module is unknown
      */
     public Resolution resolve(String fromModule, SymbolKey name) {
+        FrontendModule module = module(fromModule);
+        List<Symbol> candidates = visible(module, symbols.getOrDefault(name, List.of()));
+        if (candidates.isEmpty()) return Resolution.UNRESOLVED;
+        return new Resolution(
+                candidates.size() == 1 ? Resolution.Status.RESOLVED : Resolution.Status.AMBIGUOUS, candidates);
+    }
+
+    /**
+     * Lists the overloads a name stands for in a module, for callers that know a call's arguments but
+     * not the parameter types of its target. Visibility works as in {@link #resolve}.
+     *
+     * @param fromModule id of the module containing the reference
+     * @param owner declaring type or source file, or a JVM alias of it
+     * @param name simple name
+     * @return callables without an extension receiver, in a stable order
+     * @throws IllegalStateException if the registry is closed
+     * @throws IllegalArgumentException if the module is unknown
+     */
+    public List<Symbol> callables(String fromModule, String owner, String name) {
+        FrontendModule module = module(fromModule);
+        return visible(module, overloads.getOrDefault(new MemberName(owner, name), List.of()));
+    }
+
+    private FrontendModule module(String id) {
         requireOpen();
-        FrontendModule module = modules.get(fromModule);
-        if (module == null) throw new IllegalArgumentException("Unknown module: " + fromModule);
-        List<Symbol> named = symbols.getOrDefault(name, List.of());
+        FrontendModule module = modules.get(id);
+        if (module == null) throw new IllegalArgumentException("Unknown module: " + id);
+        return module;
+    }
+
+    /** Keeps a module's own declarations, or else those of its visible modules, in a stable order. */
+    private static List<Symbol> visible(FrontendModule module, List<Symbol> named) {
         List<Symbol> own = named.stream()
-                .filter(symbol -> fromModule.equals(symbol.module()))
+                .filter(symbol -> module.id().equals(symbol.module()))
                 .toList();
         List<Symbol> candidates = own.isEmpty()
                 ? named.stream()
                         .filter(symbol -> module.visibleModules().contains(symbol.module()))
                         .toList()
                 : own;
-        if (candidates.isEmpty()) return Resolution.UNRESOLVED;
-        return new Resolution(
-                candidates.size() == 1 ? Resolution.Status.RESOLVED : Resolution.Status.AMBIGUOUS,
-                candidates.stream().sorted(Symbol.ORDER).toList());
+        return candidates.stream().sorted(Symbol.ORDER).toList();
     }
 
     /**
@@ -111,5 +146,6 @@ public final class SymbolRegistry implements AutoCloseable {
         closed = true;
         modules.clear();
         symbols.clear();
+        overloads.clear();
     }
 }

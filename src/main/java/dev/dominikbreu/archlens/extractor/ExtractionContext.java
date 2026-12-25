@@ -1,8 +1,6 @@
 package dev.dominikbreu.archlens.extractor;
 
 import dev.dominikbreu.archlens.model.CallEdge;
-import dev.dominikbreu.archlens.model.ids.ComponentId;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -18,7 +16,6 @@ public final class ExtractionContext {
     public final ComponentIndex components;
 
     private final IdentityHashMap<CtType<?>, Set<String>> sharedStateCache = new IdentityHashMap<>();
-    private final Map<ComponentId, CtType<?>> types = new HashMap<>();
     /** Call edges created in this pass, by id. */
     final Map<String, CallEdge> callEdges = new HashMap<>();
 
@@ -31,27 +28,6 @@ public final class ExtractionContext {
      */
     public ExtractionContext(ComponentIndex components) {
         this.components = components;
-    }
-
-    /**
-     * Creates an extraction context that also knows the declarations of the module being analyzed.
-     *
-     * @param components the component index for this pass
-     * @param types types of the module's Spoon model
-     */
-    public ExtractionContext(ComponentIndex components, Collection<CtType<?>> types) {
-        this(components);
-        types.forEach(type -> this.types.putIfAbsent(ComponentId.of(type.getQualifiedName()), type));
-    }
-
-    /**
-     * Returns the declaration of a component of this module.
-     *
-     * @param id component id
-     * @return the type, or {@code null} if another module declares it
-     */
-    public CtType<?> type(ComponentId id) {
-        return types.get(id);
     }
 
     /**

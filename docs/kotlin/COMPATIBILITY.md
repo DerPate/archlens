@@ -102,3 +102,17 @@ Same machine and procedure as M1, 2026-12-25. Medians with ranges.
 | Peak RSS | 743 MiB | 723 MiB (697–737) |
 | JAR size | 39,262,573 bytes | 39,272,979 bytes |
 
+### M5 check against the Java limits
+
+Same machine and procedure, 2026-12-25. Medians with ranges.
+
+| Measurement | M1 | M5 |
+| --- | ---: | ---: |
+| Startup | 0.71 s | 0.68 s (0.67–0.81) |
+| Cold index | 9.50 s | 9.30 s (9.22–9.78) |
+| Warm index | 5.30 s | 5.36 s (4.77–5.96) |
+| Peak heap | 385 MiB | 394 MiB (333–483) |
+| Peak RSS | 743 MiB | 762 MiB (688–845) |
+| JAR size | 39,262,573 bytes | 39,332,850 bytes |
+
+A first run directly after the build gave a cold median of 11.57 s, above the limit of 11.0 s. Alternating runs of the M3, M4 and M5 JARs then overlapped at 9.4–10.4 s, 9.6–9.7 s and 9.6–10.3 s, which points to machine load. The table shows the repeated full run.

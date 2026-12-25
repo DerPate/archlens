@@ -9,10 +9,12 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /** Describes detected build modules as frontend inputs. */
@@ -28,14 +30,16 @@ public final class FrontendModules {
      * Module dependencies are not read from the build: every module may see the others of its project,
      * which can make a reference ambiguous but never hides a target.
      *
-     * @param projects detected projects
+     * @param projects detected projects; one listed twice counts once
      * @param classpath absolute paths of explicitly supplied libraries, visible to all modules
      * @return module inputs in project order
      */
     public static List<FrontendModule> of(List<BuildProject> projects, List<String> classpath) {
         List<FrontendModule> result = new ArrayList<>();
+        Set<Path> described = new HashSet<>();
         for (BuildProject project : projects) {
             Path root = absolute(project.root());
+            if (!described.add(root)) continue;
             String name = projectName(root, projects);
             Map<String, BuildModule> modules = new LinkedHashMap<>();
             for (BuildModule module : project.modules()) {
