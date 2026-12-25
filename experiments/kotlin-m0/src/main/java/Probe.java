@@ -40,7 +40,9 @@ public final class Probe implements java.util.function.Function<Path, String>, A
 
     static void main(String[] args) throws java.io.IOException {
         try (var runtime = new Probe()) {
-            if (args.length == 2 && args[0].equals("--worker")) {
+            if (args.length == 1 && args[0].equals("--standby")) {
+                Standby.serve(runtime);
+            } else if (args.length == 2 && args[0].equals("--worker")) {
                 System.out.print(runtime.apply(Path.of(args[1])));
             } else {
                 runBenchmark();

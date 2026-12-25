@@ -62,3 +62,11 @@ Using [JetBrains standalone artifacts](https://analysis-api.kotlinlang.org/topic
 | Non-heap after final close | 353.19 MiB | 16.01 MiB |
 
 Default-policy prompt reclamation failed within the test window. The diagnostic run unloaded 50,882 classes. This shows reclamation is possible without proving immediate release under normal GC. Prefer a single server-lifetime runtime and avoid repeated loader creation. For deterministic resource release between runs, retain the worker option.
+
+## Standby worker
+
+**F15 — Process reuse and recovery.** The [standby driver](../../experiments/kotlin-m0/standby.py) passed 100 alternating Kotlin-only and mixed fixture requests plus an edit on one PID. Java-only checks caused no startup or replacement. The client rejected stale, oversized, negative-length and truncated test frames. Forced process death and interrupted requests each resulted in a new worker on the next successful job. Closing the parent pipe while idle or during analysis ended the child within ten seconds. An interrupted read can print ClosedByInterruptException on stderr.
+
+The child measured 470,800 KiB RSS and 52 OS threads at job 10, then 566,632 KiB and 49 OS threads at job 100. The stress driver measured 60,836 and 62,128 KiB respectively with 24 threads. These samples include JVM overhead and do not distinguish retained objects from reusable committed memory. See [timings](ACCEPTANCE.md#standby-worker-comparison).
+
+The [graph experiment](../../experiments/kotlin-m0/integration.py) checked two Java targets in the first workspace and one in the second using the same worker. The second graph retained the expected Kotlin-to-Java call after restart. The prototype operates on trusted input roots and leaves production MCP indexing unchanged.

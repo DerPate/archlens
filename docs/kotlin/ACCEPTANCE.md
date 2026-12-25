@@ -76,3 +76,16 @@ Maximum child RSS across both runs was approximately 557 MiB. The counts cover f
 Using the Windows-mounted production source directory from the earlier run, the isolated benchmark processed five requests in one JVM with a 512 MiB heap limit. Scan times were 26.05, 19.33, 19.62, 15.52 and 15.14 seconds. Heap after requested collection rose from 23.99 to 24.15 MiB. All five runs emitted 3,542 CALL lines and the JVM exited normally.
 
 These lines include unresolved call expressions inside top-level functions. The earlier worker count covered only selected resolved targets. These counts use different definitions. Concurrent diagnostic work also limits timing comparisons.
+
+## Standby worker comparison
+
+M0 on Java 25 with Kotlin 2.5.0 and a 512 MiB child heap limit. [Benchmark](../../experiments/kotlin-m0/benchmark.py) ran the same source root in three fresh processes followed by three jobs in one standby process. Output matched byte for byte within each comparison.
+
+| Source root | Fresh processes (seconds) | First standby job | Warm jobs |
+| --- | --- | --- | --- |
+| Mixed fixture | 3.75, 4.30, 4.33 | 4.23 s | 0.35 s, 0.28 s |
+| MQTT Discover, Windows-mounted production Kotlin | 26.95, 30.18, 26.90 | 32.24 s | 19.21 s, 16.69 s |
+
+The MQTT warm mean was 17.95 s versus 28.01 s fresh, about 36% lower. Across all three requests including startup the totals were 68.14 s and 84.04 s respectively. Fresh calls include process shutdown. Standby measurements end at receipt of the complete result. Some tests ran concurrently. These small samples cover worker extraction only and cannot establish production budgets.
+
+The small fixture worker still used 390,876 KiB RSS after two idle seconds. This is a process reading, not live heap. Evaluate idle eviction on representative projects before choosing a default.

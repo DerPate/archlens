@@ -2,7 +2,7 @@
 
 [Kotlin indexing](../KOTLIN_INDEXING.md) · Design target
 
-M0 is in progress. The [standalone fixture](../../experiments/kotlin-m0/README.md) passes. A [dual-mode integration test](ARCHITECTURE.md#m0-recommendation-pending-decision) passed the mixed fixture and MCP reload. Production isolation strategy, full-workspace benchmarks and budgets remain open. Each row builds on the previous row. Keep incomplete capabilities explicit and the existing Java product releasable at every step. Apply the [test and documentation gates](TEST_STRATEGY.md) to each row.
+M0 is in progress. The [standalone fixture](../../experiments/kotlin-m0/README.md) passes. A three-mode integration test passed the mixed fixture and MCP reload. The [standby JVM](ARCHITECTURE.md#standby-kotlin-jvm) passed fixture tests. Production resource limits remain open. Each row builds on the previous row. Keep incomplete capabilities explicit and the existing Java product releasable at every step. Apply the [test and documentation gates](TEST_STRATEGY.md) to each row.
 
 | ID | Deliverable | Evidence required to finish |
 | --- | --- | --- |
@@ -30,6 +30,15 @@ Run with Java 25 from the shaded JAR over stdio. Record compatible dependency ve
 During M0 measure cold and warm indexing, peak heap and process memory, retained memory after repeated runs, JAR size and startup time. Compare Java-only performance against the existing build, include mixed-language workspaces and compare MQTT Discover on the Windows mount and Linux-local storage. Set numerical budgets from those measurements.
 
 Record results in [compatibility](COMPATIBILITY.md). Re-estimate after M0. The draft's 21–37 days omitted the prototype and shared identity migration.
+
+### M0 standby worker experiment
+
+The [standby experiment](../../experiments/kotlin-m0/README.md#standby-worker) now includes a persistent child, 100 alternating scans, a source edit, fault injection, EOF shutdown and graph reload. See [measurements](ACCEPTANCE.md#standby-worker-comparison). The remaining validation includes explicit classpath changes, production discovery, fault injection during graph publication, combined peak memory, retained heap and production budgets. The complete test targets follow.
+
+- Verify zero launches for Java-only input. Run Kotlin-only A → mixed B → Java-only → edited A and assert one worker PID, one runtime initialization and fresh sessions. Include identical qualified names across workspaces, removed files and a changed classpath. Check results through MCP for stale targets.
+- Compare identical workloads with a fresh worker per job and a standby worker. Record first and subsequent end-to-end times, process starts, idle RSS, peak combined parent and child RSS, retained heap and threads over 100 jobs. Include repeated MQTT Discover runs. Do not force GC in timing runs.
+- Kill the worker during a scan, cancel a job, inject stale replies and close the parent while idle and busy. Verify bounded shutdown, no orphan, correct snapshot selection and successful recovery on the next Kotlin job.
+- Use measured latency and memory to decide whether to add idle eviction or recycling. Document the cost when several ArchLens servers each own a worker.
 
 ## M2 — source discovery and routing
 

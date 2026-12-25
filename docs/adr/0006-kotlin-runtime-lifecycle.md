@@ -1,8 +1,8 @@
 # ADR 0006 — Own the Kotlin runtime and isolate its dependencies
 
-**Status** Tested in M0. Proposed for production.
+**Status** Standby worker tested in M0. Proposed for production.
 
-[Decision index](README.md) · [Evidence F8–F12](../kotlin/FACTS.md)
+[Decision index](README.md) · [Evidence F8–F15](../kotlin/FACTS.md)
 
 ## Context
 
@@ -10,20 +10,19 @@ The original compiler and detekt combination left a non-daemon IntelliJ pool act
 
 ## Decision
 
-Use the [official standalone distribution](https://analysis-api.kotlinlang.org/topics/Standalone/) and give the Kotlin frontend exclusive ownership of an isolated runtime. Prefer testing an in-process class loader with the platform loader as parent. Load it lazily on a dedicated analysis thread. Leave the host context class loader unchanged and exchange plain data across the boundary. Reuse the runtime across requests and end its thread after global cleanup. See [retention evidence](../kotlin/FACTS.md#loader-stress-test).
-
-Dispose each project in a finally block. Keep application services alive across scans. Once the owner stops accepting jobs and outstanding sessions finish, call `disposeGlobalStandaloneApplicationServices()` once before closing the loader. Never call System.exit from the frontend.
+Use the [official standalone distribution](https://analysis-api.kotlinlang.org/topics/Standalone/) and give the Kotlin frontend exclusive ownership of an isolated runtime. Plan for [one standby worker JVM per server](../kotlin/ARCHITECTURE.md#standby-kotlin-jvm), launched on the first production Kotlin input. Reuse its isolated classpath and runtime across jobs. Dispose each project after use and stop global services once at worker shutdown.
 
 ## Alternatives considered
 
-- A worker JVM with a private classpath also passed. Keep it as a fallback for hard cancellation, memory limits or crashes. It adds startup and process management costs.
-- The previous worker forced exit at EOF. That hid the lifecycle failure and could terminate an embedding application.
-- A flat classpath is simpler but failed the current compatibility check. Reconsider if shared dependencies can converge.
+- The embedded loader passed the mixed fixture. [Retention tests](../kotlin/FACTS.md#loader-stress-test) showed stable heap with reuse but delayed loader reclamation. It shares the host heap and failure boundary.
+- A fresh worker for every job releases resources on exit but repeats startup and compiler warm-up.
+- A worker per workspace retains multiple warm heaps when users switch projects. Current sequential indexing can share one worker.
+- Flat classpaths failed the Caffeine compatibility check.
 
 ## Consequences
 
-The loader isolates dependencies but shares the host heap and process. The host must coordinate shutdown and prevent compiler objects, threads and context loaders from retaining sessions. Global disposal is terminal for that runtime.
+The first Kotlin request pays startup cost. Later jobs can reuse compiler infrastructure while each gets fresh source and dependency state. Standby consumes idle memory. The parent must supervise the child, reject stale replies and handle cancellation. The worker can be terminated independently if analysis hangs.
 
 ## Verification
 
-The [integration fixture](../../experiments/kotlin-m0/integration.py) checks executor termination, continued host operation, graph reload and MCP results. Before production adoption test long-running server reuse, failure and cancellation paths, class-loader retention and simultaneous memory demand on representative projects.
+The [integration fixture](../../experiments/kotlin-m0/integration.py) verified embedded, one-shot and standby execution through graph persistence and MCP reload. The [stress driver](../../experiments/kotlin-m0/StandbyTest.java) tested repeated requests and restart after crash or interruption. See [timings](../kotlin/ACCEPTANCE.md#standby-worker-comparison) and [remaining validation](../kotlin/IMPLEMENTATION_PLAN.md#m0-standby-worker-experiment).

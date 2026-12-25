@@ -23,12 +23,13 @@ Build the production JAR with `mvn package` at the repository root. From this di
 mvn clean package
 python3 check.py
 python3 integration.py
+python3 standby.py
 ```
 
 The integration script compiles [Integration.java](Integration.java) against the actual ArchLens JAR and packages the adapter and the intact worker JAR inside a **copy** at `target/archlens-m0.jar`. The original entry point and production artifact stay unchanged.
 
 1. The fixture driver calls the real IndexWorkspaceTool with an experimental ArchitectureExtractor subclass. Spoon handles the Java source.
-2. The adapter copies the nested worker into a temporary file and tests two modes in independent caches. Embedded mode uses an isolated class loader, scans twice and verifies that the IntelliJ pool terminates before the host continues. Worker mode starts a separate JVM with only that JAR on its classpath. A failed or timed-out worker aborts the experiment before merging output.
+2. The adapter copies the nested worker into a temporary file and tests three modes in independent caches. Standby mode indexes two workspaces with the same worker PID and checks that a missing Java target disappears. Embedded mode uses an isolated class loader, scans twice and verifies that the IntelliJ pool terminates before the host continues. Worker mode starts a separate JVM with only that JAR on its classpath. A failed or timed-out worker aborts the experiment before merging output.
 3. The worker emits tab-separated FILE and CALL rows. The adapter adds a Kotlin file component and links resolved calls to existing workspace targets. IndexWorkspaceTool persists the result through the regular graph projection.
 4. The test reopens the graph, then launches a fresh MCP server from the same package and checks the exact CALLS edge, methods and source line. All cache writes use an isolated temporary directory.
 
@@ -41,6 +42,23 @@ set -o pipefail
 java -Xmx512m -jar target/kotlin-m0.jar --worker "$SOURCE_ROOT" |
   awk -F '\t' '{ count[$1]++ } END { for (kind in count) print kind, count[kind] }'
 ```
+
+## Standby worker
+
+[StandbyClient](StandbyClient.java) accepts trusted fixture roots that have already been selected as production sources. It starts the nested JVM on the first scan containing a Kotlin file. The child owns one Probe and one analysis thread. Every request creates and disposes a project. No forced GC runs in standby mode.
+
+The private binary protocol uses Java data streams. The child sends a writeUTF handshake of `M0/1`. The client sends an increasing long job ID and a writeUTF absolute path. Each reply contains the matching long, an int byte count and at most 8 MiB of UTF-8 fixture rows. A zero ID closes the worker. Stderr is inherited. Never connect this channel directly to MCP stdout.
+
+The parent serializes requests, gives each exchange 60 seconds and retires the worker on interruption or failure. EOF requests cancellation. A wedged analysis thread that ignores interruption for five seconds triggers a hard halt in the standalone child only. The client can force termination after six seconds. Clean shutdown disposes global services normally. These are experimental deadlines.
+
+`standby.py` runs the Java stress driver and simulates parent loss by closing the pipe. Run it after integration.py has assembled the bundle. To compare three fresh processes with three requests in one worker, use a trusted ASCII source directory without symlinks.
+
+```sh
+timeout 320 python3 benchmark.py fixture
+timeout 320 python3 benchmark.py /mnt/c/Users/domin/git/mqtt-discover/src/main/kotlin
+```
+
+Benchmark times cover worker calls only. Fresh runs include startup and shutdown. The first standby call includes startup. The next two keep the JVM alive. Each output must match byte for byte. Linux memory readings cover the child only.
 
 ## Loader stress test
 

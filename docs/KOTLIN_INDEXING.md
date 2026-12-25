@@ -19,7 +19,7 @@ Isolate frontend failures by module. If one Kotlin module fails, retain valid re
 
 ## Start here
 
-Design decisions through Q53 are recorded. **M0 is in progress.** The [isolated probe](../experiments/kotlin-m0/README.md) exercises PSI and the Analysis API together. Review [measurements and shutdown limitations](kotlin/COMPATIBILITY.md) before embedding it. Keep MQTT Discover read-only. The [worker scan](kotlin/ACCEPTANCE.md#m0-worker-only) covers production Kotlin sources only. A [dual-mode integration test](kotlin/ARCHITECTURE.md#m0-recommendation-pending-decision) passed the mixed graph and MCP experiment.
+Design decisions through Q53 are recorded. **M0 is in progress.** The [isolated probe](../experiments/kotlin-m0/README.md) exercises PSI and the Analysis API together. The [standby Kotlin JVM](kotlin/ARCHITECTURE.md#standby-kotlin-jvm) passed its [first benchmarks](kotlin/ACCEPTANCE.md#standby-worker-comparison). Review [measurements and shutdown limitations](kotlin/COMPATIBILITY.md) before embedding it. Keep MQTT Discover read-only. The [worker scan](kotlin/ACCEPTANCE.md#m0-worker-only) covers production Kotlin sources only. A three-mode integration test passed the mixed graph and MCP experiment.
 
 | Document | Use it to |
 | --- | --- |

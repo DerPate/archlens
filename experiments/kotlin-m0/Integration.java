@@ -15,9 +15,31 @@ import java.util.concurrent.TimeUnit;
 
 // Fixture-only adapter. Compile against the combined artifact, outside production sources.
 final class Integration extends ArchitectureExtractor {
+    private final StandbyClient standby;
+
+    private Integration(StandbyClient standby) {
+        this.standby = standby;
+    }
+
     static void main(String[] args) throws Exception {
         Path root = Path.of(args[0]).toAbsolutePath();
-        var tool = new IndexWorkspaceTool(new Integration(), new ModelCache());
+        try (var client = new StandbyClient()) {
+            boolean persistent = Boolean.getBoolean("probe.standby");
+            var tool = new IndexWorkspaceTool(new Integration(persistent ? client : null), new ModelCache());
+            if (persistent) {
+                var other = Path.of(args[1]);
+                var first = tool.execute(Map.of("paths", List.of(other.toString())));
+                if (first.error()) throw new AssertionError(first.text());
+                var calls = new ModelCache().graph().findEdges("CALLS", Map.of(), 10);
+                if (calls.size() != 2) throw new AssertionError(calls);
+            }
+            long pid = client.pid();
+            check(tool, root);
+            if (persistent && (pid == 0 || client.pid() != pid)) throw new AssertionError("Worker restarted");
+        }
+    }
+
+    private static void check(IndexWorkspaceTool tool, Path root) throws Exception {
         var result = tool.execute(Map.of("paths", List.of(root.toString())));
         if (result.error()) throw new AssertionError(result.text());
         var graph = new ModelCache().graph();
@@ -44,7 +66,8 @@ final class Integration extends ArchitectureExtractor {
     public ArchitectureModel extract(List<String> paths) {
         var model = super.extract(paths);
         try {
-            merge(model, worker(Path.of(paths.getFirst())));
+            var root = Path.of(paths.getFirst());
+            merge(model, standby == null ? worker(root) : standby.scan(root));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(interrupted);

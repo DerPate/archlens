@@ -66,16 +66,20 @@ def query(cache_env, cwd):
 
 
 with tempfile.TemporaryDirectory() as work:
-    subprocess.run(["javac", "-cp", server, "-d", work, root / "AnalysisThread.java", root / "Integration.java"], check=True)
+    subprocess.run(["javac", "-cp", server, "-d", work, root / "StandbyClient.java", root / "AnalysisThread.java", root / "Integration.java"], check=True)
     shutil.copyfile(server, bundle)
     with zipfile.ZipFile(bundle, "a") as jar:
-        for name in ("Integration.class", "AnalysisThread.class"):
+        for name in ("StandbyClient.class", "Integration.class", "AnalysisThread.class"):
             jar.write(Path(work) / name, name)
         jar.write(target / "kotlin-m0.jar", "worker/kotlin-m0.jar")
-    for embedded in ("true", "false"):
+    full = Path(work) / "full"
+    shutil.copytree(root / "fixture", full)
+    shutil.copytree(root / "optional", full, dirs_exist_ok=True)
+    for embedded in ("standby", "true", "false"):
         env = dict(os.environ, ARCHLENS_CACHE_DIR=str(Path(work) / ("cache-" + embedded)))
-        subprocess.run(["java", "-Dprobe.embedded=" + embedded, "-cp", bundle,
-                        "Integration", root / "fixture"],
+        subprocess.run(["java", "-Dprobe.embedded=" + embedded,
+                        "-Dprobe.standby=" + str(embedded == "standby").lower(), "-cp", bundle,
+                        "Integration", root / "fixture", full],
                        cwd=work, env=env, check=True, timeout=60)
         query(env, work)
     print("Bundle bytes", bundle.stat().st_size)
