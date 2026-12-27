@@ -5,5 +5,7 @@ public enum CallableTrait {
     /** Kotlin {@code suspend} function, which can pause without blocking its thread. */
     SUSPENDING,
     /** Compose function, which describes a part of the user interface. */
-    COMPOSABLE
+    COMPOSABLE,
+    /** Has no code of its own, so that a subtype decides what runs. */
+    ABSTRACT
 }

@@ -153,11 +153,11 @@ On 2026-12-27 the packaged server passed every check of the script, including th
 
 | Measurement | Windows mount | Linux-local | Linux-local with libraries |
 | --- | ---: | ---: | ---: |
-| First index, including worker start | 56.6 s | 38.9 s | 35.4 s |
-| Second index | 40.1 s | 18.2 s | 18.9 s |
-| Of it, analyzing Kotlin | 28.4 s | 11.6 s | 10.5 s |
-| Nodes / edges | 8,210 / 24,924 | 8,210 / 24,924 | 8,428 / 25,094 |
-| Data-flow paths | 68 | 68 | 72 |
-| Server / worker RSS after the second index | 938 / 928 MiB | 913 / 946 MiB | 883 / 903 MiB |
+| First index, including worker start | 50.0 s | 33.8 s | 33.6 s |
+| Second index | 32.2 s | 17.5 s | 18.6 s |
+| Of it, analyzing Kotlin | 22.4 s | 10.9 s | 9.8 s |
+| Nodes / edges | 9,102 / 26,718 | 9,102 / 26,718 | 9,324 / 26,941 |
+| Data-flow paths | 74 | 74 | 77 |
+| Server / worker RSS after the second index | 978 / 918 MiB | 1,007 / 878 MiB | 990 / 919 MiB |
 
-Measured without rules for HiveMQ and without following Kotlin interfaces. Most of the time beyond the analysis goes into the graph. Together the two processes need up to 1,866 MiB for this project. Each figure is one run.
+Measured without rules for HiveMQ, and with Kotlin interfaces followed as in Java. Most of the time beyond the analysis goes into the graph. Together the two processes need up to 1,909 MiB for this project. Each figure is one run.

@@ -37,6 +37,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaReceiverParameterSymbol;
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality;
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolVisibility;
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol;
 import org.jetbrains.kotlin.analysis.api.types.KaType;
@@ -186,12 +187,24 @@ final class DeclarationExtractor {
                 kind,
                 outer == null ? null : TypeNames.of(outer),
                 supertypes(type, symbol),
+                annotations(type),
                 locate(type.getTextOffset())));
 
         Owner owner =
                 new Owner(name, name, kind == TypeKind.COMPANION && outer != null ? TypeNames.of(outer) : null, false);
         constructors(type, kind, owner);
         members(type.getDeclarations(), owner);
+    }
+
+    /** Names the annotations of a type. Broken code can have some without a name. */
+    private List<String> annotations(KtClassOrObject type) {
+        List<String> found = new ArrayList<>();
+        for (KtAnnotationEntry annotation : type.getAnnotationEntries()) {
+            KtTypeReference written = annotation.getTypeReference();
+            String name = written == null ? null : names.name(session.getType(written), written, false);
+            if (name != null) found.add(name);
+        }
+        return found;
     }
 
     private static TypeKind kind(KaNamedClassSymbol symbol) {
@@ -648,6 +661,7 @@ final class DeclarationExtractor {
     private List<CallableTrait> traits(KtDeclaration declaration, KaFunctionSymbol symbol) {
         List<CallableTrait> traits = new ArrayList<>();
         if (symbol instanceof KaNamedFunctionSymbol named && named.isSuspend()) traits.add(CallableTrait.SUSPENDING);
+        if (symbol.getModality() == KaSymbolModality.ABSTRACT) traits.add(CallableTrait.ABSTRACT);
         // The import tells which annotation it is, even without the library.
         for (KtAnnotationEntry annotation : declaration.getAnnotationEntries()) {
             if (COMPOSABLE.equals(names.written(annotation.getTypeReference()))) traits.add(CallableTrait.COMPOSABLE);

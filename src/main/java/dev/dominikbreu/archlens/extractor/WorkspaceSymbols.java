@@ -89,6 +89,11 @@ final class WorkspaceSymbols {
         return application == null ? null : modules.get(application);
     }
 
+    /** Returns the application of a registry module, or {@code null} if it has none. */
+    AppId application(String module) {
+        return applications.get(module);
+    }
+
     /** Identifies a function, method or constructor, or returns {@code null} for any other declaration. */
     CallableId identity(Symbol symbol) {
         AppId application = applications.get(symbol.module());

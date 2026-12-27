@@ -11,6 +11,8 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtInvocation;
@@ -79,6 +81,21 @@ public class SpringExtractor {
     private static final Set<String> FEIGN_CLIENT = Set.of("org.springframework.cloud.openfeign.FeignClient");
 
     private final SpringConfigResolver.Config config;
+
+    /** Annotations that make a type a component. Annotations of its members can do so too. */
+    static final Set<String> COMPONENT_ANNOTATIONS = Stream.of(
+                    SPRING_BOOT_APP,
+                    FEIGN_CLIENT,
+                    REST_CONTROLLERS,
+                    SERVICE,
+                    REPOSITORY,
+                    CONFIGURATION,
+                    COMPONENT,
+                    KAFKA_LISTENER,
+                    RABBIT_LISTENER,
+                    JMS_LISTENER)
+            .flatMap(Set::stream)
+            .collect(Collectors.toUnmodifiableSet());
 
     /** Creates an extractor with no config properties (no placeholder resolution). */
     public SpringExtractor() {

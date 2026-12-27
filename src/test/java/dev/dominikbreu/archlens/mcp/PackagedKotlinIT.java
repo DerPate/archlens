@@ -292,7 +292,8 @@ class PackagedKotlinIT {
             server.index(app);
             assertThat(server.calls())
                     .containsExactly(
-                            "Port#send() -> Mail#send() inferred",
+                            // Every implementation of an interface counts, as in plain Java code.
+                            "Port#send() -> Mail#send()",
                             "Work#run$lambda1() -> Audit#later()",
                             "Work#run() -> Port#send()");
         }

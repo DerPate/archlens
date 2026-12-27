@@ -3,6 +3,7 @@ package dev.dominikbreu.archlens.mcp;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -122,12 +123,81 @@ class PackagedParityIT {
                             "/pooled: persistence OrderRepository.save");
 
             server.index(kotlin);
-            // Java follows an interface into implementations that are components. Kotlin stops at the interface.
-            assertThat(sinks(server))
-                    .isEqualTo(expected.stream()
-                            .filter(sink -> !sink.startsWith("/component:"))
-                            .toList());
+            assertThat(sinks(server)).isEqualTo(expected);
         }
+    }
+
+    @Test
+    void kotlinTypesWithoutAJavaCounterpartFollowTheSameRule() throws Exception {
+        Path kotlin = project("kotlin-only", "kotlin/app/OrderService.kt", """
+                package app
+                import org.springframework.stereotype.Component
+                class OrderService(
+                    private val repo: OrderRepository,
+                    private val port: JavaPort,
+                    private val step: Step,
+                    private val base: Base,
+                    private val guarded: Guarded,
+                    private val rule: Rule,
+                ) {
+                    fun direct(id: String) { port.send(id) }
+                    fun each(id: String) { step.run(id) }
+                    fun pooled(id: String) { base.run(id) }
+                    fun cached(id: String) { guarded.run(id) }
+                    fun severalBehind(id: String) { rule.run(id) }
+                    fun oneBehind(id: String) { Action { repo.save(it) }.run(id) }
+                    fun componentBehind(id: String) {}
+                }
+                sealed interface Step {
+                    fun run(id: String)
+                    @Component class Save(private val repo: OrderRepository) : Step {
+                        override fun run(text: String) { repo.save(text) }
+                    }
+                    class Forgotten(private val repo: OrderRepository) : Step {
+                        override fun run(id: String) { repo.log(id) }
+                    }
+                }
+                abstract class Base(protected val repo: OrderRepository) { abstract fun run(id: String) }
+                abstract class Middle(repo: OrderRepository) : Base(repo) {
+                    override fun run(id: String) { repo.drop(id) }
+                }
+                @Component class Last(repo: OrderRepository) : Middle(repo)
+                interface Guarded { fun run(id: String) }
+                @Component class Guard(inner: Inner) : Guarded by inner
+                class Inner(private val repo: OrderRepository) : Guarded {
+                    override fun run(id: String) { repo.save(id) }
+                }
+                interface Rule { fun run(id: String) }
+                open class Usual { open fun run(id: String) {} }
+                @Component class Strict : Usual() { override fun run(id: String) { super.run(id) } }
+                @Component class Loose(private val repo: OrderRepository) : Usual(), Rule {
+                    override fun run(id: String) { repo.log(id) }
+                }
+                fun interface Action { fun run(id: String) }
+                """);
+        write(kotlin, "JavaPort", "public interface JavaPort { void send(String id); }");
+        write(kotlin, "JavaAdapter", """
+                @org.springframework.stereotype.Component
+                public class JavaAdapter implements JavaPort {
+                    private final OrderRepository repo;
+                    JavaAdapter(OrderRepository repo) { this.repo = repo; }
+                    public void send(String text) { repo.save(text); }
+                }
+                """);
+
+        try (PackagedServer server = new PackagedServer(temp.resolve("server"))) {
+            server.index(kotlin);
+            assertThat(sinks(server))
+                    .containsExactly(
+                            "/direct: persistence OrderRepository.save",
+                            "/each: persistence OrderRepository.save",
+                            "/pooled: persistence OrderRepository.drop",
+                            "/several: persistence OrderRepository.log");
+        }
+    }
+
+    private static void write(Path project, String type, String code) throws IOException {
+        Files.writeString(project.resolve("src/main/java/app/" + type + ".java"), "package app;\n" + code);
     }
 
     private Path project(String name, String file, String service) throws IOException {

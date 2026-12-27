@@ -3,6 +3,8 @@ package dev.dominikbreu.archlens.extractor;
 import dev.dominikbreu.archlens.model.*;
 import dev.dominikbreu.archlens.model.ids.AppId;
 import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtLiteral;
 import spoon.reflect.declaration.*;
@@ -103,6 +105,16 @@ public class QuarkusExtractor {
 
     /** Resolves producer and consumer operations performed through raw messaging-client fields. */
     private final MessagingCallSiteResolver callSiteResolver = new MessagingCallSiteResolver();
+
+    /** Annotations that make a type a component. Annotations of its members can do so too. */
+    static final Set<String> COMPONENT_ANNOTATIONS = Stream.of(
+                    REST_CLIENT_ANNOTATIONS,
+                    JAX_RS_PATH,
+                    WS_ENDPOINT_ANNOTATIONS,
+                    GRPC_SERVICE_ANNOTATIONS,
+                    CDI_SCOPE_ANNOTATIONS)
+            .flatMap(Set::stream)
+            .collect(Collectors.toUnmodifiableSet());
 
     /** Creates a Quarkus extractor using built-in annotation rules. */
     public QuarkusExtractor() {}

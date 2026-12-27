@@ -2,6 +2,7 @@ package dev.dominikbreu.archlens.extractor;
 
 import dev.dominikbreu.archlens.extractor.frontend.CallableDeclaration;
 import dev.dominikbreu.archlens.extractor.frontend.CallableKind;
+import dev.dominikbreu.archlens.extractor.frontend.CallableTrait;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendDiagnostic;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendModule;
 import dev.dominikbreu.archlens.extractor.frontend.Language;
@@ -201,6 +202,9 @@ final class JavaFrontend implements LanguageFrontend {
                 executable.getParameters().stream()
                         .map(CtNamedElement::getSimpleName)
                         .toList(),
+                executable instanceof CtMethod<?> method && method.isAbstract()
+                        ? List.of(CallableTrait.ABSTRACT)
+                        : List.of(),
                 returnType,
                 location(executable, owner, root));
     }

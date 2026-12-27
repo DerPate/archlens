@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.dominikbreu.archlens.extractor.frontend.CallableDeclaration;
+import dev.dominikbreu.archlens.extractor.frontend.CallableTrait;
 import dev.dominikbreu.archlens.extractor.frontend.Declaration;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendDiagnostic;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendModule;
@@ -268,6 +269,36 @@ class KotlinRuntimeTest {
         assertThat(callable(facts, "send").returnType()).isNull();
         assertThat(callable(facts, "<init>").key().parameterTypes()).containsExactly("com.lib.Client");
         assertThat(facts.types().getFirst().supertypes()).containsExactly("com.lib.Base", "Unknown");
+    }
+
+    @Test
+    void annotationsAndMissingCodeOfTypesAreReported() throws Exception {
+        ModuleFacts facts = extract(Map.of("Port.kt", """
+                package app
+                import org.springframework.stereotype.Service
+                import org.springframework.stereotype.Component as Bean
+                import org.unknown.*
+                annotation class Own
+                typealias Alias = Own
+                interface Port { val name: String; fun send(); fun ready() = true }
+                @Service class First : Port { override val name = ""; override fun send() {} }
+                @Bean @Alias class Second
+                @jakarta.inject.Singleton @Scoped class Third
+                abstract class Base { abstract fun run(); open fun stop() {} }
+                """));
+
+        assertThat(facts.types())
+                .filteredOn(type -> !type.annotations().isEmpty())
+                .extracting(type -> type.key().name() + " " + type.annotations())
+                .containsExactly(
+                        "app.First [org.springframework.stereotype.Service]",
+                        "app.Second [org.springframework.stereotype.Component, app.Own]",
+                        "app.Third [jakarta.inject.Singleton, Scoped]");
+        assertThat(facts.callables())
+                .filteredOn(callable -> callable.traits().contains(CallableTrait.ABSTRACT))
+                .extracting(callable ->
+                        callable.key().owner() + "." + callable.key().name())
+                .containsExactly("app.Port.send", "app.Base.run");
     }
 
     @Test

@@ -80,7 +80,8 @@ final class RunCoverage {
                     "What a library does with a Kotlin function it is given is unknown, unless it is an inline"
                             + " function, the JDK, the Kotlin standard library, coroutines or Compose. Calls inside such"
                             + " functions are not followed.",
-                    "A call on a Kotlin interface is not followed into its implementations.",
+                    "A call on a Kotlin interface runs every implementation that is a component. Overrides of open"
+                            + " methods that have code themselves are not followed.",
                     "The modules of one project are analyzed as if each could see all others."));
             if (report.classpathEntries == 0) {
                 report.limitations.add("No classpath was supplied, so Kotlin uses of library types stay unresolved.");

@@ -15,7 +15,7 @@ import spoon.reflect.reference.CtTypeReference;
  */
 public final class PersistenceEntityTypes {
 
-    private static final Set<String> ENTITY_ANNOTATIONS = Set.of(
+    static final Set<String> ENTITY_ANNOTATIONS = Set.of(
             "javax.persistence.Entity",
             "jakarta.persistence.Entity",
             "javax.persistence.MappedSuperclass",

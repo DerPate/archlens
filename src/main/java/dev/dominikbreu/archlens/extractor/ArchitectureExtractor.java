@@ -41,16 +41,16 @@ public class ArchitectureExtractor {
     private static final Logger LOG = LoggerFactory.getLogger(ArchitectureExtractor.class);
 
     /** Technology label for non-Boot Spring applications. */
-    private static final String SPRING = "spring";
+    static final String SPRING = "spring";
 
     /** Technology label for Spring Boot applications. */
-    private static final String SPRING_BOOT = "spring-boot";
+    static final String SPRING_BOOT = "spring-boot";
 
     /** Technology label for Java EE and Jakarta EE applications. */
-    private static final String JAVAEE = "javaee";
+    static final String JAVAEE = "javaee";
 
     /** Technology label for Quarkus applications. */
-    private static final String QUARKUS = "quarkus";
+    static final String QUARKUS = "quarkus";
 
     /** Fallback technology label for recognized Java build modules. */
     private static final String JAVA = "java";
@@ -660,7 +660,7 @@ public class ArchitectureExtractor {
     }
 
     /** Maps supported annotation-package prefixes to framework technology labels. */
-    private String technologyFromAnnotationName(String qualifiedName) {
+    static String technologyFromAnnotationName(String qualifiedName) {
         if (qualifiedName.startsWith("org.springframework.boot")) return SPRING_BOOT;
         if (qualifiedName.startsWith("org.springframework")) return SPRING;
         if (qualifiedName.startsWith("io.quarkus")) return QUARKUS;

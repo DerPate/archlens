@@ -213,14 +213,14 @@ On 2026-12-27, one run of 40 jobs with the same project and machine as in M10. A
 | --- | ---: | ---: | ---: |
 | JAR size | 126.5 MB | 126.6 MB | 135 MB |
 | Server startup, no worker | 0.67 s | 0.65 s | 1.0 s |
-| First job, including worker start | 14.8–15.8 s | 15.5 s | 19 s |
+| First job, including worker start | 14.8–15.8 s | 15.2 s | 19 s |
 | Second job | 5.0–5.6 s | 5.5 s | 6.5 s |
-| Jobs from the 11th on, median / 95th percentile | 2.28 / 2.46 s | 2.71 / 2.98 s | 2.9 / 3.1 s |
-| Peak RSS of both processes | 1,551 MiB | 1,651 MiB | 1,850 MiB |
-| Worker RSS after the last job / idle | 683 / 685 MiB | 730 / 730 MiB | 850 / 800 MiB |
+| Jobs from the 11th on, median / 95th percentile | 2.28 / 2.46 s | 2.69 / 2.92 s | 2.9 / 3.1 s |
+| Peak RSS of both processes | 1,551 MiB | 1,557 MiB | 1,850 MiB |
+| Worker RSS after the last job / idle | 683 / 685 MiB | 733 / 660 MiB | 850 / 800 MiB |
 | Retained heap, server / worker | 26.2 / 20.7 MiB | 27.1 / 20.7 MiB | 40 / 40 MiB |
-| Three servers, slowest first job | 24.1–25.2 s | 24.4 s | 30 s |
-| Three servers, summed RSS | 3,350–3,478 MiB | 3,315 MiB | 4,100 MiB |
+| Three servers, slowest first job | 24.1–25.2 s | 25.7 s | 30 s |
+| Three servers, summed RSS | 3,350–3,478 MiB | 3,269 MiB | 4,100 MiB |
 
 A warm job takes about 0.4 s longer than in M10, which leaves 0.1 to 0.2 s to the budget. On a busy machine, earlier builds exceeded time budgets twice (three servers 35.1 s; first job 29.4 s, median 3.04 s).
 

@@ -3,6 +3,8 @@ package dev.dominikbreu.archlens.extractor;
 import dev.dominikbreu.archlens.model.*;
 import dev.dominikbreu.archlens.model.ids.AppId;
 import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtLiteral;
 import spoon.reflect.declaration.*;
@@ -79,6 +81,12 @@ public class JavaEEExtractor {
      */
     private static final Set<String> ENTITY_ANNOTATIONS =
             Set.of("javax.persistence.Entity", "jakarta.persistence.Entity");
+
+    /** Annotations that make a type a component. Annotations of its members can do so too. */
+    static final Set<String> COMPONENT_ANNOTATIONS = Stream.of(
+                    EJB_STATELESS, EJB_STATEFUL, EJB_SINGLETON, MESSAGE_DRIVEN, JAX_RS_PATH)
+            .flatMap(Set::stream)
+            .collect(Collectors.toUnmodifiableSet());
 
     /** Creates a Java EE extractor using built-in annotation rules. */
     public JavaEEExtractor() {}

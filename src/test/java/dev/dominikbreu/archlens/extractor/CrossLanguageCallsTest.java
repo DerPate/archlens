@@ -45,6 +45,8 @@ class CrossLanguageCallsTest {
 
     private final ArchitectureModel model = new ArchitectureModel("ws");
     private final List<TypeDeclaration> types = new ArrayList<>();
+    private final java.util.Map<String, List<String>> annotations = new java.util.HashMap<>();
+    private String technology;
     private final List<CallableDeclaration> callables = new ArrayList<>();
     private final List<PropertyDeclaration> properties = new ArrayList<>();
     private final List<SymbolReference> references = new ArrayList<>();
@@ -193,40 +195,100 @@ class CrossLanguageCallsTest {
     }
 
     @Test
-    void anInterfaceCallIsNoProofOfWhatRuns() throws Exception {
+    void interfacesOfPlainCodeLeadToEveryImplementation() throws Exception {
+        implementedPort("lib.First", "lib.Second");
+
+        assertThat(calls())
+                .containsExactlyInAnyOrder(
+                        "lib.Service#run -> lib.Port|shop|lib.Port#send() [3]",
+                        "lib.Port#send -> app.Mail|shop|app.Mail#send() []",
+                        "lib.Port#send -> lib.First|shop|lib.First#send() []",
+                        "lib.Port#send -> lib.Second|shop|lib.Second#send() []");
+        assertThat(model.callEdges)
+                .filteredOn(edge -> "implementation".equals(edge.dispatch))
+                .hasSize(3)
+                .allSatisfy(edge -> {
+                    assertThat(edge.receiverEvidence).isEqualTo("small-polymorphic-expansion");
+                    assertThat(edge.receiverConfidence).isEqualTo(0.65);
+                    assertThat(edge.receiverExpansionCapped).isFalse();
+                });
+    }
+
+    @Test
+    void frameworkModulesOnlyLeadToAnnotatedImplementations() throws Exception {
+        technology = "spring";
+        annotated("lib.First", "Service");
+        implementedPort("lib.First", "lib.Second");
+
+        assertThat(calls())
+                .containsExactlyInAnyOrder(
+                        "lib.Service#run -> lib.Port|shop|lib.Port#send() [3]",
+                        "lib.Port#send -> app.Mail|shop|app.Mail#send() []",
+                        "lib.Port#send -> lib.First|shop|lib.First#send() []");
+    }
+
+    @Test
+    void implementationsThatAreNoComponentsAreOnlyListed() throws Exception {
+        technology = "quarkus";
         type("lib.Port", TypeKind.INTERFACE, null);
         callable("lib.Port", "send", List.of(), null, null, List.of());
-        type("lib.Many", TypeKind.INTERFACE, null);
-        callable("lib.Many", "go", List.of(), null, null, List.of());
-        types.add(new TypeDeclaration(
-                SymbolKey.type("lib.First"), List.of(), TypeKind.CLASS, null, List.of("lib.Many"), at(1)));
-        callable("lib.First", "go", List.of(), null, null, List.of());
-        types.add(new TypeDeclaration(
-                SymbolKey.type("lib.Second"), List.of(), TypeKind.CLASS, null, List.of("lib.Many"), at(1)));
-        callable("lib.Second", "go", List.of(), null, null, List.of());
-        type("lib.Service", TypeKind.CLASS, null);
-        SymbolKey run = SymbolKey.callable("lib.Service", "run", null, List.of());
-        callable("lib.Service", "run", List.of(), null, null, List.of());
-        use(run, ReferenceKind.CALL, SymbolKey.callable("lib.Port", "send", null, List.of()), 3);
-        use(run, ReferenceKind.CALL, SymbolKey.callable("lib.Many", "go", null, List.of()), 4);
+        implementation("lib.First");
+        implementation("lib.Second");
+        use(run(), ReferenceKind.CALL, SymbolKey.callable("lib.Port", "send", null, List.of()), 3);
+        index("app/Other.java", "package app; public class Other {}");
 
+        assertThat(calls())
+                .containsExactlyInAnyOrder(
+                        "lib.Service#run -> lib.Port|shop|lib.Port#send() [3]",
+                        "lib.Port#send -> lib.First|shop|lib.First#send() [] ambiguous",
+                        "lib.Port#send -> lib.Second|shop|lib.Second#send() [] ambiguous");
+    }
+
+    @Test
+    void tooManyImplementationsAreMarkedAsInJava() throws Exception {
+        implementedPort(java.util.stream.IntStream.range(0, 30)
+                .mapToObj(i -> "lib.Port" + i)
+                .toArray(String[]::new));
+
+        assertThat(model.callEdges)
+                .filteredOn(edge -> "implementation".equals(edge.dispatch))
+                .hasSize(25)
+                .allMatch(edge -> edge.receiverExpansionCapped);
+    }
+
+    /** Calls an interface with an implementation in Java and some in Kotlin. */
+    private void implementedPort(String... implementations) throws Exception {
+        type("lib.Port", TypeKind.INTERFACE, null);
+        callable("lib.Port", "send", List.of(), null, null, List.of());
+        for (String name : implementations) implementation(name);
+        use(run(), ReferenceKind.CALL, SymbolKey.callable("lib.Port", "send", null, List.of()), 3);
         index("app/Mail.java", """
                 package app;
                 import lib.Port;
                 public class Mail implements Port { public void send() {} }
                 """);
+    }
 
-        assertThat(calls())
-                .containsExactlyInAnyOrder(
-                        "lib.Service#run -> lib.Port|shop|lib.Port#send() [3]",
-                        "lib.Service#run -> lib.Many|shop|lib.Many#go() [4]",
-                        "lib.Port#send -> app.Mail|shop|app.Mail#send() [] inferred",
-                        "lib.Many#go -> lib.First|shop|lib.First#go() [] ambiguous",
-                        "lib.Many#go -> lib.Second|shop|lib.Second#go() [] ambiguous");
-        assertThat(model.callEdges)
-                .extracting(edge -> edge.dispatch)
-                .containsExactlyInAnyOrder(
-                        "interface", "interface", "implementation", "implementation", "implementation");
+    private SymbolKey run() {
+        type("lib.Service", TypeKind.CLASS, null);
+        callable("lib.Service", "run", List.of(), null, null, List.of());
+        return SymbolKey.callable("lib.Service", "run", null, List.of());
+    }
+
+    private void annotated(String type, String annotation) {
+        annotations.put(type, List.of(annotation));
+    }
+
+    private void implementation(String name) {
+        types.add(new TypeDeclaration(
+                SymbolKey.type(name),
+                List.of(),
+                TypeKind.CLASS,
+                null,
+                List.of("lib.Port"),
+                annotations.getOrDefault(name, List.of()),
+                at(1)));
+        callable(name, "send", List.of(), null, null, List.of());
     }
 
     // ── workspace ────────────────────────────────────────────────────────────
@@ -246,6 +308,7 @@ class CrossLanguageCallsTest {
         app.id = AppId.of("shop");
         app.name = "shop";
         app.rootPath = root.toString();
+        app.technology = technology;
         model.applications.add(app);
         java.getAllTypes().forEach(type -> {
             Component component = new Component();

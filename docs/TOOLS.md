@@ -638,9 +638,9 @@ assumed:
 - The result of a library call, and of a function whose code is unknown, depends on everything it is given.
 - An object consists of its constructor's arguments. Reading one of its properties therefore yields all of them.
 - A condition is not part of the value it decides about.
-- A call on an interface ends there, because the analysis does not know which implementation runs. Its possible
-  implementations are `CALLS` edges with `dispatch=implementation`. Java code is followed into implementations
-  that are components.
+- A call on an interface or an abstract method runs every implementation that is a component by the rules for Java:
+  a type with an annotation of the framework or, in a module without a known framework, any type. Up to 25 are
+  followed, more are marked `receiverExpansionCapped`.
 - Properties that code changes after construction, and collections or observable values they hold, are shared
   state. Properties of data and value classes are not. Writes are `store` sinks, reads seed tracking as above.
 
@@ -1094,10 +1094,12 @@ Edge labels:
   `resolution` is `resolved` if the target is known, `inferred` if it is an assumption and `ambiguous`
   if several overloads fit. The latter two carry `ambiguous=true`. Workflow, runtime-flow and
   data-flow analysis never follow them; `paths` and `impacted_by` do with `includeInferred`.
-  `dispatch=interface` marks a call from Kotlin to an interface method. If the workspace has exactly
-  one implementation, an `inferred` edge with `dispatch=implementation` leads from the interface method
-  to it. With two to five implementations there is an `ambiguous` edge to each, with more there is none.
-  Like all uncertain edges, they are for review and are not followed.
+  `dispatch=interface` marks a call from Kotlin to an interface method. Edges with
+  `dispatch=implementation` lead from there, or from an abstract method, to the implementations. As in Java they are
+  `resolved` with `receiverEvidence=small-polymorphic-expansion` if the implementation is a component: annotated in
+  a module that uses Spring, Quarkus or Java EE, or any type in other modules. If none is, one to five
+  implementations are listed as `inferred` (one) or `ambiguous`, for review only. If the interface itself is no
+  component, the edges start at the caller. Not covered are overrides of an `open` method that has code itself.
   Technical method names are `<init>` for constructors and initializers, `<get-x>` and `<set-x>` for
   code that runs when a Kotlin property is used, and `name$lambda1` for a lambda that is kept for
   later. Passing it on does not run it; see `execution`.

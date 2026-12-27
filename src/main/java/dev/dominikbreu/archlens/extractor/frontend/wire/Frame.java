@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 public record Frame(Type type, long job, byte[] body) {
 
     /** Version the worker announces in {@link Type#READY}. */
-    public static final String VERSION = "archlens-kotlin/6";
+    public static final String VERSION = "archlens-kotlin/7";
 
     /** Kinds of messages. Their order is part of the protocol. */
     public enum Type {

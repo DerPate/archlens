@@ -16,6 +16,8 @@ import dev.dominikbreu.archlens.extractor.frontend.SymbolReference;
 import dev.dominikbreu.archlens.extractor.frontend.SymbolRegistry;
 import dev.dominikbreu.archlens.extractor.frontend.TypeDeclaration;
 import dev.dominikbreu.archlens.extractor.frontend.TypeKind;
+import dev.dominikbreu.archlens.extractor.objectflow.ObjectFlowEvidence;
+import dev.dominikbreu.archlens.extractor.objectflow.ObjectFlowIndex;
 import dev.dominikbreu.archlens.extractor.sourcefacts.SourceLocation;
 import dev.dominikbreu.archlens.model.ArchitectureModel;
 import dev.dominikbreu.archlens.model.CallEdge;
@@ -25,6 +27,7 @@ import dev.dominikbreu.archlens.model.EntrypointType;
 import dev.dominikbreu.archlens.model.ExternalTypeUse;
 import dev.dominikbreu.archlens.model.FieldAccess;
 import dev.dominikbreu.archlens.model.SourceInfo;
+import dev.dominikbreu.archlens.model.ids.AppId;
 import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import dev.dominikbreu.archlens.model.ids.DependencyId;
@@ -33,6 +36,7 @@ import dev.dominikbreu.archlens.model.ids.FieldAccessId;
 import dev.dominikbreu.archlens.model.ids.FieldBinding;
 import dev.dominikbreu.archlens.model.ids.FieldRef;
 import dev.dominikbreu.archlens.model.ids.MethodRef;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -60,8 +64,14 @@ final class KotlinLinker {
     private final Map<DependencyId, Dependency> dependencies = new HashMap<>();
     private final Map<ExternalUse, ExternalTypeUse> externalTypes = new HashMap<>();
     private final Map<String, CallEdge> calls = new HashMap<>();
-    /** Called methods of interfaces, each with one edge that calls it. */
-    private final Map<CallableId, Symbol> interfaceMethods = new LinkedHashMap<>();
+    /** Called methods whose code a subtype can supply. */
+    private final Map<CallableId, Symbol> openMethods = new LinkedHashMap<>();
+    /** Technology of each application, which tells what its components are. */
+    private final Map<AppId, String> technologies = new HashMap<>();
+
+    private final Map<String, FrameworkComponents> rules = new HashMap<>();
+    private final Map<String, ModuleFacts> kotlin = new HashMap<>();
+    private Map<String, List<Symbol>> subtypes;
 
     /** A component and a library type it uses. */
     private record ExternalUse(ComponentId component, String type) {}
@@ -80,7 +90,11 @@ final class KotlinLinker {
         this.registry = symbols.registry();
         this.facts = facts;
         this.flows = new KotlinFlows(facts, symbols, run);
+        facts.stream()
+                .filter(module -> module.language() == Language.KOTLIN)
+                .forEach(module -> kotlin.put(module.module(), module));
         model.components.forEach(component -> components.add(component.id));
+        model.applications.forEach(application -> technologies.put(application.id, application.technology));
         model.dependencies.forEach(dependency -> dependencies.put(dependency.id, dependency));
     }
 
@@ -106,7 +120,21 @@ final class KotlinLinker {
             }
             ComponentId to = component(facts.module(), typeOf(reference.target()));
             if (to != null && !to.equals(from)) depend(from, to, reference);
-            if (to != null) {
+            // Nothing runs when the property is read unless an implementation has code for it.
+            if (reference.kind() == ReferenceKind.READ
+                    && reference.target().kind() == SymbolKind.PROPERTY
+                    && accessor(facts.module(), reference.target(), true) == null) {
+                Symbol property = open(facts.module(), reference.target());
+                if (property != null) {
+                    dispatch(
+                            facts.module(),
+                            from,
+                            reference.from(),
+                            property,
+                            null,
+                            reference.location().line());
+                }
+            } else if (to != null) {
                 call(
                         facts.module(),
                         from,
@@ -123,7 +151,20 @@ final class KotlinLinker {
             if (invocation.library()) continue;
             ComponentId from = component(facts.module(), typeOf(invocation.in()));
             ComponentId to = component(facts.module(), typeOf(invocation.callee()));
-            if (from == null || to == null) continue;
+            if (from == null) continue;
+            if (to == null) {
+                Symbol method = open(facts.module(), invocation.callee());
+                if (method != null) {
+                    dispatch(
+                            facts.module(),
+                            from,
+                            invocation.in(),
+                            method,
+                            invocation.call(),
+                            invocation.location().line());
+                }
+                continue;
+            }
             CallEdge edge = call(
                     facts.module(),
                     from,
@@ -147,15 +188,15 @@ final class KotlinLinker {
      * code it calls, and the implementations behind interfaces.
      */
     private void complete() {
-        Set<ComponentId> kotlin = new HashSet<>();
+        Set<ComponentId> inKotlin = new HashSet<>();
         model.components.stream()
                 .filter(component -> "kotlin".equals(component.language))
-                .forEach(component -> kotlin.add(component.id));
+                .forEach(component -> inKotlin.add(component.id));
         for (CallEdge edge : List.copyOf(model.callEdges)) {
-            if (!kotlin.contains(edge.toComponentId)) continue;
+            if (!inKotlin.contains(edge.toComponentId)) continue;
             Symbol called = symbols.declaration(edge.toCallable);
-            if (called != null && isInterface(called)) interfaceMethods.putIfAbsent(edge.toCallable, called);
-            if (kotlin.contains(edge.fromComponentId)) continue;
+            if (called != null && isOpen(called)) openMethods.putIfAbsent(edge.toCallable, called);
+            if (inKotlin.contains(edge.fromComponentId)) continue;
             depend(
                     edge.fromComponentId,
                     edge.toComponentId,
@@ -166,7 +207,7 @@ final class KotlinLinker {
                         default -> ResolutionStatus.AMBIGUOUS;
                     });
         }
-        interfaceMethods.forEach(this::implement);
+        openMethods.forEach(this::implement);
         for (CallEdge edge : calls.values()) {
             edge.valueFlow.forEach((name, parameters) -> {
                 if (!name.contains("#"))
@@ -217,9 +258,9 @@ final class KotlinLinker {
                     new SourceInfo(symbols.path(module, location.file()), line, "invocation", edge.receiverConfidence);
         }
         if (line > 0 && !edge.callSiteLines.contains(line)) edge.callSiteLines.add(line);
-        if (callee != null && isInterface(resolution.candidates().getFirst())) {
-            edge.dispatch = "interface";
-            interfaceMethods.putIfAbsent(callee, resolution.candidates().getFirst());
+        if (callee != null && isOpen(resolution.candidates().getFirst())) {
+            if (isInterface(resolution.candidates().getFirst())) edge.dispatch = "interface";
+            openMethods.putIfAbsent(callee, resolution.candidates().getFirst());
         }
         if (resolution.status() == ResolutionStatus.RESOLVED
                 && resolution.candidates().getFirst().declaration() instanceof CallableDeclaration called) {
@@ -363,66 +404,182 @@ final class KotlinLinker {
     }
 
     /**
-     * Leads from an interface method to its implementations in the workspace. A single one is assumed to
-     * run; several stay ambiguous, and too many say nothing.
+     * Leads from a method without code of its own to its implementations. The rule is that for Java: those that
+     * are components are followed, unless there are too many. If none is a component, a few are listed as
+     * possible targets, which nothing follows.
      */
     private void implement(CallableId method, Symbol declaration) {
-        String owner = declaration.key().owner();
-        List<Symbol> implementations = facts.stream()
-                .flatMap(module -> module.types().stream()
-                        .filter(type -> type.kind() != TypeKind.INTERFACE)
-                        .filter(type -> extend(module.module(), type.key().name(), owner, new HashSet<>()))
-                        .map(type -> new Symbol(module.module(), module.language(), type)))
-                .toList();
-        // Subclasses can share an inherited implementation, and a delegating class has none of its own.
-        Map<CallableId, Symbol> running = new LinkedHashMap<>();
-        for (Symbol implementation : implementations) {
-            List<String> types = declaration.key().parameterTypes();
-            List<Symbol> methods = symbols.members(
-                    implementation.module(), implementation, declaration.key().name(), types.size(), types);
-            CallableId callee = methods.size() == 1 ? symbols.identity(methods.getFirst()) : null;
-            if (callee != null && !callee.equals(method)) running.putIfAbsent(callee, methods.getFirst());
-        }
-        if (running.size() > MOST_IMPLEMENTATIONS) return;
-        running.forEach((callee, code) -> implement(method, declaration, callee, code, running.size() == 1));
+        ComponentId from = component(declaration.module(), declaration.key().owner());
+        if (from == null) return;
+        MethodRef caller = new MethodRef(from, declaration.key().name(), method);
+        Map<CallableId, Symbol> followed = implementations(declaration, true);
+        followed.entrySet().stream()
+                .limit(ObjectFlowIndex.DEFAULT_POLYMORPHIC_TARGET_CAP)
+                .forEach(code -> {
+                    CallEdge edge = implementation(
+                            caller, code.getKey(), code.getValue(), ObjectFlowEvidence.SMALL_POLYMORPHIC_EXPANSION);
+                    if (edge == null) return;
+                    edge.receiverExpansionCapped = followed.size() > ObjectFlowIndex.DEFAULT_POLYMORPHIC_TARGET_CAP;
+                    parameters(declaration, code.getValue())
+                            .forEach((name, parameter) -> edge.valueFlow.put(name, Set.of(parameter)));
+                });
+        if (!followed.isEmpty()) return;
+
+        Map<CallableId, Symbol> possible = implementations(declaration, false);
+        if (possible.size() > MOST_IMPLEMENTATIONS) return;
+        boolean sole = possible.size() == 1;
+        possible.forEach((callee, code) -> {
+            ComponentId to = component(code.module(), code.key().owner());
+            if (to == null) return;
+            CallEdge edge = edge(caller, to, code.key().name(), callee, sole ? CallEdge.INFERRED : CallEdge.AMBIGUOUS);
+            describe(edge, code, sole ? "sole-implementation" : "possible-implementation", sole ? 0.5 : 0.3);
+            parameters(declaration, code).forEach((name, parameter) -> edge.valueFlow.put(name, Set.of(parameter)));
+        });
     }
 
-    private void implement(CallableId method, Symbol declaration, CallableId callee, Symbol code, boolean sole) {
-        ComponentId from = component(declaration.module(), declaration.key().owner());
+    /**
+     * Calls the implementations of a method directly where no edge can lead through its declaration: a Java
+     * interface that is no component, or a property that only its implementations have code for.
+     */
+    private void dispatch(String module, ComponentId from, SymbolKey in, Symbol declaration, Integer call, int line) {
+        Map<CallableId, Symbol> followed = implementations(declaration, true);
+        if (followed.size() > ObjectFlowIndex.DEFAULT_POLYMORPHIC_TARGET_CAP) return;
+        MethodRef caller = symbols.caller(module, from, in);
+        followed.forEach((callee, code) -> {
+            if (callee.equals(caller.callable())) return;
+            CallEdge edge = implementation(caller, callee, code, ObjectFlowEvidence.SMALL_POLYMORPHIC_EXPANSION);
+            if (edge == null) return;
+            if (line > 0 && !edge.callSiteLines.contains(line)) edge.callSiteLines.add(line);
+            if (call == null) return;
+            Map<String, Set<String>> given = new LinkedHashMap<>();
+            Map<String, String> literals = new LinkedHashMap<>();
+            flows.pass(new KotlinFlows.Site(module, in), call, given, literals);
+            Map<String, String> parameters = parameters(declaration, code);
+            given.forEach((name, passed) -> passed.forEach(parameter -> edge.valueFlow
+                    .computeIfAbsent(name, _ -> new LinkedHashSet<>())
+                    .add(parameters.getOrDefault(parameter, parameter))));
+            literals.forEach((parameter, text) ->
+                    edge.resolvedLiteralArgs.putIfAbsent(parameters.getOrDefault(parameter, parameter), text));
+        });
+    }
+
+    private CallEdge implementation(MethodRef caller, CallableId callee, Symbol code, ObjectFlowEvidence evidence) {
         ComponentId to = component(code.module(), code.key().owner());
-        if (from == null || to == null) return;
-        CallEdge edge = edge(
-                new MethodRef(from, declaration.key().name(), method),
-                to,
-                code.key().name(),
-                callee,
-                sole ? CallEdge.INFERRED : CallEdge.AMBIGUOUS);
+        if (to == null) return null;
+        CallEdge edge = edge(caller, to, code.key().name(), callee, CallEdge.RESOLVED);
+        if (edge.source == null) {
+            describe(edge, code, evidence.name().toLowerCase(Locale.ROOT).replace('_', '-'), evidence.confidence());
+        }
+        return edge;
+    }
+
+    private void describe(CallEdge edge, Symbol code, String evidence, double confidence) {
         edge.dispatch = "implementation";
-        edge.receiverEvidence = sole ? "sole-implementation" : "possible-implementation";
-        edge.receiverConfidence = sole ? 0.5 : 0.3;
-        if (declaration.declaration() instanceof CallableDeclaration declared
-                && code.declaration() instanceof CallableDeclaration running) {
+        edge.receiverEvidence = evidence;
+        edge.receiverConfidence = confidence;
+        SourceLocation location = code.declaration().location();
+        edge.source =
+                new SourceInfo(symbols.path(code.module(), location.file()), location.line(), "invocation", confidence);
+    }
+
+    /** Pairs the parameters of a method with those of an implementation, which may name them differently. */
+    private static Map<String, String> parameters(Symbol method, Symbol implementation) {
+        Map<String, String> parameters = new LinkedHashMap<>();
+        if (method.declaration() instanceof CallableDeclaration declared
+                && implementation.declaration() instanceof CallableDeclaration running) {
             int shared = Math.min(
                     declared.parameterNames().size(), running.parameterNames().size());
             for (int i = 0; i < shared; i++) {
-                edge.valueFlow.put(
+                parameters.put(
                         declared.parameterNames().get(i),
-                        Set.of(running.parameterNames().get(i)));
+                        running.parameterNames().get(i));
             }
         }
-        SourceLocation location = code.declaration().location();
-        edge.source = new SourceInfo(
-                symbols.path(code.module(), location.file()), location.line(), "invocation", edge.receiverConfidence);
+        return parameters;
     }
 
-    /** Tells whether a type has another among its direct or indirect supertypes. */
-    private boolean extend(String module, String type, String supertype, Set<String> visited) {
-        if (!visited.add(type)) return false;
-        Resolution resolution = registry.resolve(module, SymbolKey.type(type));
-        return resolution.status() == ResolutionStatus.RESOLVED
-                && resolution.candidates().getFirst().declaration() instanceof TypeDeclaration declared
-                && declared.supertypes().stream()
-                        .anyMatch(name -> name.equals(supertype) || extend(module, name, supertype, visited));
+    /**
+     * Finds the code behind a method in the subtypes of its owner. Subclasses can share inherited code, and a
+     * class that delegates to another object has none of its own.
+     */
+    private Map<CallableId, Symbol> implementations(Symbol method, boolean components) {
+        SymbolKey key = method.key();
+        // The getter of an abstract property is known by the property only.
+        String name = key.kind() == SymbolKind.PROPERTY ? SymbolKey.getter(key).name() : key.name();
+        List<String> types = key.parameterTypes() == null ? List.of() : key.parameterTypes();
+        Map<CallableId, Symbol> found = new LinkedHashMap<>();
+        for (Symbol type : subtypes().getOrDefault(key.owner(), List.of())) {
+            if (components && !isComponent(type)) continue;
+            List<Symbol> methods = symbols.members(type.module(), type, name, types.size(), types);
+            CallableId callee = methods.size() == 1 ? symbols.identity(methods.getFirst()) : null;
+            if (callee == null || methods.getFirst().key().equals(key) || isAbstract(methods.getFirst())) continue;
+            found.putIfAbsent(callee, methods.getFirst());
+        }
+        return found;
+    }
+
+    /** Applies the rule for Java components. Kotlin classes of any kind are in the graph, so that tells nothing. */
+    private boolean isComponent(Symbol type) {
+        if (type.language() != Language.KOTLIN)
+            return component(type.module(), type.key().name()) != null;
+        FrameworkComponents rule = rules.computeIfAbsent(
+                type.module(),
+                module -> FrameworkComponents.of(
+                        technologies.get(symbols.application(module)),
+                        kotlin.get(module).types().stream()
+                                .flatMap(declared -> declared.annotations().stream())
+                                .toList()));
+        return rule.include(((TypeDeclaration) type.declaration()).annotations());
+    }
+
+    /** Lists the types below each type that are no interfaces themselves. */
+    private Map<String, List<Symbol>> subtypes() {
+        if (subtypes != null) return subtypes;
+        subtypes = new HashMap<>();
+        for (ModuleFacts module : facts) {
+            for (TypeDeclaration declared : module.types()) {
+                if (declared.kind() == TypeKind.INTERFACE) continue;
+                Symbol type = new Symbol(module.module(), module.language(), declared);
+                Set<String> above = new LinkedHashSet<>();
+                supertypes(module.module(), declared, above);
+                above.forEach(supertype -> subtypes.computeIfAbsent(supertype, _ -> new ArrayList<>())
+                        .add(type));
+            }
+        }
+        return subtypes;
+    }
+
+    private void supertypes(String module, TypeDeclaration type, Set<String> found) {
+        for (String supertype : type.supertypes()) {
+            if (!found.add(supertype)) continue;
+            Resolution resolution = registry.resolve(module, SymbolKey.type(supertype));
+            if (resolution.status() == ResolutionStatus.RESOLVED
+                    && resolution.candidates().getFirst().declaration() instanceof TypeDeclaration declared) {
+                supertypes(module, declared, found);
+            }
+        }
+    }
+
+    private static boolean isAbstract(Symbol method) {
+        return switch (method.declaration()) {
+            case CallableDeclaration callable -> callable.traits().contains(CallableTrait.ABSTRACT);
+            // Neither stored nor computed.
+            case PropertyDeclaration property -> property.traits().isEmpty();
+            default -> false;
+        };
+    }
+
+    /** Tells whether a subtype decides what a call of the method runs. */
+    private boolean isOpen(Symbol method) {
+        return isAbstract(method) || isInterface(method);
+    }
+
+    /** Finds the method or property a use refers to if a subtype decides what runs. */
+    private Symbol open(String module, SymbolKey used) {
+        Resolution resolution = registry.resolve(module, used);
+        if (resolution.status() != ResolutionStatus.RESOLVED) return null;
+        Symbol declared = resolution.candidates().getFirst();
+        return isOpen(declared) ? declared : null;
     }
 
     /** Returns the edge for calls of one method by another, adding it at the first. */

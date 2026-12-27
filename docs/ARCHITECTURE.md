@@ -35,7 +35,8 @@ languages are known and adds the calls Kotlin code makes. `KotlinCallees` finds 
 that Java code calls, for `CallGraphExtractor`. The worker describes how values move within each function;
 `KotlinFlows` connects that across functions, so that `CallEdge.valueFlow` and `FieldAccess.sources` tell
 `DataFlowTracer` exactly what continues. `KotlinExecutions` decides when functions run that are passed on,
-based on `KotlinLibraries` (JDK, Kotlin standard library and coroutines) and `ComposeLibrary`. `WorkspaceSymbols`
+based on `KotlinLibraries` (JDK, Kotlin standard library and coroutines) and `ComposeLibrary`. `FrameworkComponents`
+applies the component rules of the Java extractors to Kotlin types, for calls on interfaces. `WorkspaceSymbols`
 resolves names of both languages to one identity. See
 [Standby Kotlin JVM](kotlin/ARCHITECTURE.md#standby-kotlin-jvm).
 
