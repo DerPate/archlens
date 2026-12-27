@@ -44,6 +44,12 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
             <td>optional</td>
             <td>Absolute paths of JARs or class directories used to resolve types in Kotlin sources. ArchLens never runs your build or downloads dependencies.</td>
           </tr>
+          <tr>
+            <td>force</td>
+            <td>boolean</td>
+            <td>optional</td>
+            <td>Index even if nothing has changed. By default the last complete result is used again if all inputs are the same.</td>
+          </tr>
         </tbody>
       </table>
 

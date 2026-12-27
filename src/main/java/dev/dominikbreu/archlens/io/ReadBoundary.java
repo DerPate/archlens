@@ -28,9 +28,12 @@ public final class ReadBoundary {
     private static final ScopedValue<ReadBoundary> CURRENT = ScopedValue.newInstance();
 
     private final Set<Path> areas;
+    /** Shared with boundaries opened inside this one. */
+    private final Set<Path> asked;
 
     private ReadBoundary(Set<Path> areas) {
         this.areas = Set.copyOf(areas);
+        this.asked = CURRENT.isBound() ? CURRENT.get().asked : new HashSet<>();
     }
 
     /**
@@ -61,11 +64,48 @@ public final class ReadBoundary {
         return !CURRENT.isBound() || CURRENT.get().contains(file);
     }
 
+    /**
+     * Returns the directories below which files may be read.
+     *
+     * @return real paths, empty outside {@link #within}
+     */
+    static Set<Path> areas() {
+        return CURRENT.isBound() ? CURRENT.get().areas : Set.of();
+    }
+
+    /**
+     * Returns what readers have asked for so far, whether it was allowed or not.
+     *
+     * @return real paths of files and directories; of a missing one, where it would be. Empty outside
+     *     {@link #within}
+     */
+    public static Set<Path> asked() {
+        return CURRENT.isBound() ? Set.copyOf(CURRENT.get().asked) : Set.of();
+    }
+
+    /** Resolves the links of a path as far as it exists. */
+    private static Path place(Path path) {
+        Path absolute = path.toAbsolutePath();
+        for (Path above = absolute; above != null; above = above.getParent()) {
+            if (!Files.exists(above)) continue;
+            try {
+                return above.toRealPath().resolve(above.relativize(absolute)).normalize();
+            } catch (IOException _) {
+                break;
+            }
+        }
+        return absolute.normalize();
+    }
+
     private boolean contains(File file) {
-        if (!file.exists()) return false;
+        if (!file.exists()) {
+            asked.add(place(file.toPath()));
+            return false;
+        }
         try {
             // Not normalized first: "link/.." must mean what it means when the file is opened.
             Path real = file.toPath().toRealPath();
+            asked.add(real);
             if (areas.stream().anyMatch(real::startsWith)) return true;
             LOG.warn("Skipping {}: it resolves outside the indexed project", file);
         } catch (IOException error) {

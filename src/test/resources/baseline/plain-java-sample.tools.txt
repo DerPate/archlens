@@ -8,7 +8,7 @@ App: plain-java-sample [java, jar]
   Root: $ROOT
   Components: 2
 --- structured
-{activePredatesRequest=false, activeSnapshotId=SNAPSHOT, activeStatus=complete, appCount=1, classpathEntries=0, componentCount=2, coverage=[{discoveredFiles=2, failedFiles=0, language=java, module=plain-java-sample, parsedFiles=2}], durationMillis=N, entrypointCount=1, snapshotId=SNAPSHOT, stageMillis=N, startedAt=TIME, status=complete, versions={archlens=VERSION, spoon=11.5.0}, workspaceId=HASH-plain-java-sample}
+{activePredatesRequest=false, activeSnapshotId=SNAPSHOT, activeStatus=complete, appCount=1, classpathEntries=0, componentCount=2, coverage=[{discoveredFiles=2, failedFiles=0, language=java, module=plain-java-sample, parsedFiles=2}], durationMillis=N, entrypointCount=1, reused=false, snapshotId=SNAPSHOT, stageMillis=N, startedAt=TIME, status=complete, versions={archlens=VERSION, spoon=11.5.0}, workspaceId=HASH-plain-java-sample}
 
 === list_apps {} error=false
 Applications (1):

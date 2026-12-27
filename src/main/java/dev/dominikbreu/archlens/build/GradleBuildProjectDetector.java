@@ -59,7 +59,7 @@ public class GradleBuildProjectDetector implements BuildProjectDetector {
                     .map(include -> new File(root, include.replace(':', File.separatorChar)))
                     .toList();
             for (File moduleRoot : moduleRoots) {
-                if (moduleRoot.exists() && !ReadBoundary.allows(moduleRoot)) continue;
+                if (!ReadBoundary.allows(moduleRoot) && moduleRoot.exists()) continue;
                 modules.add(toModule(moduleRoot, root.getName(), moduleRoots, catalog));
             }
         }

@@ -44,7 +44,8 @@ resolves names of both languages to one identity. See
 
 `IndexWorkspaceTool` drives a run, which `extractor/IndexRun` lets a client watch and cancel. `ModelCache`
 publishes the result through `SnapshotStore`: the graph file is written and checked before a manifest names it.
-Each workspace retains its latest complete and its latest partial snapshot. `RunCoverage` turns the frontends'
+Each workspace retains its latest complete and its latest partial snapshot. If `io/InputState` finds the same
+inputs as for the complete one, `ModelCache.reuse` activates it instead of indexing. `RunCoverage` turns the frontends'
 results into the report stored with the graph, which `GraphQuery.report()` and `diagnostics(...)` return.
 `mcp/ToolCalls` connects the client's cancellation with the call it means. See
 [Index publication](kotlin/INDEXING_LIFECYCLE.md).

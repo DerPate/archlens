@@ -57,13 +57,13 @@ class IndexWorkspaceToolTest {
 
         assertThat(((Map<?, ?>) result.structured()).get("stageMillis"))
                 .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
-                .containsOnlyKeys("deployment", "graph", "storage");
+                .containsOnlyKeys("changes", "deployment", "graph", "storage");
         assertThat(new ModelCache(tempDir.toString())
                         .graph()
                         .report()
                         .orElseThrow()
                         .stageMillis())
-                .containsOnlyKeys("deployment", "graph");
+                .containsOnlyKeys("changes", "deployment", "graph");
     }
 
     @Test

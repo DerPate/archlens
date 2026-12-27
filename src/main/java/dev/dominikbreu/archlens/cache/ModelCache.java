@@ -123,7 +123,44 @@ public class ModelCache {
      * @throws IOException if the graph cannot be written
      */
     public Publication publish(ArchitectureModel model, Runnable beforeActivation) throws IOException {
-        return publish(model, () -> {}, beforeActivation);
+        return publish(model, () -> {}, () -> null, beforeActivation);
+    }
+
+    /**
+     * Makes a workspace the active one again if its complete snapshot was made from the same inputs. If
+     * there is none or it cannot be read, nothing changes.
+     *
+     * @param workspaceId id of the workspace
+     * @param inputs digest of the current inputs
+     * @param beforeActivation runs once the snapshot is known to be usable; may throw to give up
+     * @return the snapshot, or empty if the workspace has to be indexed
+     * @throws IOException if the workspace cannot be activated
+     */
+    public Optional<Publication> reuse(String workspaceId, String inputs, Runnable beforeActivation)
+            throws IOException {
+        SnapshotStore snapshots = new SnapshotStore(workspaceDir(workspaceId));
+        Location found;
+        GraphStore usable = store;
+        try {
+            SnapshotStore.Manifest manifest = snapshots.manifest();
+            if (manifest.complete() == null || !inputs.equals(manifest.inputs()) || !snapshots.has(manifest.complete()))
+                return Optional.empty();
+            found = new Location(workspaceId, manifest.complete());
+            if (!found.equals(loaded)) {
+                usable = new GraphStore();
+                if (!snapshots.load(found.snapshot(), usable)) return Optional.empty();
+            }
+        } catch (IOException _) {
+            // Indexing replaces what is damaged.
+            return Optional.empty();
+        }
+        beforeActivation.run();
+        SnapshotStore.replace(activeWorkspaceFile(), workspaceId);
+        inMemoryOnly = false;
+        store = usable;
+        loaded = found;
+        Snapshot active = new Snapshot(found.snapshot(), true);
+        return Optional.of(new Publication(workspaceId, active, active));
     }
 
     /**
@@ -132,11 +169,14 @@ public class ModelCache {
      *
      * @param model architecture model with its report
      * @param beforeStorage runs once the graph is built; may change the report or throw to give up
+     * @param inputs tells what the model was made from, for {@link #reuse}, or gives {@code null} if the
+     *     snapshot must not be reused; called after {@code beforeStorage}
      * @param beforeActivation runs once the snapshot is safe on disk; may throw to give up
      * @return what was stored and what queries get now
      * @throws IOException if the graph cannot be written
      */
-    public Publication publish(ArchitectureModel model, Runnable beforeStorage, Runnable beforeActivation)
+    public Publication publish(
+            ArchitectureModel model, Runnable beforeStorage, Supplier<String> inputs, Runnable beforeActivation)
             throws IOException {
         boolean complete = model.report.status(!model.components.isEmpty()) == IndexReport.Status.COMPLETE;
         String id = SNAPSHOT_TIME.format(Instant.now()) + "-"
@@ -146,14 +186,16 @@ public class ModelCache {
         new GraphProjector().project(model, candidate);
         beforeStorage.run();
         candidate.report = GraphQuery.SnapshotReport.of(model).toJson();
+        String madeFrom = inputs.get();
 
         String workspace = workspaceKey(model);
         Path directory = workspaceDir(workspace);
         createPrivateDirectories(directory);
-        SnapshotStore.Manifest retained = new SnapshotStore(directory).publish(id, complete, candidate, step -> {
-            observer.accept(step);
-            if (step == SnapshotStore.Step.PLACED) beforeActivation.run();
-        });
+        SnapshotStore.Manifest retained = new SnapshotStore(directory)
+                .publish(id, complete, madeFrom, candidate, step -> {
+                    observer.accept(step);
+                    if (step == SnapshotStore.Step.PLACED) beforeActivation.run();
+                });
         SnapshotStore.replace(activeWorkspaceFile(), workspace);
 
         Location active = new Location(workspace, retained.active());

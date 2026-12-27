@@ -173,9 +173,19 @@ public class ArchitectureExtractor {
         return ReadBoundary.within(projectPaths, () -> extractWithin(projectPaths, classpath, run));
     }
 
+    /**
+     * Names the workspace that a list of projects forms.
+     *
+     * @param projectPaths project roots as passed to {@link #extract}
+     * @return the model's workspace path
+     */
+    public static String workspacePath(List<String> projectPaths) {
+        return String.join(",", projectPaths);
+    }
+
     /** Runs every extraction pass; all file reads happen inside the caller's read boundary. */
     private ArchitectureModel extractWithin(List<String> projectPaths, List<String> classpath, IndexRun run) {
-        ArchitectureModel model = new ArchitectureModel(String.join(",", projectPaths));
+        ArchitectureModel model = new ArchitectureModel(workspacePath(projectPaths));
         Spans.traced("extract", () -> {
             Span.current().setAttribute("workspace-path", model.workspacePath);
             run.enter(Stage.DISCOVERY);

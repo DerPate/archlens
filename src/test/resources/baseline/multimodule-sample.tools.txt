@@ -14,7 +14,7 @@ App: domain [java, jar]
   Root: $ROOT/domain
   Components: 1
 --- structured
-{activePredatesRequest=false, activeSnapshotId=SNAPSHOT, activeStatus=complete, appCount=3, classpathEntries=0, componentCount=3, coverage=[{discoveredFiles=1, failedFiles=0, language=java, module=api, parsedFiles=1}, {discoveredFiles=1, failedFiles=0, language=java, module=domain, parsedFiles=1}, {discoveredFiles=1, failedFiles=0, language=java, module=service, parsedFiles=1}], durationMillis=N, entrypointCount=1, snapshotId=SNAPSHOT, stageMillis=N, startedAt=TIME, status=complete, versions={archlens=VERSION, spoon=11.5.0}, workspaceId=HASH-multimodule-sample}
+{activePredatesRequest=false, activeSnapshotId=SNAPSHOT, activeStatus=complete, appCount=3, classpathEntries=0, componentCount=3, coverage=[{discoveredFiles=1, failedFiles=0, language=java, module=api, parsedFiles=1}, {discoveredFiles=1, failedFiles=0, language=java, module=domain, parsedFiles=1}, {discoveredFiles=1, failedFiles=0, language=java, module=service, parsedFiles=1}], durationMillis=N, entrypointCount=1, reused=false, snapshotId=SNAPSHOT, stageMillis=N, startedAt=TIME, status=complete, versions={archlens=VERSION, spoon=11.5.0}, workspaceId=HASH-multimodule-sample}
 
 === list_apps {} error=false
 Applications (3):

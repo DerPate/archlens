@@ -108,6 +108,8 @@ java -jar target/archlens.jar
 - **Tool data-access pattern**: MCP tools call `cache.graph()` only. `IndexWorkspaceTool`
   is the only writer and keeps its direct `ModelCache` reference. No other tool calls
   `cache.load()`, `cache.index()`, or `cache.store()`.
+- **Reading project files**: ask `ReadBoundary.allows` before opening or descending into a path, also if it may
+  not exist. Unchanged projects are not indexed again, and this is how `InputState` learns what a run depends on.
 - Update `docs/TOOLS.md` when adding or changing MCP tools.
 - Update `docs/ARCHITECTURE.md` when changing major package responsibilities.
 - When adding new graph vertex/edge labels in `GraphProjector.java`, also:

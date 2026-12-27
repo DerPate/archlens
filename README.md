@@ -187,7 +187,8 @@ Mermaid rendering uses broadly compatible flowcharts by default. Set
 `ARCHLENS_MCP_EXPERIMENTAL_C4=true` to opt into Mermaid C4 syntax for system and container views.
 
 Component, entrypoint, and dependency IDs are stable bare strings shared across all tools. Re-run
-`index_workspace` after source changes or when upgrading from an older cache format.
+`index_workspace` after source changes or when upgrading from an older cache format. If nothing has changed, it
+returns the last complete result without indexing again.
 
 ## Kotlin Support
 

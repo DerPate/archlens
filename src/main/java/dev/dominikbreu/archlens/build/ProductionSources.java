@@ -126,7 +126,7 @@ record ProductionSources(List<File> roots, List<File> java, List<File> kotlin) {
         /** Output and test names count only where a build tool puts them; packages may be called the same. */
         private boolean isExcluded(File directory, boolean inProject) {
             String name = directory.getName();
-            if (name.startsWith(".") || modules.contains(directory)) return true;
+            if (name.startsWith(".") || "node_modules".equals(name) || modules.contains(directory)) return true;
             if (inProject && BUILD_OUTPUT.contains(name)) return true;
             boolean sourceSet = "src".equals(directory.getParentFile().getName());
             return (inProject || sourceSet) && TESTS.matcher(name).matches();

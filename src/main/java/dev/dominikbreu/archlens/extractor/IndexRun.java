@@ -12,6 +12,8 @@ import java.util.function.Supplier;
 public final class IndexRun {
     /** Parts of a run, in order. */
     public enum Stage {
+        /** Compares the inputs with those of the last result. */
+        CHANGES("Looking for changes"),
         /** Reads build files and lists source files. */
         DISCOVERY("Finding modules and sources"),
         /** Parses Java and finds components and entrypoints. */
@@ -28,7 +30,7 @@ public final class IndexRun {
         DEPLOYMENT("Reading deployment files"),
         /** Turns the results into the graph and derives pipelines from it. */
         GRAPH("Building the graph"),
-        /** Writes and checks the snapshot. */
+        /** Compares the inputs again, then writes and checks the snapshot. */
         STORAGE("Storing the graph");
 
         private final String description;

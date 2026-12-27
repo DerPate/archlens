@@ -164,7 +164,7 @@ public class MavenBuildProjectDetector implements BuildProjectDetector {
 
     private Optional<Model> readModel(File root) {
         File pom = new File(root, POM_XML);
-        if (!pom.isFile() || !ReadBoundary.allows(pom)) return Optional.empty();
+        if (!ReadBoundary.allows(pom) || !pom.isFile()) return Optional.empty();
         try (InputStreamReader reader = new InputStreamReader(new FileInputStream(pom), StandardCharsets.UTF_8)) {
             return Optional.of(new MavenXpp3Reader().read(reader));
         } catch (java.io.IOException | XmlPullParserException _) {

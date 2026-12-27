@@ -104,7 +104,7 @@ class IndexCoverageTest {
     @ParameterizedTest
     @EnumSource(
             value = IndexRun.Stage.class,
-            names = {"DEPLOYMENT", "GRAPH", "STORAGE"},
+            names = {"CHANGES", "DEPLOYMENT", "GRAPH", "STORAGE"},
             mode = EnumSource.Mode.EXCLUDE)
     void aRunCanBeCancelledInEachStage(IndexRun.Stage end) throws IOException {
         module("shop");

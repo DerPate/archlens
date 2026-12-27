@@ -65,17 +65,18 @@ final class SnapshotStore {
      *
      * @param complete latest complete one, or {@code null}
      * @param partial latest partial one, or {@code null}
+     * @param inputs digest of what the complete one was made from, or {@code null} if it must not be reused
      */
-    record Manifest(String complete, String partial) {
-        static final Manifest EMPTY = new Manifest(null, null);
+    record Manifest(String complete, String partial, String inputs) {
+        static final Manifest EMPTY = new Manifest(null, null, null);
 
         /** Returns the snapshot readers get by default, or {@code null}. */
         String active() {
             return complete != null ? complete : partial;
         }
 
-        private Manifest with(String id, boolean isComplete) {
-            return isComplete ? new Manifest(id, partial) : new Manifest(complete, id);
+        private Manifest with(String id, boolean isComplete, String madeFrom) {
+            return isComplete ? new Manifest(id, partial, madeFrom) : new Manifest(complete, id, inputs);
         }
 
         boolean retains(String id) {
@@ -105,12 +106,14 @@ final class SnapshotStore {
      *
      * @param id id of the snapshot
      * @param complete whether it covers all input
+     * @param inputs digest of what it was made from, or {@code null} if it must not be reused
      * @param graph the graph; its content is written, not changed
      * @param observer told about each step; may throw to give up
      * @return the retained snapshots afterwards
      * @throws IOException if the graph cannot be written or read back
      */
-    Manifest publish(String id, boolean complete, GraphStore graph, Consumer<Step> observer) throws IOException {
+    Manifest publish(String id, boolean complete, String inputs, GraphStore graph, Consumer<Step> observer)
+            throws IOException {
         ReentrantLock lock = LOCKS.computeIfAbsent(directory, _ -> new ReentrantLock());
         lock.lock();
         try (FileChannel channel = FileChannel.open(
@@ -127,7 +130,7 @@ final class SnapshotStore {
                 writeAndValidate(staged, graph, observer);
                 Files.move(staged, placed, StandardCopyOption.ATOMIC_MOVE);
                 observer.accept(Step.PLACED);
-                Manifest after = before.with(id, complete);
+                Manifest after = before.with(id, complete, inputs);
                 replace(directory.resolve(MANIFEST), JSON.writeValueAsString(after));
                 activated = true;
                 removeAllBut(after);
@@ -244,6 +247,16 @@ final class SnapshotStore {
         } catch (Exception failure) {
             throw new IOException("Failed to load graph: " + failure.getMessage(), failure);
         }
+    }
+
+    /**
+     * Tells whether a snapshot's graph is on disk.
+     *
+     * @param id id named by a manifest
+     * @return whether its file exists
+     */
+    boolean has(String id) {
+        return Files.isRegularFile(file(id));
     }
 
     private static String name(Path file) {

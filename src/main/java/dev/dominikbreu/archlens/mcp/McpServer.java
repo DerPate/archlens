@@ -258,7 +258,11 @@ public class McpServer {
                         .optArray(
                                 "classpath",
                                 TYPE_STRING,
-                                "Absolute paths of JARs or class directories to resolve Kotlin types against"),
+                                "Absolute paths of JARs or class directories to resolve Kotlin types against")
+                        .opt(
+                                "force",
+                                TYPE_BOOLEAN,
+                                "Index even if nothing has changed since the last complete result (default false)"),
                 schema().opt(WORKSPACE_ID, TYPE_STRING, "Id of the indexed workspace; pass it to query tools")
                         .opt("appCount", TYPE_INTEGER, "Indexed application count")
                         .opt("componentCount", TYPE_INTEGER, "Indexed component count")
@@ -267,7 +271,11 @@ public class McpServer {
                                 "status",
                                 TYPE_STRING,
                                 "complete | partial | failed — partial means that some source file has a problem")
-                        .opt(SNAPSHOT_ID, TYPE_STRING, "Id of the new snapshot; absent if the run failed")
+                        .opt(
+                                "reused",
+                                TYPE_BOOLEAN,
+                                "True if nothing has changed, so that the last result is still used")
+                        .opt(SNAPSHOT_ID, TYPE_STRING, "Id of the resulting snapshot; absent if the run failed")
                         .opt("activeSnapshotId", TYPE_STRING, "Snapshot that queries use by default")
                         .opt("activeStatus", TYPE_STRING, "complete | partial")
                         .opt(

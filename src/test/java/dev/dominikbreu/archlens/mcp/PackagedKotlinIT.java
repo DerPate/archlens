@@ -309,6 +309,7 @@ class PackagedKotlinIT {
             ProcessHandle worker = ProcessHandle.of(server.workers().getFirst()).orElseThrow();
             worker.destroyForcibly();
             worker.onExit().get(10, TimeUnit.SECONDS);
+            write(a, "src/main/kotlin/p/A.kt", "package p\nclass A // changed");
 
             assertThat(server.index(a)).doesNotContain("Warning");
             assertThat(server.components()).containsExactly("p.A:2");
@@ -402,7 +403,7 @@ class PackagedKotlinIT {
             List<Long> worker = server.workers();
 
             int run = server.start(app);
-            assertThat(server.awaitProgress("Analyzing")).isEqualTo(2);
+            assertThat(server.awaitProgress("Analyzing")).isEqualTo(3);
             server.cancel(run);
 
             // The next reply belongs to the next request.

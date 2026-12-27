@@ -94,6 +94,7 @@ Arguments:
 - `classpath` array of strings, optional. Absolute paths of JARs or class directories that the Kotlin
   analysis resolves types against. It applies to this call only. ArchLens never runs a build or
   downloads dependencies. Without a library its types are known only as far as the source names them.
+- `force` boolean, optional (default `false`). Index even if nothing has changed.
 
 Example:
 
@@ -101,12 +102,20 @@ Example:
 { "paths": ["/path/to/java/project"] }
 ```
 
+If nothing has changed since the last complete result of the workspace, that result is used again: `reused` is
+true and `snapshotId` stays the same. This also works after a restart. ArchLens compares the content of all files
+below the given roots (files above 8 MiB by size and time), the supplied libraries, the Java runtime and its own
+build. Not compared are directories that indexing never reads: `.git` and other hidden directories,
+`node_modules`, and `target`, `build` and `bin` directly in a project directory. A project is always indexed anew
+if its last result was partial, a file changed during the run, or indexing looks outside the given roots, for
+example for a Maven module next to them. Pass that directory as another path to avoid this.
+
 Besides `workspaceId` and the application, component and entrypoint counts, `structuredContent` has:
 
 - `status`: `complete` if every production source file was processed, `partial` if some file has a problem,
   such as a syntax error. What could be read in such a file is kept. References that stay unresolved do not
   make a run partial. If no file gave a result, the call is an error with status `failed`.
-- `snapshotId` of this run, and `activeSnapshotId` with `activeStatus` for what queries use by default.
+- `reused`, `snapshotId` of the result, and `activeSnapshotId` with `activeStatus` for what queries use by default.
   `activePredatesRequest` is true if an earlier complete snapshot stays the default because this run is
   partial.
 - `coverage` per module and language: `discoveredFiles`, `parsedFiles`, `failedFiles` and, for Kotlin,

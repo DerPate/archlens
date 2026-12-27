@@ -65,7 +65,7 @@ class Server:
 
     def index(self, corpus):
         start = time.monotonic()
-        result = self.call("tools/call", {"name": "index_workspace", "arguments": {"paths": [str(corpus)]}})
+        result = self.call("tools/call", {"name": "index_workspace", "arguments": {"paths": [str(corpus)], "force": True}})
         elapsed = time.monotonic() - start
         if result.get("isError"):
             raise RuntimeError(result["content"][0]["text"])

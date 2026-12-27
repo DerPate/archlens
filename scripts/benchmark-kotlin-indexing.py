@@ -114,7 +114,7 @@ class Server:
 
     def index(self, project):
         started = time.monotonic()
-        result = self.call("tools/call", {"name": "index_workspace", "arguments": {"paths": [str(project)]}})
+        result = self.call("tools/call", {"name": "index_workspace", "arguments": {"paths": [str(project)], "force": True}})
         elapsed = time.monotonic() - started
         text = result["content"][0]["text"]
         if result.get("isError") or "Warning" in text:

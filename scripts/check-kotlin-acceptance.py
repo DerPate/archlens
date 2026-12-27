@@ -97,7 +97,7 @@ def main():
         times = []
         for _ in range(2):
             started = time.monotonic()
-            index = tool(first, "index_workspace", paths=[str(project)], classpath=libraries)[0]
+            index = tool(first, "index_workspace", paths=[str(project)], classpath=libraries, force=True)[0]
             times.append(round(time.monotonic() - started, 1))
         checks, counts = queries(first, libraries)
         report = tool(first, "get_index_diagnostics")[0]

@@ -1,21 +1,24 @@
 package dev.dominikbreu.archlens.mcp.tools;
 
+import dev.dominikbreu.archlens.cache.GraphQuery;
 import dev.dominikbreu.archlens.cache.ModelCache;
 import dev.dominikbreu.archlens.extractor.ArchitectureExtractor;
 import dev.dominikbreu.archlens.extractor.IndexRun;
 import dev.dominikbreu.archlens.extractor.IndexRun.Stage;
+import dev.dominikbreu.archlens.io.InputState;
+import dev.dominikbreu.archlens.io.ReadBoundary;
 import dev.dominikbreu.archlens.merger.DeploymentMerger;
-import dev.dominikbreu.archlens.model.AppEntry;
 import dev.dominikbreu.archlens.model.ArchitectureModel;
 import dev.dominikbreu.archlens.model.IndexReport;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CancellationException;
 
 /**
@@ -55,7 +58,7 @@ public class IndexWorkspaceTool {
     /**
      * Executes workspace indexing.
      *
-     * @param args JSON arguments containing a paths array and optionally a classpath array
+     * @param args JSON arguments containing a paths array and optionally a classpath array and force
      * @return indexing summary text (or an error message), plus the workspace id and a structured app/component/entrypoint count
      */
     public ToolResult execute(Map<String, Object> args) {
@@ -65,7 +68,7 @@ public class IndexWorkspaceTool {
     /**
      * Executes workspace indexing as a run that can be watched and cancelled.
      *
-     * @param args JSON arguments containing a paths array and optionally a classpath array
+     * @param args JSON arguments containing a paths array and optionally a classpath array and force
      * @param run told about progress and asked whether to go on
      * @return summary text or an error message, with the new and the active snapshot and what they cover
      */
@@ -76,9 +79,25 @@ public class IndexWorkspaceTool {
             List<String> paths = ToolArgs.getStringList(args, "paths");
             if (paths.isEmpty()) return ToolResult.error("Error: 'paths' array is required.");
 
-            ArchitectureModel model = extractor.extract(paths, ToolArgs.getStringList(args, "classpath"), run);
-            run.enter(Stage.DEPLOYMENT);
-            deploymentMerger.merge(paths, model);
+            List<String> classpath = ToolArgs.getStringList(args, "classpath");
+            run.enter(Stage.CHANGES);
+            InputState before = InputState.of(paths, classpath, version);
+            if (!ToolArgs.getBool(args, "force", false) && before.digest().isPresent()) {
+                Optional<ModelCache.Publication> unchanged = cache.reuse(
+                        ModelCache.workspaceId(ArchitectureExtractor.workspacePath(paths)),
+                        before.digest().get(),
+                        run::commit);
+                if (unchanged.isPresent()) return reused(paths.size(), unchanged.get(), run, startedAt, start);
+            }
+
+            List<Path> read = new ArrayList<>();
+            ArchitectureModel model = ReadBoundary.within(paths, () -> {
+                ArchitectureModel extracted = extractor.extract(paths, classpath, run);
+                run.enter(Stage.DEPLOYMENT);
+                deploymentMerger.merge(paths, extracted);
+                read.addAll(ReadBoundary.asked());
+                return extracted;
+            });
 
             IndexReport report = model.report;
             report.startedAt = startedAt;
@@ -97,11 +116,15 @@ public class IndexWorkspaceTool {
                         report.durationMillis = millisSince(start);
                         run.enter(Stage.STORAGE);
                     },
+                    () -> status == IndexReport.Status.COMPLETE
+                            ? comparable(before, InputState.of(paths, classpath, version), read)
+                            : null,
                     run::commit);
             report.stageMillis.putAll(run.stageMillis());
             report.durationMillis = millisSince(start);
             return new ToolResult(
-                    describe(paths.size(), model, published), structured(model, status, published, startedAt));
+                    "Indexed " + paths.size() + " project(s).\n" + describe(Result.of(model), published),
+                    structured(Result.of(model), published, startedAt, false));
         } catch (CancellationException _) {
             return ToolResult.error("Indexing was cancelled. The previous results are unchanged.");
         } catch (Exception | StackOverflowError e) {
@@ -109,6 +132,97 @@ public class IndexWorkspaceTool {
             return ToolResult.error(
                     "Error indexing workspace: " + (e.getMessage() == null ? e.toString() : e.getMessage())
                             + "\nThe previous results are unchanged.");
+        }
+    }
+
+    /** Returns the digest a later run can be compared with, or {@code null} if it would not tell enough. */
+    private static String comparable(InputState before, InputState after, List<Path> read) {
+        // What changed during the run may have been read before or after the change.
+        return before.digest().equals(after.digest()) && after.covers(read)
+                ? after.digest().orElse(null)
+                : null;
+    }
+
+    /** Answers with the last result, which is still true. */
+    private ToolResult reused(
+            int projects, ModelCache.Publication published, IndexRun run, String startedAt, long start)
+            throws IOException {
+        Result result = Result.of(cache.graph(), run.stageMillis(), millisSince(start));
+        return new ToolResult(
+                "The " + projects + " project(s) are unchanged since the last index, so its result is used."
+                        + " Pass force: true to index anyway.\n" + describe(result, published),
+                structured(result, published, startedAt, true));
+    }
+
+    /** What an answer tells about a graph, whether it was just made or not. */
+    private record Result(
+            List<App> apps,
+            long components,
+            long entrypoints,
+            long interfaces,
+            long runtimeFlows,
+            long deployments,
+            List<String> warnings,
+            long durationMillis,
+            Map<String, Long> stageMillis,
+            Map<String, String> versions,
+            int classpathEntries,
+            List<Map<String, Object>> coverage) {
+
+        private record App(String name, String technology, String packagingType, String rootPath, int components) {}
+
+        private static Result of(ArchitectureModel model) {
+            IndexReport report = model.report;
+            return new Result(
+                    model.applications.stream()
+                            .map(app -> new App(
+                                    app.name, app.technology, app.packagingType, app.rootPath, app.componentIds.size()))
+                            .toList(),
+                    model.components.size(),
+                    model.entrypoints.size(),
+                    model.interfaces.size(),
+                    model.runtimeFlows.size(),
+                    model.deployments.size(),
+                    IndexWorkspaceTool.warnings(model),
+                    report.durationMillis,
+                    report.stageMillis,
+                    report.versions,
+                    report.classpathEntries,
+                    IndexWorkspaceTool.coverage(report));
+        }
+
+        private static Result of(GraphQuery graph, Map<String, Long> stageMillis, long durationMillis) {
+            GraphQuery.SnapshotReport report = graph.report().orElseThrow();
+            return new Result(
+                    graph.allApplicationNodes().stream()
+                            .map(app -> new App(
+                                    app.name(),
+                                    app.technology(),
+                                    app.packagingType(),
+                                    app.rootPath(),
+                                    graph.componentIdsOwnedBy(app.id()).size()))
+                            .toList(),
+                    graph.countByLabel("Component"),
+                    graph.countByLabel("Entrypoint"),
+                    graph.countByLabel("Interface"),
+                    graph.countByLabel("RuntimeFlow"),
+                    graph.countByLabel("Deployment"),
+                    report.diagnostics().stream()
+                            .filter(found -> "warning".equals(found.severity()))
+                            .map(found -> warning(found.message(), found.file()))
+                            .toList(),
+                    durationMillis,
+                    stageMillis,
+                    report.versions(),
+                    report.classpathEntries(),
+                    report.coverage().stream()
+                            .map(covered -> GetIndexDiagnosticsTool.coverageRow(
+                                    covered.module(),
+                                    covered.language(),
+                                    covered.languageVersion(),
+                                    List.of(covered.discovered(), covered.parsed(), covered.failed()),
+                                    covered.references()))
+                            .toList());
         }
     }
 
@@ -120,7 +234,7 @@ public class IndexWorkspaceTool {
     private ToolResult failure(ArchitectureModel model) throws IOException {
         String workspaceId = ModelCache.workspaceId(model.workspacePath);
         StringBuilder text = new StringBuilder("Error indexing workspace: none of the sources gave a result.\n");
-        warnings(model, text);
+        warnings(model).forEach(text::append);
         Map<String, Object> structured = new LinkedHashMap<>();
         structured.put("workspaceId", workspaceId);
         structured.put("status", "failed");
@@ -146,19 +260,18 @@ public class IndexWorkspaceTool {
         return new ToolResult(text.toString(), structured, true);
     }
 
-    private static String describe(int projects, ArchitectureModel model, ModelCache.Publication published) {
+    private static String describe(Result result, ModelCache.Publication published) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Indexed ").append(projects).append(" project(s).\n");
-        sb.append("Found ").append(model.applications.size()).append(" application(s), ");
-        sb.append(model.components.size()).append(" component(s), ");
-        sb.append(model.entrypoints.size()).append(" entrypoint(s), ");
-        sb.append(model.interfaces.size()).append(" interface(s), ");
-        sb.append(model.runtimeFlows.size()).append(" runtime flow(s)");
-        if (!model.deployments.isEmpty()) {
-            sb.append(", ").append(model.deployments.size()).append(" deployment(s)");
+        sb.append("Found ").append(result.apps().size()).append(" application(s), ");
+        sb.append(result.components()).append(" component(s), ");
+        sb.append(result.entrypoints()).append(" entrypoint(s), ");
+        sb.append(result.interfaces()).append(" interface(s), ");
+        sb.append(result.runtimeFlows()).append(" runtime flow(s)");
+        if (result.deployments() > 0) {
+            sb.append(", ").append(result.deployments()).append(" deployment(s)");
         }
         sb.append(".\n");
-        warnings(model, sb);
+        result.warnings().forEach(sb::append);
         ModelCache.Snapshot attempt = published.attempt();
         sb.append("Workspace ID: ").append(published.workspaceId()).append("\n");
         sb.append("Snapshot: ")
@@ -174,50 +287,54 @@ public class IndexWorkspaceTool {
         if (!attempt.complete()) sb.append("Call get_index_diagnostics with this snapshotId for the reasons.\n");
         sb.append("\n");
 
-        for (AppEntry app : model.applications) {
+        for (Result.App app : result.apps()) {
             sb.append("App: ")
-                    .append(app.name)
+                    .append(app.name())
                     .append(" [")
-                    .append(app.technology)
+                    .append(app.technology())
                     .append(", ")
-                    .append(app.packagingType)
+                    .append(app.packagingType())
                     .append("]\n");
-            sb.append("  Root: ").append(app.rootPath).append("\n");
-            sb.append("  Components: ").append(app.componentIds.size()).append("\n");
+            sb.append("  Root: ").append(app.rootPath()).append("\n");
+            sb.append("  Components: ").append(app.components()).append("\n");
         }
         return sb.toString();
     }
 
-    private static void warnings(ArchitectureModel model, StringBuilder text) {
-        for (String warning : model.warnings)
-            text.append("Warning: ").append(warning).append("\n");
+    /** Renders each warning as a line. */
+    private static List<String> warnings(ArchitectureModel model) {
+        List<String> lines = new ArrayList<>();
+        for (String warning : model.warnings) lines.add(warning(warning, null));
         // Failures of source files are summed up above, one line per module.
         for (IndexReport.Diagnostic found : model.report.diagnostics) {
-            if (!"warning".equals(found.severity())) continue;
-            text.append("Warning: ").append(found.message());
-            if (found.file() != null) text.append(" (").append(found.file()).append(")");
-            text.append("\n");
+            if ("warning".equals(found.severity())) lines.add(warning(found.message(), found.file()));
         }
+        return lines;
+    }
+
+    private static String warning(String message, String file) {
+        return "Warning: " + message + (file == null ? "" : " (" + file + ")") + "\n";
     }
 
     private static Map<String, Object> structured(
-            ArchitectureModel model, IndexReport.Status status, ModelCache.Publication published, String startedAt) {
+            Result result, ModelCache.Publication published, String startedAt, boolean reused) {
         Map<String, Object> structured = new LinkedHashMap<>();
         structured.put("workspaceId", published.workspaceId());
-        structured.put("appCount", model.applications.size());
-        structured.put("componentCount", model.components.size());
-        structured.put("entrypointCount", model.entrypoints.size());
-        structured.put("status", status.name().toLowerCase(Locale.ROOT));
+        structured.put("appCount", result.apps().size());
+        structured.put("componentCount", result.components());
+        structured.put("entrypointCount", result.entrypoints());
+        structured.put("status", status(published.attempt()));
+        structured.put("reused", reused);
         structured.put("snapshotId", published.attempt().id());
         structured.put("activeSnapshotId", published.active().id());
         structured.put("activeStatus", status(published.active()));
         structured.put("activePredatesRequest", !published.attempt().equals(published.active()));
         structured.put("startedAt", startedAt);
-        structured.put("durationMillis", model.report.durationMillis);
-        structured.put("stageMillis", model.report.stageMillis);
-        structured.put("versions", model.report.versions);
-        structured.put("classpathEntries", model.report.classpathEntries);
-        structured.put("coverage", coverage(model.report));
+        structured.put("durationMillis", result.durationMillis());
+        structured.put("stageMillis", result.stageMillis());
+        structured.put("versions", result.versions());
+        structured.put("classpathEntries", result.classpathEntries());
+        structured.put("coverage", result.coverage());
         return structured;
     }
 
