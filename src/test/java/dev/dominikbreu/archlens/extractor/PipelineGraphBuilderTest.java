@@ -12,7 +12,9 @@ import dev.dominikbreu.archlens.model.EntrypointType;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import dev.dominikbreu.archlens.model.ids.DataFlowPathId;
 import dev.dominikbreu.archlens.model.ids.EntrypointId;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 class PipelineGraphBuilderTest {
@@ -64,6 +66,39 @@ class PipelineGraphBuilderTest {
         List<Chain> chains = builder.build(model, 10);
 
         assertThat(chains).as("both parallel branches retained").hasSize(2);
+    }
+
+    @Test
+    void onlyChainsWhoseTrunkALongerChainSharesAreSuppressed() {
+        Random random = new Random(1);
+        for (int round = 0; round < 200; round++) {
+            List<Chain> chains = new ArrayList<>();
+            for (int i = random.nextInt(30); i >= 0; i--) {
+                Chain chain = new Chain();
+                for (int k = random.nextInt(5); k >= 0; k--) {
+                    DataFlowPath path = new DataFlowPath();
+                    path.id = DataFlowPathId.of(EntrypointId.deserialize("p" + random.nextInt(3)), "");
+                    chain.segments.add(new PipelineGraphBuilder.Segment(path, null, null));
+                }
+                chains.add(chain);
+            }
+            List<List<DataFlowPathId>> ids = chains.stream()
+                    .map(chain -> chain.segments.stream()
+                            .map(segment -> segment.path.id)
+                            .toList())
+                    .toList();
+            List<Chain> expected = new ArrayList<>();
+            for (int i = 0; i < chains.size(); i++) {
+                List<DataFlowPathId> own = ids.get(i);
+                List<DataFlowPathId> trunk = own.subList(0, own.size() - 1);
+                boolean shared = ids.stream()
+                        .anyMatch(other -> other.size() > own.size()
+                                && other.subList(0, trunk.size()).equals(trunk));
+                if (own.size() == 1 || !shared) expected.add(chains.get(i));
+            }
+
+            assertThat(builder.removePrefixChains(chains)).isEqualTo(expected);
+        }
     }
 
     // ── model builders ────────────────────────────────────────────────────────

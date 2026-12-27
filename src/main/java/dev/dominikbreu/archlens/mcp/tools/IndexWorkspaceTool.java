@@ -88,12 +88,17 @@ public class IndexWorkspaceTool {
                 report.durationMillis = millisSince(start);
                 return failure(model);
             }
-            run.enter(Stage.STORAGE);
+            run.enter(Stage.GRAPH);
+            ModelCache.Publication published = cache.publish(
+                    model,
+                    () -> {
+                        // How long storing takes is not known before it is over, so only the answer tells.
+                        report.stageMillis.putAll(run.stageMillis());
+                        report.durationMillis = millisSince(start);
+                        run.enter(Stage.STORAGE);
+                    },
+                    run::commit);
             report.stageMillis.putAll(run.stageMillis());
-            // Storing takes part in the time the caller waits, but cannot be known before it is over.
-            report.stageMillis.remove(Stage.STORAGE.id());
-            report.durationMillis = millisSince(start);
-            ModelCache.Publication published = cache.publish(model, run::commit);
             report.durationMillis = millisSince(start);
             return new ToolResult(
                     describe(paths.size(), model, published), structured(model, status, published, startedAt));
@@ -209,6 +214,7 @@ public class IndexWorkspaceTool {
         structured.put("activePredatesRequest", !published.attempt().equals(published.active()));
         structured.put("startedAt", startedAt);
         structured.put("durationMillis", model.report.durationMillis);
+        structured.put("stageMillis", model.report.stageMillis);
         structured.put("versions", model.report.versions);
         structured.put("classpathEntries", model.report.classpathEntries);
         structured.put("coverage", coverage(model.report));

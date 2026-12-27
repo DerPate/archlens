@@ -10,8 +10,10 @@ import dev.dominikbreu.archlens.workflow.WorkflowGraphBuilder;
 import dev.dominikbreu.archlens.workflow.WorkflowLink;
 import io.opentelemetry.api.trace.Span;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Builds ordered pipeline chains by traversing {@link DataFlowSink#linkedPathIds} forward
@@ -121,36 +123,34 @@ public class PipelineGraphBuilder {
      * A and branch B diverge by definition, so a full-length prefix match would never fire. Only
      * the shared trunk (everything before the terminal) needs to match.
      */
-    private List<Chain> removePrefixChains(List<Chain> chains) {
-        int n = chains.size();
-        List<List<String>> allIds = new ArrayList<>(n);
-        for (Chain c : chains) allIds.add(segmentPathIds(c));
-
-        List<Chain> result = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) {
-            List<String> idsI = allIds.get(i);
-            if (idsI.size() == 1 || !isStrictPrefixOfAny(idsI, allIds, i)) {
-                result.add(chains.get(i));
+    List<Chain> removePrefixChains(List<Chain> chains) {
+        List<List<String>> paths = chains.stream().map(this::segmentPathIds).toList();
+        // The longest chain of each beginning. Beginnings share their nodes, so that long chains stay cheap.
+        Beginning root = new Beginning();
+        for (List<String> path : paths) {
+            Beginning at = root;
+            at.longest = Math.max(at.longest, path.size());
+            for (String id : path) {
+                at = at.next.computeIfAbsent(id, _ -> new Beginning());
+                at.longest = Math.max(at.longest, path.size());
             }
+        }
+
+        List<Chain> result = new ArrayList<>(chains.size());
+        for (int i = 0; i < chains.size(); i++) {
+            List<String> path = paths.get(i);
+            Beginning trunk = root;
+            for (String id : path.subList(0, path.size() - 1)) trunk = trunk.next.get(id);
+            if (path.size() == 1 || trunk.longest <= path.size()) result.add(chains.get(i));
         }
         return result;
     }
 
-    private static boolean isStrictPrefixOfAny(List<String> idsI, List<List<String>> allIds, int self) {
-        int prefixLen = idsI.size() - 1;
-        for (int j = 0; j < allIds.size(); j++) {
-            if (j == self) continue;
-            List<String> idsJ = allIds.get(j);
-            if (idsJ.size() > idsI.size() && isPrefix(idsI, idsJ, prefixLen)) return true;
-        }
-        return false;
-    }
-
-    private static boolean isPrefix(List<String> idsI, List<String> idsJ, int prefixLen) {
-        for (int k = 0; k < prefixLen; k++) {
-            if (!idsI.get(k).equals(idsJ.get(k))) return false;
-        }
-        return true;
+    /** Path ids that one or more chains start with. */
+    private static final class Beginning {
+        final Map<String, Beginning> next = new HashMap<>();
+        /** Number of segments of the longest of these chains. */
+        int longest;
     }
 
     private List<Chain> removeDuplicateChains(List<Chain> chains) {

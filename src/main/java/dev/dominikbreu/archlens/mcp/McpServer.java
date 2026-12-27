@@ -276,6 +276,7 @@ public class McpServer {
                                 "True if queries keep using an earlier complete snapshot because this one is partial")
                         .opt("startedAt", TYPE_STRING, "Start of the run")
                         .opt("durationMillis", TYPE_INTEGER, "Duration of the run")
+                        .opt("stageMillis", "object", "Duration by stage, including storing the graph")
                         .opt("versions", "object", "Versions of the server and the analyses that ran")
                         .opt("classpathEntries", TYPE_INTEGER, "Number of supplied libraries")
                         .optArraySchema("coverage", coverageItemSchema()),

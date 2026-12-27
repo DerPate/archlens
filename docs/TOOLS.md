@@ -111,7 +111,8 @@ Besides `workspaceId` and the application, component and entrypoint counts, `str
   partial.
 - `coverage` per module and language: `discoveredFiles`, `parsedFiles`, `failedFiles` and, for Kotlin,
   `references` counted as `resolved`, `inferred`, `ambiguous` and `unresolved`.
-- `startedAt`, `durationMillis`, `versions` and `classpathEntries`.
+- `startedAt`, `durationMillis`, `stageMillis`, `versions` and `classpathEntries`. Only here `stageMillis` includes
+  `storage`, because the stored report is written before storing ends.
 
 A failed or cancelled run leaves all earlier results as they were. `get_index_diagnostics` has the reasons for
 a partial one.

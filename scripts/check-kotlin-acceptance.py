@@ -115,7 +115,7 @@ def main():
             {
                 "seconds": times,
                 "coverage": index["coverage"],
-                "stageMillis": report["stageMillis"],
+                "stageMillis": index["stageMillis"],
                 "diagnostics": report["diagnosticCount"],
                 "counts": counts,
                 "processes": memory,

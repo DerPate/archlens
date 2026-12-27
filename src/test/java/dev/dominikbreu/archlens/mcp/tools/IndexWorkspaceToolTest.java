@@ -10,6 +10,7 @@ import dev.dominikbreu.archlens.model.Component;
 import dev.dominikbreu.archlens.model.ComponentType;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,42 @@ class IndexWorkspaceToolTest {
         assertThat(new ModelCache(tempDir.toString()).graph().findNodes("Component", "NextService", Map.of(), 10))
                 .extracting(n -> n.id().serialize())
                 .containsExactly("NextService");
+    }
+
+    @Test
+    void theTimeOfBuildingAndStoringTheGraphIsReported(@TempDir Path tempDir) throws Exception {
+        ModelCache cache = new ModelCache(tempDir.toString());
+        ToolResult result = new IndexWorkspaceTool(new FixedExtractor(model("ws", "Service")), cache)
+                .execute(Map.of("paths", List.of(tempDir.toString())));
+
+        assertThat(((Map<?, ?>) result.structured()).get("stageMillis"))
+                .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
+                .containsOnlyKeys("deployment", "graph", "storage");
+        assertThat(new ModelCache(tempDir.toString())
+                        .graph()
+                        .report()
+                        .orElseThrow()
+                        .stageMillis())
+                .containsOnlyKeys("deployment", "graph");
+    }
+
+    @Test
+    void cancellingWhileTheGraphIsBuiltKeepsThePreviousWorkspace(@TempDir Path tempDir) throws Exception {
+        ModelCache cache = new ModelCache(tempDir.toString());
+        cache.store(model("previous-workspace", "PreviousService"));
+        List<IndexRun> self = new ArrayList<>();
+        IndexRun run = new IndexRun((done, _, _) -> {
+            if (done == IndexRun.Stage.GRAPH.ordinal()) self.getFirst().cancel();
+        });
+        self.add(run);
+
+        ToolResult result = new IndexWorkspaceTool(new FixedExtractor(model("next", "NextService")), cache)
+                .execute(Map.of("paths", List.of(tempDir.toString())), run);
+
+        assertThat(result.text()).contains("cancelled");
+        assertThat(new ModelCache(tempDir.toString()).graph().findNodes("Component", null, Map.of(), 10))
+                .extracting(node -> node.id().serialize())
+                .containsExactly("PreviousService");
     }
 
     @Test

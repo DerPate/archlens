@@ -123,12 +123,29 @@ public class ModelCache {
      * @throws IOException if the graph cannot be written
      */
     public Publication publish(ArchitectureModel model, Runnable beforeActivation) throws IOException {
+        return publish(model, () -> {}, beforeActivation);
+    }
+
+    /**
+     * Stores a model like {@link #publish(ArchitectureModel, Runnable)} and lets the caller complete the
+     * model's report before it is written.
+     *
+     * @param model architecture model with its report
+     * @param beforeStorage runs once the graph is built; may change the report or throw to give up
+     * @param beforeActivation runs once the snapshot is safe on disk; may throw to give up
+     * @return what was stored and what queries get now
+     * @throws IOException if the graph cannot be written
+     */
+    public Publication publish(ArchitectureModel model, Runnable beforeStorage, Runnable beforeActivation)
+            throws IOException {
         boolean complete = model.report.status(!model.components.isEmpty()) == IndexReport.Status.COMPLETE;
         String id = SNAPSHOT_TIME.format(Instant.now()) + "-"
                 + HexFormat.of().toHexDigits(ThreadLocalRandom.current().nextInt());
         model.report.snapshotId = id;
         GraphStore candidate = new GraphStore();
         new GraphProjector().project(model, candidate);
+        beforeStorage.run();
+        candidate.report = GraphQuery.SnapshotReport.of(model).toJson();
 
         String workspace = workspaceKey(model);
         Path directory = workspaceDir(workspace);

@@ -26,6 +26,8 @@ public final class IndexRun {
         RUNTIME("Inferring runtime flows"),
         /** Reads deployment files. */
         DEPLOYMENT("Reading deployment files"),
+        /** Turns the results into the graph and derives pipelines from it. */
+        GRAPH("Building the graph"),
         /** Writes and checks the snapshot. */
         STORAGE("Storing the graph");
 

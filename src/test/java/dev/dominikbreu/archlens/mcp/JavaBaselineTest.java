@@ -151,6 +151,7 @@ class JavaBaselineTest {
                 .replaceAll("[0-9a-f]{16}-(?=" + root.getFileName() + ")", "HASH-")
                 .replaceAll("\\d{8}T\\d{6}Z-[0-9a-f]{8}", "SNAPSHOT")
                 .replaceAll("durationMillis=\\d+", "durationMillis=N")
+                .replaceAll("stageMillis=\\{[^}]*}", "stageMillis=N")
                 .replaceAll("startedAt=[^,}]+", "startedAt=TIME")
                 .replace("archlens=" + McpServer.SERVER_VERSION, "archlens=VERSION");
     }

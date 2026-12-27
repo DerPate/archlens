@@ -8,7 +8,7 @@ App: gradle-springboot-sample [spring-boot, boot-jar]
   Root: $ROOT
   Components: 9
 --- structured
-{activePredatesRequest=false, activeSnapshotId=SNAPSHOT, activeStatus=complete, appCount=1, classpathEntries=0, componentCount=9, coverage=[{discoveredFiles=10, failedFiles=0, language=java, module=gradle-springboot-sample, parsedFiles=10}], durationMillis=N, entrypointCount=14, snapshotId=SNAPSHOT, startedAt=TIME, status=complete, versions={archlens=VERSION, spoon=11.5.0}, workspaceId=HASH-gradle-springboot-sample}
+{activePredatesRequest=false, activeSnapshotId=SNAPSHOT, activeStatus=complete, appCount=1, classpathEntries=0, componentCount=9, coverage=[{discoveredFiles=10, failedFiles=0, language=java, module=gradle-springboot-sample, parsedFiles=10}], durationMillis=N, entrypointCount=14, snapshotId=SNAPSHOT, stageMillis=N, startedAt=TIME, status=complete, versions={archlens=VERSION, spoon=11.5.0}, workspaceId=HASH-gradle-springboot-sample}
 
 === list_apps {} error=false
 Applications (1):
