@@ -176,6 +176,8 @@ public class UseCaseDetector {
             case MESSAGING_PRODUCER -> "Publish " + camelToTitle(ep.channelName != null ? ep.channelName : ep.name);
             case SCHEDULER -> "Scheduled: " + camelToTitle(ep.name);
             case CDI_EVENT_OBSERVER -> "On Event: " + (ep.path != null ? ep.path : ep.name);
+            case UI_ROOT -> "Show " + ep.componentId.qualifiedName().replaceAll(".*\\.(?=[^.]+(\\.kt)?$)", "");
+            case UI_EVENT -> "On " + ep.path + ": " + camelToTitle(ep.name.replaceAll("\\$lambda\\d+", ""));
             case STREAM_COLLECTOR -> "Collect " + camelToTitle(ep.path != null ? ep.path : ep.name);
             case JMS_CONSUMER -> "Consume " + camelToTitle(ep.name);
             default -> ep.name != null ? camelToTitle(ep.name) : ep.id.serialize();

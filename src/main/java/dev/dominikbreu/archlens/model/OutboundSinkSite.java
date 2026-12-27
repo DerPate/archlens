@@ -59,6 +59,12 @@ public class OutboundSinkSite {
     /** Identity of {@link #restrictedCallerMethod}, or {@code null} if unknown. */
     public CallableId restrictedCallerCallable;
 
+    /**
+     * Names of the values that reach the site as the data-flow analysis tracks them, or {@code null} if
+     * unknown. Other values of the method do not reach it. Only known for Kotlin code.
+     */
+    public java.util.Set<String> sources;
+
     /** Creates an empty site for JSON deserialization. */
     public OutboundSinkSite() {}
 
@@ -91,6 +97,7 @@ public class OutboundSinkSite {
         copy.restrictedCallerComponentId = this.restrictedCallerComponentId;
         copy.restrictedCallerMethod = this.restrictedCallerMethod;
         copy.restrictedCallerCallable = this.restrictedCallerCallable;
+        copy.sources = this.sources;
         return copy;
     }
 }

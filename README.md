@@ -192,13 +192,14 @@ Component, entrypoint, and dependency IDs are stable bare strings shared across 
 ## Kotlin Support
 
 ArchLens indexes Kotlin/JVM sources next to Java, in one graph. It finds components, main functions,
-dependencies and calls, including calls between the two languages. Compiler and analysis are part of the JAR
+dependencies and calls, including calls between the two languages. Coroutines, collected flows and mere
+callbacks are told apart from direct calls. Compiler and analysis are part of the JAR
 and start only if a workspace has Kotlin sources.
 
 - Kotlin 2.2 to 2.6 is analyzed as declared, older code as 2.2. See the
   [tested combinations](docs/kotlin/COMPATIBILITY.md#m10-tested-combinations).
-- Values are followed through both languages. Framework entrypoints, persistence and messaging are found in
-  Java code only.
+- Values are followed through both languages. Of the frameworks, Compose UI and the HiveMQ MQTT client are
+  recognized in Kotlin code. Others, and persistence, are found in Java code only.
 - Types of libraries are recognized if you pass the JARs as `classpath`. ArchLens never runs your build.
 - Multiplatform, Android build variants and custom Gradle source sets are not supported.
 - The first Kotlin index of a session starts a second JVM. It takes 15 to 50 seconds, depending on the size of

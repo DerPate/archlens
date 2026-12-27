@@ -54,7 +54,7 @@ Pass the absolute checkout or snapshot directory in the paths array of index_wor
 | trace_data_flow | M13 — Outbound publish reaches client.publish at line 168 in HiveMq5Connection.kt. Check MQTT 3 separately |
 | render_architecture_view | A usable architecture diagram backed by graph queries |
 
-The checks due by M10 pass, see [M10](#m10-release-gate). `scripts/check-kotlin-acceptance.py` runs them.
+All checks pass, see [M10](#m10-release-gate) and [M13](#m13-frameworks). `scripts/check-kotlin-acceptance.py` runs them.
 
 ## Run record
 
@@ -142,3 +142,26 @@ Storage changes the time but not the graph. Each figure is one run.
 - Only Linux under WSL2 was tested. The server has not been run natively on Windows or macOS.
 - MCP clients were simulated at protocol level for four protocol versions. No third-party client was driven.
 - The worker's dependencies are not covered by Dependabot, the dependency check or the SBOM of the main build.
+
+## M13 frameworks
+
+On 2026-12-27 the packaged server passed every check of the script, including those for M13, against the same revision `92c3b57`. The checkout was only read. "With libraries" adds coroutines, Compose and HiveMQ JARs.
+
+| Check | Result |
+| --- | --- |
+| MQTT 5 callback | `MESSAGING_CONSUMER`, HiveMq5Connection.kt line 71, `mqtt5.publishes`; `call_flow` reaches `onMessage` |
+| MQTT 3 callback | The same for HiveMq3Connection.kt line 61, `mqtt3.publishes` |
+| Registration | No call from either constructor to `onMessage`, only `REGISTERS` edges to the callbacks |
+| MQTT 5 and 3 publishing | A click handler's values reach `client.publish` at HiveMq5Connection.kt line 168 and HiveMq3Connection.kt line 142. Both are `ambiguous`, because `MqttConnection` has three implementations |
+| Compose | One `UI_ROOT`, the content of `application`; 115 `UI_EVENT` entrypoints without libraries, 120 with |
+
+| Measurement | Windows mount | Linux-local | Linux-local with libraries |
+| --- | ---: | ---: | ---: |
+| First index, including worker start | 52.6 s | 34.0 s | 33.8 s |
+| Second index | 34.1 s | 17.2 s | 18.8 s |
+| Of it, analyzing Kotlin | 22.7 s | 10.8 s | 10.2 s |
+| Nodes / edges | 8,796 / 26,250 | 8,796 / 26,250 | 9,043 / 26,527 |
+| Data-flow paths | 76 | 76 | 79 |
+| Server / worker RSS after the second index | 967 / 982 MiB | 959 / 928 MiB | 941 / 910 MiB |
+
+Analysis takes as long as in M10. The remaining increase comes from the graph, which now has 130 entrypoints with their flows instead of one. Together the two processes need up to 1,949 MiB for this project, about 480 MiB more than in M10. Each figure is one run.

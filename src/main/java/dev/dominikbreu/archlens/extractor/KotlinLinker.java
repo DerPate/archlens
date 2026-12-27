@@ -19,11 +19,14 @@ import dev.dominikbreu.archlens.extractor.frontend.TypeKind;
 import dev.dominikbreu.archlens.extractor.sourcefacts.SourceLocation;
 import dev.dominikbreu.archlens.model.ArchitectureModel;
 import dev.dominikbreu.archlens.model.CallEdge;
+import dev.dominikbreu.archlens.model.DataFlowSink;
 import dev.dominikbreu.archlens.model.Dependency;
 import dev.dominikbreu.archlens.model.Entrypoint;
 import dev.dominikbreu.archlens.model.EntrypointType;
 import dev.dominikbreu.archlens.model.ExternalTypeUse;
 import dev.dominikbreu.archlens.model.FieldAccess;
+import dev.dominikbreu.archlens.model.MessagingBroker;
+import dev.dominikbreu.archlens.model.OutboundSinkSite;
 import dev.dominikbreu.archlens.model.SourceInfo;
 import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
@@ -33,6 +36,7 @@ import dev.dominikbreu.archlens.model.ids.FieldAccessId;
 import dev.dominikbreu.archlens.model.ids.FieldBinding;
 import dev.dominikbreu.archlens.model.ids.FieldRef;
 import dev.dominikbreu.archlens.model.ids.MethodRef;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -42,6 +46,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 /** Relates Kotlin components to what their code uses, once the components of all languages are known. */
 final class KotlinLinker {
@@ -85,7 +91,9 @@ final class KotlinLinker {
         facts.stream().filter(module -> module.language() == Language.KOTLIN).forEach(this::link);
         KotlinExecutions executions = new KotlinExecutions(flows);
         executions.started().forEach(this::run);
-        executions.collectors().forEach(this::collector);
+        executions.collectors().forEach(collector -> collector(collector, executions));
+        executions.triggers().forEach((function, triggers) -> triggered(function, triggers, executions));
+        new HiveMqCalls(flows).publications().forEach(this::publication);
         flows.accesses().forEach(this::access);
         complete();
     }
@@ -216,9 +224,9 @@ final class KotlinLinker {
             interfaceMethods.putIfAbsent(callee, resolution.candidates().getFirst());
         }
         if (resolution.status() == ResolutionStatus.RESOLVED
-                && resolution.candidates().getFirst().declaration() instanceof CallableDeclaration called
-                && called.traits().contains(CallableTrait.SUSPENDING)) {
-            edge.execution = CallEdge.Execution.SUSPENDING;
+                && resolution.candidates().getFirst().declaration() instanceof CallableDeclaration called) {
+            if (called.traits().contains(CallableTrait.SUSPENDING)) edge.execution = CallEdge.Execution.SUSPENDING;
+            if (called.traits().contains(CallableTrait.COMPOSABLE)) edge.execution = CallEdge.Execution.COMPOSED;
         }
         if (used.kind() == SymbolKind.PROPERTY && kind == ReferenceKind.WRITE) {
             String value = resolution.candidates().getFirst().declaration() instanceof CallableDeclaration setter
@@ -256,28 +264,90 @@ final class KotlinLinker {
     }
 
     /** Adds the code that runs for each value of a stream as an entrypoint. */
-    private void collector(KotlinExecutions.Collector collector) {
+    private void collector(KotlinExecutions.Collector collector, KotlinExecutions executions) {
         KotlinFlows.Site function = collector.function();
-        ComponentId component = component(function.module(), typeOf(function.key()));
-        Symbol declared = flows.declaration(function.module(), function.key());
-        if (component == null || declared == null) return;
-        List<String> streams = collector.names().stream().sorted().toList();
-        Entrypoint entrypoint = new Entrypoint();
-        entrypoint.componentId = component;
-        entrypoint.type = EntrypointType.STREAM_COLLECTOR;
-        entrypoint.name = function.key().name();
-        entrypoint.path = streams.isEmpty() ? null : String.join(", ", streams);
-        entrypoint.id = new EntrypointId(
-                component, function.key().name(), "stream:" + (entrypoint.path == null ? "" : entrypoint.path));
-        entrypoint.callable = symbols.identity(declared);
-        entrypoint.parameters.addAll(KotlinExecutions.parameterNames(declared));
-        SourceLocation location = declared.declaration().location();
-        entrypoint.source = new SourceInfo(
-                symbols.path(function.module(), location.file()), location.line(), "kotlin-analysis", 0.9);
+        String streams = collector.names().stream().sorted().collect(Collectors.joining(", "));
+        Entrypoint entrypoint = entrypoint(function, EntrypointType.STREAM_COLLECTOR, "stream:" + streams, executions);
+        if (entrypoint == null) return;
+        entrypoint.path = streams.isEmpty() ? null : streams;
         model.entrypoints.add(entrypoint);
+        SourceLocation location = declaredIn(function);
         collector
                 .streams()
                 .forEach(stream -> access(new KotlinFlows.Access(function, stream, null, location.line(), null)));
+    }
+
+    /** Adds a function that a framework runs as an entrypoint. */
+    private void triggered(KotlinFlows.Site function, Set<Trigger> triggers, KotlinExecutions executions) {
+        Map<List<Object>, Set<String>> events = new LinkedHashMap<>();
+        for (Trigger trigger : triggers) {
+            boolean isMessage = trigger.type() == EntrypointType.MESSAGING_CONSUMER;
+            // Much of a UI only changes what it shows. A function that hands the event on is not its destination.
+            boolean matters = isMessage ? !executions.handsOn(function) : trigger.type() == EntrypointType.UI_ROOT;
+            if (!matters && !executions.acts(function)) continue;
+            events.computeIfAbsent(Arrays.asList(trigger.type(), trigger.topic()), _ -> new TreeSet<>())
+                    .add(trigger.event());
+        }
+        events.forEach((kind, names) -> {
+            EntrypointType type = (EntrypointType) kind.getFirst();
+            String topic = (String) kind.getLast();
+            String event = String.join(", ", names);
+            boolean isMessage = type == EntrypointType.MESSAGING_CONSUMER;
+            Entrypoint entrypoint = entrypoint(
+                    function, type, (isMessage ? "mqtt:" : "ui:") + (topic == null ? event : topic), executions);
+            if (entrypoint == null) return;
+            entrypoint.path = event;
+            if (isMessage) {
+                entrypoint.broker = MessagingBroker.MQTT;
+                entrypoint.topic = topic;
+                entrypoint.channelName = topic;
+            }
+            model.entrypoints.add(entrypoint);
+        });
+    }
+
+    private Entrypoint entrypoint(
+            KotlinFlows.Site function, EntrypointType type, String discriminator, KotlinExecutions executions) {
+        ComponentId component = component(function.module(), typeOf(function.key()));
+        Symbol declared = flows.declaration(function.module(), function.key());
+        if (component == null || declared == null) return null;
+        Entrypoint entrypoint = new Entrypoint();
+        entrypoint.componentId = component;
+        entrypoint.type = type;
+        entrypoint.name = function.key().name();
+        entrypoint.id = new EntrypointId(component, function.key().name(), discriminator);
+        entrypoint.callable = symbols.identity(declared);
+        entrypoint.parameters.addAll(executions.ownParameters(function));
+        SourceLocation location = declared.declaration().location();
+        entrypoint.source = new SourceInfo(
+                symbols.path(function.module(), location.file()), location.line(), "kotlin-analysis", 0.9);
+        return entrypoint;
+    }
+
+    /** Adds code that sends messages. */
+    private void publication(HiveMqCalls.Publication publication) {
+        KotlinFlows.Site in = publication.in();
+        ComponentId component = component(in.module(), typeOf(in.key()));
+        if (component == null) return;
+        MethodRef caller = symbols.caller(in.module(), component, in.key());
+        SourceLocation location = publication.call().location();
+        OutboundSinkSite site = new OutboundSinkSite();
+        site.id =
+                "outbound:" + component.serialize() + "#" + caller.method() + ":mqtt:" + model.outboundSinkSites.size();
+        site.kind = DataFlowSink.Kind.MESSAGING;
+        site.componentId = component;
+        site.method = caller.method();
+        site.callable = caller.callable();
+        site.calleeQualifiedName = publication.client();
+        site.calleeMethod = publication.call().callee().name();
+        site.broker = MessagingBroker.MQTT;
+        site.topic = publication.topic();
+        site.channel = publication.topic();
+        site.linkEvidence = "hivemq-client";
+        site.sources = publication.sources();
+        site.source =
+                new SourceInfo(symbols.path(in.module(), location.file()), location.line(), "kotlin-analysis", 0.9);
+        model.outboundSinkSites.add(site);
     }
 
     /** Adds the use of state that code changes. */

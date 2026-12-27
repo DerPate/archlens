@@ -103,6 +103,27 @@ final class ShopProject {
         return found.stream().sorted().toList();
     }
 
+    /** Lists the sinks of the entrypoints of a type, by tracked value. */
+    String[] reachedBy(PackagedServer server, String type) throws IOException {
+        List<String> found = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+        server.tool("find_entrypoints", Map.of("type", type))
+                .path("structuredContent")
+                .path("entrypoints")
+                .forEach(node -> ids.add(node.path("id").asString()));
+        for (JsonNode path : server.tool("trace_data_flow", Map.of())
+                .path("structuredContent")
+                .path("paths")) {
+            if (!ids.contains(path.path("entrypointId").asString())) continue;
+            for (JsonNode sink : path.path("sinks")) {
+                found.add(path.path("trackedParam").asString() + ": "
+                        + sink.path("name").asString() + "."
+                        + sink.path("method").asString());
+            }
+        }
+        return found.stream().sorted().toArray(String[]::new);
+    }
+
     /** Returns a tool's answer about the Java endpoint. */
     String text(PackagedServer server, String tool) throws IOException {
         return server.tool(tool, Map.of("entrypointId", "app.OrderController#place:POST:/orders/{id}"))

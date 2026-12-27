@@ -230,7 +230,7 @@ class ValuesTest {
                         ".unknown UNRESOLVED");
         assertThat(describe(facts))
                 .contains(
-                        "<init>: <init>$lambda1() -> com.hivemq.client.mqtt.mqtt5.Mqtt5AsyncClient.publishes(?)",
+                        "<init>: <init>$lambda1() -> com.hivemq.client.mqtt.mqtt5.Mqtt5AsyncClient.publishes({})",
                         "send: text -> send$lambda1 captures text",
                         "send$lambda1: text -> com.hivemq.client.mqtt.mqtt5.Mqtt5AsyncClient.payload(?)",
                         "send$lambda1: 't' -> com.hivemq.client.mqtt.mqtt5.Mqtt5AsyncClient.topic(?)",

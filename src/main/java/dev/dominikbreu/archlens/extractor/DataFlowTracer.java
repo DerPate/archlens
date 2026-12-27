@@ -181,7 +181,8 @@ public class DataFlowTracer {
         Set<MethodRef> reachable = null;
         DataFlowPath firstPath = pathsByOriginal.values().iterator().next();
         for (OutboundSinkSite site : index.outboundSinks.all()) {
-            if (site.kind != DataFlowSink.Kind.MESSAGING) continue;
+            // Where the values are known, a send none of them reaches is unrelated.
+            if (site.kind != DataFlowSink.Kind.MESSAGING || site.sources != null) continue;
             String channel = firstNonBlank(site.topic, site.channel);
             if (channel == null || coveredChannels.contains(channel)) continue;
             MethodRef location = site.restrictedCallerComponentId != null
@@ -247,7 +248,9 @@ public class DataFlowTracer {
         } else {
             trackedNames.addAll(ep.parameters);
         }
-        if (ep.parameters.isEmpty()
+        // A screen shows much state that has nothing to do with what else its code does.
+        boolean isUserInterface = ep.type == EntrypointType.UI_ROOT || ep.type == EntrypointType.UI_EVENT;
+        if (ep.parameters.isEmpty() && !isUserInterface
                 || ep.type == EntrypointType.MESSAGING_PRODUCER
                 || ep.type == EntrypointType.SCHEDULER) {
             trackedNames.addAll(collectReachableReadFields(ep, index));
@@ -285,7 +288,9 @@ public class DataFlowTracer {
         Map<dev.dominikbreu.archlens.model.ids.EntrypointId, Set<dev.dominikbreu.archlens.model.ids.FieldRef>>
                 readsByEntrypoint = new HashMap<>();
         for (Entrypoint ep : model.entrypoints) {
-            readsByEntrypoint.put(ep.id, collectReachableReadFieldKeys(ep, index));
+            if (traversalPolicy.followsState(ep)) {
+                readsByEntrypoint.put(ep.id, collectReachableReadFieldKeys(ep, index));
+            }
         }
 
         // Index reader paths by FieldRef → pathIds.
@@ -601,7 +606,11 @@ public class DataFlowTracer {
             }
             String topic = site.topic != null ? resolvedCallerArgs.getOrDefault(site.topic, site.topic) : null;
             String channel = site.channel != null ? resolvedCallerArgs.getOrDefault(site.channel, site.channel) : null;
-            for (String origName : currentToOriginal.values()) {
+            for (Map.Entry<String, String> tracked : currentToOriginal.entrySet()) {
+                if (site.sources != null && !"*".equals(tracked.getKey()) && !site.sources.contains(tracked.getKey())) {
+                    continue;
+                }
+                String origName = tracked.getValue();
                 DataFlowSink sink =
                         new DataFlowSink(site.kind, site.componentId, compName, site.calleeMethod, site.source);
                 sink.channel = firstNonBlank(topic, channel);

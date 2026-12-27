@@ -40,6 +40,17 @@ public final class WorkflowTraversalPolicy {
     }
 
     /**
+     * Tells whether a change of state it reads can be continued by an entrypoint. What a user does is not a
+     * consequence of the state, even if it reads some.
+     *
+     * @param entrypoint the entrypoint to classify
+     * @return false for handlers of user events, otherwise true
+     */
+    public boolean followsState(Entrypoint entrypoint) {
+        return entrypoint.type != EntrypointType.UI_EVENT;
+    }
+
+    /**
      * Detects framework lifecycle CDI observers that should not become user-facing workflow paths.
      *
      * @param entrypoint the entrypoint to classify

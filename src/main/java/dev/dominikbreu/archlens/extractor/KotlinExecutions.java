@@ -3,11 +3,13 @@ package dev.dominikbreu.archlens.extractor;
 import dev.dominikbreu.archlens.extractor.KotlinFlows.Body;
 import dev.dominikbreu.archlens.extractor.KotlinFlows.Site;
 import dev.dominikbreu.archlens.extractor.frontend.CallableDeclaration;
+import dev.dominikbreu.archlens.extractor.frontend.CallableTrait;
 import dev.dominikbreu.archlens.extractor.frontend.Invocation;
 import dev.dominikbreu.archlens.extractor.frontend.Symbol;
 import dev.dominikbreu.archlens.extractor.frontend.Value;
 import dev.dominikbreu.archlens.extractor.frontend.ValueKind;
 import dev.dominikbreu.archlens.model.CallEdge.Execution;
+import dev.dominikbreu.archlens.model.EntrypointType;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -26,6 +28,8 @@ final class KotlinExecutions {
     private static final int MOST_ROUNDS = 8;
     private static final int MOST_RUNS = 8;
     private static final int DEEPEST = 6;
+    /** Name of a parameter that the code does not use. */
+    private static final String IGNORED = "_";
 
     private final KotlinFlows flows;
     /** How each function runs those of its parameters that are functions. */
@@ -33,6 +37,8 @@ final class KotlinExecutions {
 
     private final Map<Started, Started> started = new LinkedHashMap<>();
     private final Map<Site, Collector> collectors = new LinkedHashMap<>();
+    private final Map<Site, Set<Trigger>> triggers = new LinkedHashMap<>();
+    private final HiveMqCalls messages;
 
     /**
      * One way a function value runs.
@@ -40,8 +46,13 @@ final class KotlinExecutions {
      * @param how when, or {@code null} if at once
      * @param arguments names of the values handed to it, by position
      * @param any names of values that any of its parameters may take over
+     * @param trigger what makes a framework run it, or {@code null}
      */
-    private record Run(Execution how, Map<Integer, Set<String>> arguments, Set<String> any) {}
+    private record Run(Execution how, Map<Integer, Set<String>> arguments, Set<String> any, Trigger trigger) {
+        Run(Execution how, Map<Integer, Set<String>> arguments, Set<String> any) {
+            this(how, arguments, any, null);
+        }
+    }
 
     /**
      * Code that makes a function run or arranges for it.
@@ -52,7 +63,12 @@ final class KotlinExecutions {
      * @param flow parameters of the function by names in the code
      */
     record Started(Site in, Site function, Execution how, Map<String, Set<String>> flow) {
-        /** Compares everything but the flow, which grows as more is found. */
+        /**
+         * Compares everything but the flow, which grows as more is found.
+         *
+         * @param other object to compare with
+         * @return whether both describe the same code and function
+         */
         @Override
         public boolean equals(Object other) {
             return other instanceof Started same
@@ -61,7 +77,11 @@ final class KotlinExecutions {
                     && how == same.how;
         }
 
-        /** Hashes what {@link #equals(Object)} compares. */
+        /**
+         * Hashes what {@link #equals(Object)} compares.
+         *
+         * @return the hash
+         */
         @Override
         public int hashCode() {
             return in.hashCode() * 31 + function.hashCode();
@@ -91,6 +111,7 @@ final class KotlinExecutions {
 
     KotlinExecutions(KotlinFlows flows) {
         this.flows = flows;
+        this.messages = new HiveMqCalls(flows);
         settle();
         flows.bodies().forEach((in, body) -> {
             for (Value value : List.copyOf(body.targets.keySet())) {
@@ -110,6 +131,49 @@ final class KotlinExecutions {
     /** Lists the functions that streams run. */
     List<Collector> collectors() {
         return List.copyOf(collectors.values());
+    }
+
+    /** Lists the functions that a framework runs, with what makes it do so. */
+    Map<Site, Set<Trigger>> triggers() {
+        return triggers;
+    }
+
+    /** Tells whether a function does something in the workspace itself instead of only calling what it is given. */
+    boolean acts(Site function) {
+        return acts(function, new HashSet<>());
+    }
+
+    private boolean acts(Site function, Set<Site> asked) {
+        if (!asked.add(function)) return false;
+        Body body = flows.body(function);
+        return body.calls.values().stream().anyMatch(call -> !call.library())
+                || body.targets.values().stream()
+                        .flatMap(Set::stream)
+                        .anyMatch(value -> value.kind() == ValueKind.PROPERTY)
+                || started.keySet().stream()
+                        .anyMatch(inner -> inner.in().equals(function) && acts(inner.function(), asked));
+    }
+
+    /** Tells whether a function calls another one it is given. */
+    boolean handsOn(Site function) {
+        return flows.body(function).targets.values().stream()
+                .flatMap(Set::stream)
+                .anyMatch(value -> value.kind() == ValueKind.INVOKED);
+    }
+
+    /** Names the values a function takes itself. A lambda has {@code it} only if it is used. */
+    List<String> ownParameters(Site function) {
+        Symbol declared = flows.declaration(function.module(), function.key());
+        boolean named = declared != null
+                && declared.declaration() instanceof CallableDeclaration callable
+                && !callable.parameterNames().isEmpty();
+        boolean used = flows.body(function).targets.keySet().stream()
+                .anyMatch(value -> value.kind() == ValueKind.PARAMETER && "it".equals(value.name()));
+        return named || used
+                ? parameterNames(declared).stream()
+                        .filter(name -> !IGNORED.equals(name))
+                        .toList()
+                : List.of();
     }
 
     // ── functions handed on ──────────────────────────────────────────────────
@@ -175,10 +239,16 @@ final class KotlinExecutions {
         if (callee == null) {
             Set<Value> given = new LinkedHashSet<>(body.given.getOrDefault(to.call(), Set.of()));
             given.remove(function);
+            Trigger trigger = call.library() ? messages.trigger(in, call) : null;
+            if (trigger == null && ComposeLibrary.owns(call.callee().owner())) {
+                trigger = ComposeLibrary.trigger(ComposeLibrary.name(call), to.name());
+            }
+            boolean message = trigger != null && trigger.type() == EntrypointType.MESSAGING_CONSUMER;
             runs.add(new Run(
-                    call.library() ? KotlinLibraries.execution(call) : Execution.REGISTERED,
+                    call.library() && !message ? KotlinLibraries.execution(call, to.name()) : Execution.REGISTERED,
                     Map.of(),
-                    names(in, given)));
+                    names(in, given),
+                    trigger));
             return;
         }
         Site target = new Site(callee.module(), callee.key());
@@ -188,10 +258,17 @@ final class KotlinExecutions {
             return;
         }
         for (Run run : parameters.getOrDefault(target, Map.of()).getOrDefault(to.name(), Set.of())) {
-            runs.add(translate(run, run.how(), name -> {
+            // What describes a part of the screen does so whenever the whole is described.
+            Execution how = run.how() == null && isComposable(callee) ? Execution.COMPOSED : run.how();
+            runs.add(translate(run, how, run.trigger(), name -> {
                 return names(in, body.sources.getOrDefault(place(to.call(), name), Set.of()));
             }));
         }
+    }
+
+    private static boolean isComposable(Symbol callee) {
+        return callee.declaration() instanceof CallableDeclaration callable
+                && callable.traits().contains(CallableTrait.COMPOSABLE);
     }
 
     /** A lambda that takes a function over runs it whenever it runs itself. */
@@ -201,7 +278,10 @@ final class KotlinExecutions {
         if (inside.isEmpty()) return;
         for (Run around : uses(in, Value.of(ValueKind.FUNCTION, to.symbol()), depth + 1)) {
             for (Run run : inside) {
-                runs.add(translate(run, later(around.how(), run.how()), name -> {
+                boolean event = around.how() == Execution.REGISTERED
+                        && (run.how() == null || run.how().runs());
+                Trigger trigger = event ? around.trigger() : run.trigger();
+                runs.add(translate(run, later(around.how(), run.how()), trigger, name -> {
                     Value place = new Value(ValueKind.CAPTURE, 0, to.symbol(), name);
                     Set<String> names = new LinkedHashSet<>(names(in, body.sources.getOrDefault(place, Set.of())));
                     int position = parameterNames(lambda).indexOf(name);
@@ -215,10 +295,10 @@ final class KotlinExecutions {
         }
     }
 
-    private static Run translate(Run run, Execution how, Function<String, Set<String>> names) {
+    private static Run translate(Run run, Execution how, Trigger trigger, Function<String, Set<String>> names) {
         Map<Integer, Set<String>> arguments = new HashMap<>();
         run.arguments().forEach((position, given) -> arguments.put(position, translate(given, names)));
-        return new Run(how, arguments, translate(run.any(), names));
+        return new Run(how, arguments, translate(run.any(), names), trigger);
     }
 
     private static Map<String, Set<String>> visible(
@@ -259,7 +339,7 @@ final class KotlinExecutions {
     }
 
     /** Names a function's parameters; a lambda without any may have {@code it}. */
-    static List<String> parameterNames(Symbol declared) {
+    private static List<String> parameterNames(Symbol declared) {
         return declared != null
                         && declared.declaration() instanceof CallableDeclaration callable
                         && !callable.parameterNames().isEmpty()
@@ -277,6 +357,9 @@ final class KotlinExecutions {
         for (Run run : uses(in, function, 0)) {
             if (run.how() == Execution.COLLECTED && isCollected(in, function)) continue;
             add(in, target, run.how(), run);
+            if (run.trigger() != null) {
+                triggers.computeIfAbsent(target, _ -> new LinkedHashSet<>()).add(run.trigger());
+            }
         }
     }
 
@@ -293,6 +376,7 @@ final class KotlinExecutions {
         flows.capture(in, function.key(), flow);
         List<String> names = parameterNames(function);
         for (int i = 0; i < names.size(); i++) {
+            if (IGNORED.equals(names.get(i))) continue;
             Set<String> given = new LinkedHashSet<>(run.any());
             given.addAll(run.arguments().getOrDefault(i, Set.of()));
             for (String name : given) {
@@ -393,7 +477,7 @@ final class KotlinExecutions {
             Set<Value> objects = body.sources.getOrDefault(Value.of(ValueKind.RECEIVER, number), Set.of());
             for (Value given : body.given.getOrDefault(number, Set.of())) {
                 if (given.kind() == ValueKind.FUNCTION) {
-                    if (KotlinLibraries.execution(call) == Execution.DEFERRED) {
+                    if (KotlinLibraries.execution(call, null) == Execution.DEFERRED) {
                         Site code = flows.site(in.module(), given.symbol());
                         origin.code.put(code, captured(in, code));
                     }

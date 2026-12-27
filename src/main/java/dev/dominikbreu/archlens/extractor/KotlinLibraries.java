@@ -56,11 +56,13 @@ final class KotlinLibraries {
      * Tells when a library runs a function passed to it.
      *
      * @param call call of the library
+     * @param parameter parameter that takes the function, or {@code null} if unknown
      * @return how it runs, or {@code null} if it has run when the call returns
      */
-    static Execution execution(Invocation call) {
+    static Execution execution(Invocation call, String parameter) {
         String owner = call.callee().owner();
         String name = call.callee().name();
+        if (ComposeLibrary.owns(owner)) return ComposeLibrary.execution(ComposeLibrary.name(call), parameter);
         if (in(owner, FLOW)) {
             if (COLLECTS.contains(name)) return Execution.COLLECTED;
             if (CONSUMES.contains(name)) return Execution.SUSPENDING;

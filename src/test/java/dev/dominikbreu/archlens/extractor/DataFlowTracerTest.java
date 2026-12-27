@@ -389,6 +389,49 @@ class DataFlowTracerTest {
     }
 
     @Test
+    void changedStateReachesTheScreenButNoClickHandler() {
+        ArchitectureModel model = new ArchitectureModel("test");
+        model.components.add(comp("Store", ComponentType.SERVICE));
+        model.components.add(comp("Screen", ComponentType.SERVICE));
+        uiAccess(model, "refresh", EntrypointType.REST_ENDPOINT, "Store", FieldAccess.Kind.WRITE);
+        uiAccess(model, "content", EntrypointType.UI_ROOT, "Screen", FieldAccess.Kind.READ);
+        uiAccess(model, "click", EntrypointType.UI_EVENT, "Screen", FieldAccess.Kind.READ);
+        // Something the content and the handler reach, so that both have a path.
+        model.components.add(comp("Orders", ComponentType.REPOSITORY));
+        addCallEdge(model, "Screen", "content", "Orders", "load", Map.of());
+        addCallEdge(model, "Screen", "click", "Orders", "save", Map.of());
+
+        List<DataFlowPath> paths = tracer.trace(model);
+
+        // Each has one path for all it does, none for each state it reads.
+        assertThat(paths)
+                .extracting(path -> path.entrypointId.serialize() + " " + path.trackedParam)
+                .containsExactly("refresh# value", "content# *", "click# *");
+        assertThat(paths.getFirst().sinks)
+                .singleElement()
+                .satisfies(sink -> assertThat(sink.linkedPathIds).containsExactly(paths.get(1).id));
+    }
+
+    private static void uiAccess(
+            ArchitectureModel model, String method, EntrypointType type, String component, FieldAccess.Kind kind) {
+        Entrypoint entrypoint = new Entrypoint();
+        entrypoint.id = EntrypointId.deserialize(method);
+        entrypoint.name = method;
+        entrypoint.type = type;
+        entrypoint.componentId = ComponentId.of(component);
+        if (kind == FieldAccess.Kind.WRITE) entrypoint.parameters.add("value");
+        model.entrypoints.add(entrypoint);
+        FieldAccess access = new FieldAccess();
+        access.kind = kind;
+        access.componentId = entrypoint.componentId;
+        access.fieldBinding = new FieldBinding.CrossComponent(new FieldRef(ComponentId.of("Store"), "state"));
+        access.method = method;
+        access.sourceVarName = kind == FieldAccess.Kind.WRITE ? "value" : null;
+        access.id = FieldAccessId.of("field:" + component + "#" + method);
+        model.fieldAccesses.add(access);
+    }
+
+    @Test
     void storeSinkLinksToProducerEntrypointReadingSameField() {
         // Two entrypoints in the same model:
         //   - consumer: writes 'snapshots' field on SnapshotIngestor

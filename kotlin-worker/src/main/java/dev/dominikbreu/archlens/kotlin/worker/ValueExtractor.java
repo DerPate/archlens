@@ -61,6 +61,7 @@ import org.jetbrains.kotlin.psi.KtFunction;
 import org.jetbrains.kotlin.psi.KtFunctionLiteral;
 import org.jetbrains.kotlin.psi.KtIfExpression;
 import org.jetbrains.kotlin.psi.KtLabeledExpression;
+import org.jetbrains.kotlin.psi.KtLambdaArgument;
 import org.jetbrains.kotlin.psi.KtLambdaExpression;
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
@@ -433,7 +434,9 @@ final class ValueExtractor {
             }
         }
         ValueArgumentName name = argument.getArgumentName();
-        return name == null ? null : name.getAsName().asString();
+        if (name != null) return name.getAsName().asString();
+        // All that is known of an unknown function is that its last parameter takes the lambda behind the call.
+        return argument instanceof KtLambdaArgument ? "{}" : null;
     }
 
     // ── values ───────────────────────────────────────────────────────────────

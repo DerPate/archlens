@@ -28,6 +28,8 @@ public class CallEdge {
     public enum Execution {
         /** The caller waits for it and may be suspended meanwhile. */
         SUSPENDING,
+        /** A UI framework runs it to describe the screen, and again whenever something it shows changes. */
+        COMPOSED,
         /** It runs on its own, in a coroutine or thread that the caller starts. */
         LAUNCHED,
         /** It runs for each value of a stream, whenever there is one. */
@@ -43,7 +45,7 @@ public class CallEdge {
          * @return whether it runs because the caller does
          */
         public boolean runs() {
-            return this == SUSPENDING || this == LAUNCHED;
+            return this == SUSPENDING || this == COMPOSED || this == LAUNCHED;
         }
     }
 

@@ -99,9 +99,11 @@ public class IndexWorkspaceTool {
                     describe(paths.size(), model, published), structured(model, status, published, startedAt));
         } catch (CancellationException _) {
             return ToolResult.error("Indexing was cancelled. The previous results are unchanged.");
-        } catch (Exception e) {
+        } catch (Exception | StackOverflowError e) {
+            // Without an answer the client would wait forever, however unusual the code is.
             return ToolResult.error(
-                    "Error indexing workspace: " + e.getMessage() + "\nThe previous results are unchanged.");
+                    "Error indexing workspace: " + (e.getMessage() == null ? e.toString() : e.getMessage())
+                            + "\nThe previous results are unchanged.");
         }
     }
 

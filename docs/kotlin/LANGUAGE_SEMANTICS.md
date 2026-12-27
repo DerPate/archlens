@@ -32,9 +32,12 @@ Since M12 an edge leads from the code that passes a function on to that function
 | --- | --- | --- | --- |
 | absent | `CALLS` | Before the call returns | `forEach`, `runBlocking`, `StateFlow.update` |
 | `suspending` | `CALLS` | Before the call returns, possibly after a suspension | Suspend functions, `withContext`, the code of a cold flow for its collector |
-| `launched` | `CALLS` | On its own, started by the call | `launch`, `async`, `thread`, `launchIn` on a cold flow |
+| `composed` | `CALLS` | When Compose describes the screen, any number of times | Composable functions, content lambdas |
+| `launched` | `CALLS` | On its own, started by the call | `launch`, `async`, `thread`, `launchIn` on a cold flow, `LaunchedEffect` |
 | `collected` | `REGISTERS` | For each value, whenever one arrives | `collect` on a `StateFlow` or a flow of unknown origin |
 | `deferred` | `REGISTERS` | If the result is used | `flow { }`, `map` on a flow, `lazy` |
 | `registered` | `REGISTERS` | Unknown | Callbacks of other libraries, functions kept in a property |
 
 Functions of the workspace count as what they do with their parameter, across any number of steps. `KotlinLibraries` lists what libraries do. Anything it does not know is `registered`, so a missing entry hides an execution but never invents one. Names decide if a library is missing from the classpath, together with the import.
+
+Frameworks are kept apart from these rules. `ComposeLibrary` and `HiveMqCalls` name a [Trigger](../../src/main/java/dev/dominikbreu/archlens/extractor/Trigger.java) for a function they are given. The trigger follows the function back to where it is written, through any wrapper, and makes that function an entrypoint. The registering code keeps only a `REGISTERS` edge. The rules of `ComposeLibrary` use plain names. Those of `HiveMqCalls` need the values of the surrounding code, so Java would need such values before it can share them.

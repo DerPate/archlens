@@ -192,7 +192,7 @@ Arguments:
 - `appId` string, optional. Partial app ID filter.
 - `type` string, optional. One of `REST_ENDPOINT`, `JMS_CONSUMER`, `MESSAGING_CONSUMER`,
   `MESSAGING_PRODUCER`, `CDI_EVENT_OBSERVER`, `SCHEDULER`, `EJB_BUSINESS_METHOD`,
-  `RMI_ENDPOINT`, `MAIN_METHOD`, `STREAM_COLLECTOR`, `EVENT_BUS_CONSUMER`, `WEBSOCKET_ENDPOINT`,
+  `RMI_ENDPOINT`, `MAIN_METHOD`, `STREAM_COLLECTOR`, `UI_ROOT`, `UI_EVENT`, `EVENT_BUS_CONSUMER`, `WEBSOCKET_ENDPOINT`,
   `SSE_ENDPOINT`, `GRPC_METHOD`, `UNKNOWN`.
 - `httpMethod` string, optional. Filter REST endpoints by HTTP verb: `GET`, `POST`, `PUT`,
   `DELETE`, `PATCH`, `HEAD`, or `OPTIONS`. Case-insensitive.
@@ -217,6 +217,20 @@ The broker is resolved from `mp.messaging.{incoming|outgoing}.{channel}.connecto
 are referenced by both an `@Incoming` and an `@Outgoing` declaration in the same module
 are tagged `IN_MEMORY` (SmallRye in-memory channel — internal handoff, no external broker,
 no external system created). The same fields are populated on `InterfaceEntry` records.
+
+In Kotlin code the callbacks given to `publishes`, `subscribe` and `callback` of the HiveMQ MQTT client are
+`MESSAGING_CONSUMER` entrypoints with broker `MQTT`. `path` names protocol and method, for example
+`mqtt5.publishes` or `mqtt3.callback`. `topic` and `channelName` are set if the topic filter is a constant.
+`publish` and `publishWith()…send()` are `messaging` sinks of the values in the message, and
+`calleeQualifiedName` of the `DataFlowSink` node tells MQTT 3 from MQTT 5. A publisher is linked to subscribers of exactly the same
+topic; wildcards are not matched. Clients used through `toRx()` or `toBlocking()` are not recognized as
+consumers, and neither is HiveMQ in Java code.
+
+Compose content passed to `application`, `setContent` and similar functions is a `UI_ROOT`. Functions that
+Compose runs when the user does something are `UI_EVENT`, with the event as `path`, for example
+`Button.onClick` or `clickable`. A handler passed through composables of the workspace is found at its origin.
+Handlers that only change what is shown or call another handler are left out. Without Compose on the
+classpath, functions are recognized by import, argument name and whether they are written behind the call.
 
 Spring Boot projects are detected from Maven/Gradle build metadata and Spring annotations.
 The extractor reports Spring REST controllers as `REST_ENDPOINT` entrypoints, scheduled
@@ -666,6 +680,8 @@ waits for (`withContext`) or collects from a cold flow built in the workspace, i
 They are not followed into code that is only registered. The collector of a stream kept in a property, such as
 a `StateFlow`, or of a flow of unknown origin is a `STREAM_COLLECTOR` entrypoint with the stream's name as
 `path`. Setting the state ends the path in a `store` sink, which `WORKFLOW_LINK` connects with the collector.
+A `UI_ROOT` that reads the state is linked as well, but a `UI_EVENT` is not, because the user causes it. Both
+are tracked as `*` if they take no parameters, without a path for each state they read.
 
 **Cross-entrypoint linkage (`linkedPathIds` / `WORKFLOW_LINK`):** every `store` sink carries a
 `linkedPathIds` list pointing to the IDs of downstream `DataFlowPath`s whose entrypoint
@@ -1091,7 +1107,7 @@ Edge labels:
   code that runs when a Kotlin property is used, and `name$lambda1` for a lambda that is kept for
   later. Passing it on does not run it; see `execution`.
   `execution` is only present if a Kotlin callee does not simply run in the caller's place:
-  `suspending` (the caller waits and may be suspended) or `launched` (it runs on its own, for example in
+  `suspending` (the caller waits and may be suspended), `composed` (Compose runs it to describe the screen) or `launched` (it runs on its own, for example in
   `scope.launch`). A direct call and a launched one between the same methods are two edges.
   `fromCallable` and `toCallable` identify the exact methods, for example
   `shop|com.example.Pricing#price(java.lang.String)`: module, owner, name and erased

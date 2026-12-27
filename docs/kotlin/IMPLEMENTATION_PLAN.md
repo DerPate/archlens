@@ -10,7 +10,7 @@
 
 **Spec** — [Feature scope](../KOTLIN_INDEXING.md) · [Architecture](ARCHITECTURE.md) · [Decisions](../adr/README.md) · [Glossary](../../GLOSSARY.md)
 
-**M1–M12 are complete. Continue with M13.** M0 established feasibility at `b30eb1e`. Production indexing covers Java and, since M8, Kotlin declarations, dependencies and calls. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
+**M1–M13 are complete.** M0 established feasibility at `b30eb1e`. Production indexing covers Java and, since M8, Kotlin declarations, dependencies and calls. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
 
 ## Global constraints
 
@@ -144,7 +144,7 @@ The [worker budgets](COMPATIBILITY.md#m10-check-against-the-worker-budgets) are 
 
 - [x] **M11 — Object and data flow.** Extend `extractor/objectflow/` and `DataFlowTracer` for receivers, scope functions and delegates. Assert expected sources and sinks and absence of unrelated flows.
 - [x] **M12 — Asynchronous execution.** Distinguish launch, suspension, registration, callback execution, Flow and StateFlow. Test workflow continuation across pipeline, use-case and runtime views. Registration alone must never imply immediate delivery.
-- [ ] **M13 — Framework detectors.** Add Compose UI and HiveMQ extraction. Verify UI entrypoints, MQTT 3 and 5 callback and publish paths separately against fixtures and the read-only checkout.
+- [x] **M13 — Framework detectors.** Add Compose UI and HiveMQ extraction. Verify UI entrypoints, MQTT 3 and 5 callback and publish paths separately against fixtures and the read-only checkout.
 
 Incremental indexing, automatic dependency discovery, build-assisted indexing, custom Gradle source sets, Android-specific semantics and non-JVM targets remain outside the first release.
 

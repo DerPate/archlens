@@ -55,7 +55,9 @@ class WorkflowTraversalPolicyTest {
         for (CallEdge.Execution execution : CallEdge.Execution.values()) {
             CallEdge edge = edge("direct");
             edge.execution = execution;
-            boolean runs = execution == CallEdge.Execution.SUSPENDING || execution == CallEdge.Execution.LAUNCHED;
+            boolean runs = Set.of(
+                            CallEdge.Execution.SUSPENDING, CallEdge.Execution.COMPOSED, CallEdge.Execution.LAUNCHED)
+                    .contains(execution);
             assertThat(policy.canTraverseInline(edge)).as("%s", execution).isEqualTo(runs);
             assertThat(policy.isRegistration(edge)).as("%s", execution).isEqualTo(!runs);
         }

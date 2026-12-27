@@ -27,11 +27,11 @@ Java entries describe the existing broad capability. M1 captures the exact behav
 | Types of supplied libraries | Not recognized | Implemented in M7 |
 | Basic invocation graph | Existing, without static, constructor and local-variable calls between Java types | Implemented in M8 |
 | Cross-language calls | Java to Kotlin implemented in M8 | Kotlin to Java implemented in M8 |
-| Framework entrypoints, persistence, messaging, transactions | Existing | Not planned before M13, which covers Compose and HiveMQ only |
+| Framework entrypoints, persistence, messaging, transactions | Existing | Compose and HiveMQ only, since M13 |
 | Coverage reporting | Files implemented in M9, references not counted | Implemented in M9 |
 | Object and data flow | Existing, by name | Implemented in M11, by value |
 | Coroutine and Flow semantics | Outside Java language scope | Implemented in M12 |
-| Compose and HiveMQ detectors | Share applicable rules when implemented | M13 |
+| Compose and HiveMQ detectors | Not implemented | Implemented in M13 |
 
 ## Outside the first release
 
@@ -204,5 +204,26 @@ Same machine and procedure as M1. Medians with ranges. All are within the limits
 | Three servers, summed RSS | 2,658 MiB | 3,350–3,478 MiB | **3,300 MiB** | 4,100 MiB |
 
 Bold budgets were exceeded in at least one run. The current ones allow about 20% above the highest observation. The maintainer accepted them as the edge of what is acceptable. Treat them as a ceiling: work that would exceed them has to make the worker faster or smaller, not raise them again.
+
+### M11–M13 check against the worker budgets
+
+On 2026-12-27, one run of 100 jobs with the same project and machine as in M10, plus two short runs. All values are below the ceiling.
+
+| Measurement | M10 | M13 | Budget |
+| --- | ---: | ---: | ---: |
+| JAR size | 126.5 MB | 126.6 MB | 135 MB |
+| Server startup, no worker | 0.67 s | 0.66 s | 1.0 s |
+| First job, including worker start | 14.8–15.8 s | 15.6–16.1 s | 19 s |
+| Second job | 5.0–5.6 s | 5.6–5.7 s | 6.5 s |
+| Jobs 11–100, median / 95th percentile | 2.28 / 2.46 s | 2.62 / 2.79 s | 2.9 / 3.1 s |
+| Peak RSS of both processes | 1,551 MiB | 1,679 MiB | 1,850 MiB |
+| Worker RSS after job 100 / idle | 683 / 685 MiB | 683 / 683 MiB | 850 / 800 MiB |
+| Retained heap, server / worker | 26.2 / 20.7 MiB | 27.2 / 20.8 MiB | 40 / 40 MiB |
+| Three servers, slowest first job | 24.1–25.2 s | 24.5–25.0 s | 30 s |
+| Three servers, summed RSS | 3,350–3,478 MiB | 3,317–3,360 MiB | 4,100 MiB |
+
+Run alternately with the M10 build, a warm job took 2.8 s instead of 2.35 s, about 0.4 s more. That leaves only 0.1 s to the budget in a short run. The Java measurements stay within their limits: cold 9.53 s, warm 5.18 s, peak heap 360 MiB, peak RSS 782 MiB.
+
+### Notes on the M10 run
 
 Memory and threads still level off after ten jobs, so nothing accumulates. The long run came from the build before graphs were streamed to disk. Ranges include three shorter runs, two of them with streaming, which made no clear difference to memory. Analyzing files in parallel could shorten jobs. It was not tried, because concurrent use of the standalone Analysis API has not been verified here.

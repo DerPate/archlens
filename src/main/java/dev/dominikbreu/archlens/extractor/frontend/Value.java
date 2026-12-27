@@ -7,7 +7,8 @@ package dev.dominikbreu.archlens.extractor.frontend;
  * @param call number of the call for {@code RESULT}, {@code ARGUMENT}, {@code RECEIVER} and
  *     {@code INVOKED}, otherwise 0
  * @param symbol the property, function, or function that captures; otherwise {@code null}
- * @param name name of the parameter or captured variable, or the text; {@code null} if unknown
+ * @param name name of the parameter or captured variable, or the text; {@code null} if unknown. If only that
+ *     is known, <code>{}</code> stands for the parameter that takes the lambda written behind a call
  */
 public record Value(ValueKind kind, int call, SymbolKey symbol, String name) {
     /**
