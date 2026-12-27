@@ -50,8 +50,7 @@ Pass the absolute checkout or snapshot directory in the paths array of index_wor
 | find_components | AppGraph, ConnectionManager, SubscriptionManager, MqttConnection and both HiveMQ implementations |
 | get_component_dependencies | SubscriptionManager depends on ConnectionManager and, with the appropriate explicit classpath, CoroutineScope |
 | call_flow | main calls Logging.configureProviders, ConfigLocation.logDirectory, DisplayScale.apply and constructs AppGraph |
-| find_entrypoints and call_flow | M13 — HiveMq5Connection.kt client.publishes callback at line 71 forwards a MessageRecord to listener.onMessage |
-| trace_data_flow | M13 — Outbound publish reaches client.publish at line 168 in HiveMq5Connection.kt. Check MQTT 3 separately |
+| find_entrypoints | M13 — the Compose content and its event handlers |
 | render_architecture_view | A usable architecture diagram backed by graph queries |
 
 All checks pass, see [M10](#m10-release-gate) and [M13](#m13-frameworks). `scripts/check-kotlin-acceptance.py` runs them.
@@ -147,12 +146,11 @@ Storage changes the time but not the graph. Each figure is one run.
 
 On 2026-12-27 the packaged server passed every check of the script, including those for M13, against the same revision `92c3b57`. The checkout was only read. "With libraries" adds coroutines, Compose and HiveMQ JARs.
 
+**These figures predate the removal of all rules for single libraries** on the same day, which dropped the MQTT entrypoints and sinks and the collectors of flows. They have to be measured again.
+
 | Check | Result |
 | --- | --- |
-| MQTT 5 callback | `MESSAGING_CONSUMER`, HiveMq5Connection.kt line 71, `mqtt5.publishes`; `call_flow` reaches `onMessage` |
-| MQTT 3 callback | The same for HiveMq3Connection.kt line 61, `mqtt3.publishes` |
 | Registration | No call from either constructor to `onMessage`, only `REGISTERS` edges to the callbacks |
-| MQTT 5 and 3 publishing | A click handler's values reach `client.publish` at HiveMq5Connection.kt line 168 and HiveMq3Connection.kt line 142. Both are `ambiguous`, because `MqttConnection` has three implementations |
 | Compose | One `UI_ROOT`, the content of `application`; 115 `UI_EVENT` entrypoints without libraries, 120 with |
 
 | Measurement | Windows mount | Linux-local | Linux-local with libraries |

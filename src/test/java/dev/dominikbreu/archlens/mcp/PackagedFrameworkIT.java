@@ -4,14 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
-/** Code that the HiveMQ client and Compose run, without either library on the classpath. */
+/** Code that Compose runs, without the library on the classpath. */
 class PackagedFrameworkIT {
     @TempDir
     Path temp;
@@ -21,95 +18,6 @@ class PackagedFrameworkIT {
     @BeforeEach
     void project() throws Exception {
         shop = new ShopProject(temp.resolve("shop"));
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {3, 5})
-    void receivesAndPublishesWithEachProtocol(int version) throws Exception {
-        shop.service("""
-                package app
-                import com.hivemq.client.mqtt.MqttClient
-                import com.hivemq.client.mqtt.MqttGlobalPublishFilter
-                import com.hivemq.client.mqtt.mqtt5.Mqtt5AsyncClient
-                import com.hivemq.client.mqtt.mqtt5.message.publish.Mqtt5Publish
-                class Message(val topic: String)
-                fun interface Listener { fun onMessage(message: Message) }
-                class OrderService(private val listener: Listener, private val repo: OrderRepository) {
-                    private val client: Mqtt5AsyncClient = MqttClient.builder().useMqttVersion5().buildAsync()
-                    init {
-                        client.publishes(MqttGlobalPublishFilter.ALL) { p -> listener.onMessage(Message(p.topic.toString())) }
-                    }
-                    fun place(id: String, note: String, unused: String) {
-                        val message = Mqtt5Publish.builder().topic(id).payload(note.toByteArray()).build()
-                        client.publish(message).whenComplete { _, _ -> repo.log(unused) }
-                    }
-                }
-                class Archive(private val repo: OrderRepository) : Listener {
-                    override fun onMessage(message: Message) = repo.save(message)
-                }
-                """.replace("5", "" + version));
-
-        try (PackagedServer server = new PackagedServer(temp.resolve("server"))) {
-            server.index(shop.root());
-            assertThat(shop.entrypoints(server))
-                    .containsExactly("MESSAGING_CONSUMER mqtt" + version + ".publishes", "REST_ENDPOINT /orders/{id}");
-            assertThat(shop.executions(server))
-                    .contains(
-                            "REGISTERS OrderService#<init> -> OrderService#<init>$lambda1 registered",
-                            "CALLS OrderService#<init>$lambda1 -> Listener#onMessage")
-                    .noneMatch(edge -> edge.startsWith("CALLS OrderService#<init> ->"));
-            // The option of publishing and what follows it are apart from the message.
-            assertThat(shop.sinks(server))
-                    .containsExactly(
-                            "id -> messaging OrderService.publish known",
-                            "note -> messaging OrderService.publish known",
-                            "p -> persistence OrderRepository.save inferred");
-            assertThat(server.tool("query_architecture_graph", Map.of("action", "find_nodes", "label", "DataFlowSink"))
-                            .toString())
-                    .contains("com.hivemq.client.mqtt.mqtt" + version + ".Mqtt" + version + "AsyncClient");
-            assertThat(shop.text(server, "call_flow")).doesNotContain("onMessage", "log");
-        }
-    }
-
-    @Test
-    void connectsAPublisherWithTheSubscriberOfItsTopic() throws Exception {
-        shop.service("""
-                package app
-                import com.hivemq.client.mqtt.MqttClient
-                const val PLACED = "shop/placed"
-                class OrderService(private val repo: OrderRepository) {
-                    private val client = MqttClient.builder().useMqttVersion5().buildAsync()
-                    fun start() {
-                        client.subscribeWith().topicFilter(PLACED).callback { message -> repo.save(message) }.send()
-                        client.subscribeWith().topicFilter("shop/other").callback { message -> repo.drop(message.toString()) }.send()
-                        Other().publish("shop/placed")
-                    }
-                    fun place(id: String, note: String, unused: String) {
-                        client.publishWith().topic("shop/placed").payload(id.toByteArray()).send()
-                    }
-                }
-                class Other { fun publish(text: String) {} }
-                """);
-
-        try (PackagedServer server = new PackagedServer(temp.resolve("server"))) {
-            server.index(shop.root());
-            assertThat(shop.entrypoints(server))
-                    .containsExactly(
-                            "MESSAGING_CONSUMER mqtt5.callback",
-                            "MESSAGING_CONSUMER mqtt5.callback",
-                            "REST_ENDPOINT /orders/{id}");
-            assertThat(shop.sinks(server))
-                    .containsExactly(
-                            "id -> messaging OrderService.send known",
-                            "message -> persistence OrderRepository.drop known",
-                            "message -> persistence OrderRepository.save known");
-            assertThat(server.tool(
-                                    "render_pipeline",
-                                    Map.of("entrypointId", "app.OrderController#place:POST:/orders/{id}"))
-                            .toString())
-                    .contains("shop/placed", "save")
-                    .doesNotContain("shop/other", "drop");
-        }
     }
 
     @Test

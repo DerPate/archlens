@@ -1386,7 +1386,6 @@ class GraphProjector {
             case EJB_BUSINESS_METHOD -> "ejb";
             case RMI_ENDPOINT -> "rmi";
             case MAIN_METHOD -> "main";
-            case STREAM_COLLECTOR -> "stream";
             case UI_ROOT, UI_EVENT -> "ui";
             case EVENT_BUS_CONSUMER -> "event-bus";
             case WEBSOCKET_ENDPOINT -> "websocket";

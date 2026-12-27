@@ -143,8 +143,8 @@ Evidence — `PackagedCompatibilityIT`, [tested combinations and budgets](COMPAT
 The [worker budgets](COMPATIBILITY.md#m10-check-against-the-worker-budgets) are a ceiling. M11–M13 add analysis to every job, so measure each with `scripts/benchmark-kotlin-indexing.py` and win back time or memory where it would exceed them.
 
 - [x] **M11 — Object and data flow.** Extend `extractor/objectflow/` and `DataFlowTracer` for receivers, scope functions and delegates. Assert expected sources and sinks and absence of unrelated flows.
-- [x] **M12 — Asynchronous execution.** Distinguish launch, suspension, registration, callback execution, Flow and StateFlow. Test workflow continuation across pipeline, use-case and runtime views. Registration alone must never imply immediate delivery.
-- [x] **M13 — Framework detectors.** Add Compose UI and HiveMQ extraction. Verify UI entrypoints, MQTT 3 and 5 callback and publish paths separately against fixtures and the read-only checkout.
+- [x] **M12 — Asynchronous execution.** Distinguish launch, suspension, registration, callback execution, Flow and StateFlow. Test workflow continuation across pipeline, use-case and runtime views. Registration alone must never imply immediate delivery. Code given to coroutine builders, flows and other libraries is registered only, because ArchLens keeps no tables of library functions.
+- [x] **M13 — Framework detectors.** Add Compose UI extraction. Verify UI entrypoints against fixtures and the read-only checkout. HiveMQ was dropped: it is a library, not a framework.
 
 Incremental indexing, automatic dependency discovery, build-assisted indexing, custom Gradle source sets, Android-specific semantics and non-JVM targets remain outside the first release.
 

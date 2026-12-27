@@ -28,8 +28,8 @@ Give each feature a small independent case with a positive assertion and a forbi
 | M8–M12 | Lambdas, callable references and anonymous functions | Stable nested identity or referenced callable | Registration counted as execution |
 | M9 | Malformed file, failed module, cancelled run, interrupted write | Diagnostics and restart recovery | Half-written or cross-workspace result |
 | M10 | Packaged stdio with existing and new clients | Existing fields, optional filters, progress and diagnostics | Language filter breaks mixed path |
-| M11–M12 | Scope functions, delegation, suspend, launch, Flow and StateFlow | Evidence-backed propagation | Unrelated sink or synchronous launch inferred |
-| M13 | Compose and HiveMQ | UI and callback evidence | Registration creates immediate delivery |
+| M11–M12 | Scope functions, delegation, suspend, functions given to libraries | Evidence-backed propagation | Unrelated sink or a synchronous launch inferred |
+| M13 | Compose | UI evidence | Registration creates immediate delivery |
 | Future | Kotlin Spring and Ktor integration | Dedicated framework cases when scheduled | Generic recognition advertised as framework support |
 
 ## Milestone gates

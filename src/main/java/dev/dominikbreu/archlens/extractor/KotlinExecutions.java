@@ -9,7 +9,6 @@ import dev.dominikbreu.archlens.extractor.frontend.Symbol;
 import dev.dominikbreu.archlens.extractor.frontend.Value;
 import dev.dominikbreu.archlens.extractor.frontend.ValueKind;
 import dev.dominikbreu.archlens.model.CallEdge.Execution;
-import dev.dominikbreu.archlens.model.EntrypointType;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -30,17 +29,13 @@ final class KotlinExecutions {
     private static final int DEEPEST = 6;
     /** Name of a parameter that the code does not use. */
     private static final String IGNORED = "_";
-    /** What the worker reports for a coroutine that waits until its result is needed. */
-    private static final Value LAZY_START = Value.named(ValueKind.LITERAL, "LAZY");
 
     private final KotlinFlows flows;
     /** How each function runs those of its parameters that are functions. */
     private final Map<Site, Map<String, Set<Run>>> parameters = new HashMap<>();
 
     private final Map<Started, Started> started = new LinkedHashMap<>();
-    private final Map<Site, Collector> collectors = new LinkedHashMap<>();
     private final Map<Site, Set<Trigger>> triggers = new LinkedHashMap<>();
-    private final HiveMqCalls messages;
 
     /**
      * One way a function value runs.
@@ -90,38 +85,13 @@ final class KotlinExecutions {
         }
     }
 
-    /**
-     * A function that runs for each value of a stream that lives on its own.
-     *
-     * @param function the function
-     * @param names the properties by which the code knows the streams, empty if unknown
-     * @param streams the properties holding what the streams are made of
-     */
-    record Collector(Site function, Set<String> names, Set<Site> streams) {}
-
-    /** What a flow is made of: streams that live on their own, and code that runs once it is collected. */
-    private static final class Origin {
-        final Set<Site> streams = new LinkedHashSet<>();
-        final Set<String> names = new LinkedHashSet<>();
-        /** Each piece of code with names of the values its captured variables hold. */
-        final Map<Site, Map<String, Set<String>>> code = new LinkedHashMap<>();
-        /** Whether all of it is code that only runs for a collector. */
-        boolean built;
-
-        boolean unknown;
-    }
-
     KotlinExecutions(KotlinFlows flows) {
         this.flows = flows;
-        this.messages = new HiveMqCalls(flows);
         settle();
         flows.bodies().forEach((in, body) -> {
             flows.check();
             for (Value value : List.copyOf(body.targets.keySet())) {
                 if (value.kind() == ValueKind.FUNCTION) start(in, value);
-            }
-            for (Invocation call : List.copyOf(body.calls.values())) {
-                if (call.library() && KotlinLibraries.collects(call)) collect(in, body, call);
             }
         });
     }
@@ -129,11 +99,6 @@ final class KotlinExecutions {
     /** Lists what runs or registers which function. */
     List<Started> started() {
         return List.copyOf(started.keySet());
-    }
-
-    /** Lists the functions that streams run. */
-    List<Collector> collectors() {
-        return List.copyOf(collectors.values());
     }
 
     /** Lists the functions that a framework runs, with what makes it do so. */
@@ -155,13 +120,6 @@ final class KotlinExecutions {
                         .anyMatch(value -> value.kind() == ValueKind.PROPERTY)
                 || started.keySet().stream()
                         .anyMatch(inner -> inner.in().equals(function) && acts(inner.function(), asked));
-    }
-
-    /** Tells whether a function calls another one it is given. */
-    boolean handsOn(Site function) {
-        return flows.body(function).targets.values().stream()
-                .flatMap(Set::stream)
-                .anyMatch(value -> value.kind() == ValueKind.INVOKED);
     }
 
     /** Names the values a function takes itself. A lambda has {@code it} only if it is used. */
@@ -243,16 +201,14 @@ final class KotlinExecutions {
         if (callee == null) {
             Set<Value> given = new LinkedHashSet<>(body.given.getOrDefault(to.call(), Set.of()));
             given.remove(function);
-            Trigger trigger = call.library() ? messages.trigger(in, call) : null;
-            if (trigger == null && ComposeLibrary.owns(call.callee().owner())) {
-                trigger = ComposeLibrary.trigger(ComposeLibrary.name(call), to.name());
-            }
-            boolean message = trigger != null && trigger.type() == EntrypointType.MESSAGING_CONSUMER;
+            boolean isCompose = ComposeLibrary.owns(call.callee().owner());
+            String name = ComposeLibrary.name(call);
             runs.add(new Run(
-                    call.library() && !message ? execution(body, call, to, function) : Execution.REGISTERED,
+                    // Nothing tells what any other library does with a function.
+                    isCompose ? ComposeLibrary.execution(name, to.name()) : Execution.REGISTERED,
                     Map.of(),
                     names(in, given),
-                    trigger));
+                    isCompose ? ComposeLibrary.trigger(name, to.name()) : null));
             return;
         }
         Site target = new Site(callee.module(), callee.key());
@@ -268,20 +224,6 @@ final class KotlinExecutions {
                 return names(in, body.sources.getOrDefault(place(to.call(), name), Set.of()));
             }));
         }
-    }
-
-    /** Tells when a library runs a function, given what else the calling code does with the call. */
-    private static Execution execution(Body body, Invocation call, Value to, Value function) {
-        Execution how = KotlinLibraries.execution(call, to.name());
-        if (how == Execution.LAUNCHED
-                && body.given.getOrDefault(call.call(), Set.of()).contains(LAZY_START)) return Execution.DEFERRED;
-        // The worker passes the function of a lazy operation on to those applied to its result.
-        boolean needed = how == Execution.DEFERRED
-                && body.targets.getOrDefault(function, Set.of()).stream()
-                        .filter(target -> target.kind() == ValueKind.RECEIVER)
-                        .map(target -> body.calls.get(target.call()))
-                        .anyMatch(later -> later != null && later.library() && KotlinLibraries.needsResult(later));
-        return needed ? null : how;
     }
 
     private static boolean isComposable(Symbol callee) {
@@ -319,24 +261,6 @@ final class KotlinExecutions {
         return new Run(how, arguments, translate(run.any(), names), trigger);
     }
 
-    private static Map<String, Set<String>> visible(
-            Map<String, Set<String>> held, Function<String, Set<String>> names) {
-        Map<String, Set<String>> visible = new LinkedHashMap<>();
-        held.forEach((variable, given) -> visible.put(variable, translate(given, names)));
-        return visible;
-    }
-
-    /** Names what the captured variables of a function hold in the code it is written in. */
-    private Map<String, Set<String>> captured(Site in, Site function) {
-        Map<String, Set<String>> captured = new LinkedHashMap<>();
-        flows.body(in).sources.forEach((to, from) -> {
-            if (to.kind() == ValueKind.CAPTURE && function.key().equals(to.symbol())) {
-                captured.put(to.name(), names(in, from));
-            }
-        });
-        return captured;
-    }
-
     /** Returns where a call takes a parameter; {@code this} is the receiver of an extension. */
     private static Value place(int call, String parameter) {
         return "this".equals(parameter)
@@ -371,22 +295,12 @@ final class KotlinExecutions {
 
     private void start(Site in, Value function) {
         Site target = flows.site(in.module(), function.symbol());
-        // Collecting depends on the flow, not only on the call.
         for (Run run : uses(in, function, 0)) {
-            if (run.how() == Execution.COLLECTED && isCollected(in, function)) continue;
             add(in, target, run.how(), run);
             if (run.trigger() != null) {
                 triggers.computeIfAbsent(target, _ -> new LinkedHashSet<>()).add(run.trigger());
             }
         }
-    }
-
-    private boolean isCollected(Site in, Value function) {
-        Body body = flows.body(in);
-        return body.targets.getOrDefault(function, Set.of()).stream()
-                .anyMatch(to -> to.kind() == ValueKind.ARGUMENT
-                        && body.calls.get(to.call()) != null
-                        && KotlinLibraries.collects(body.calls.get(to.call())));
     }
 
     private void add(Site in, Site function, Execution how, Run run) {
@@ -406,13 +320,6 @@ final class KotlinExecutions {
         add(new Started(in, function, how, flow));
     }
 
-    private void add(Site in, Site function, Execution how, Map<String, Set<String>> held) {
-        Map<String, Set<String>> flow = new LinkedHashMap<>();
-        held.forEach((variable, names) -> names.forEach(
-                name -> flow.computeIfAbsent(name, _ -> new LinkedHashSet<>()).add(variable)));
-        add(new Started(in, function, how, flow));
-    }
-
     private void add(Started found) {
         Started known = started.putIfAbsent(found, found);
         if (known != null) {
@@ -420,111 +327,6 @@ final class KotlinExecutions {
                     .forEach((name, taken) -> known.flow()
                             .computeIfAbsent(name, _ -> new LinkedHashSet<>())
                             .addAll(taken));
-        }
-    }
-
-    // ── streams ──────────────────────────────────────────────────────────────
-
-    private void collect(Site in, Body body, Invocation call) {
-        Origin origin = new Origin();
-        Set<Value> collected = body.sources.getOrDefault(Value.of(ValueKind.RECEIVER, call.call()), Set.of());
-        collected.forEach(value -> trace(in, value, origin, new HashSet<>()));
-        Set<Site> own = new LinkedHashSet<>();
-        body.sources.forEach((to, from) -> {
-            if (to.kind() != ValueKind.ARGUMENT || to.call() != call.call()) return;
-            from.stream()
-                    .filter(value -> value.kind() == ValueKind.FUNCTION)
-                    .forEach(value -> own.add(flows.site(in.module(), value.symbol())));
-        });
-        Run run = new Run(null, Map.of(), names(in, collected));
-        if (origin.built && !origin.unknown && origin.streams.isEmpty()) {
-            Execution how = KotlinLibraries.collectsAlongside(call) ? Execution.LAUNCHED : Execution.SUSPENDING;
-            own.forEach(function -> add(in, function, how, run));
-            origin.code.forEach((function, held) -> add(in, function, how, held));
-            return;
-        }
-        // The stream runs these whenever it has a value, no matter when this code asked for it.
-        own.forEach(function -> add(in, function, Execution.COLLECTED, run));
-        origin.code.forEach((function, held) -> add(in, function, Execution.COLLECTED, held));
-        if (KotlinLibraries.shares(call)) return;
-        for (Site function : own.isEmpty() ? origin.code.keySet() : own) {
-            if ("<init>".equals(function.key().name())) continue;
-            Collector collector = collectors.computeIfAbsent(
-                    function, _ -> new Collector(function, new LinkedHashSet<>(), new LinkedHashSet<>()));
-            collector.names().addAll(origin.names);
-            collector.streams().addAll(origin.streams);
-        }
-    }
-
-    private void trace(Site in, Value value, Origin origin, Set<List<Object>> visited) {
-        if (!visited.add(List.of(in, value))) return;
-        switch (value.kind()) {
-            case PROPERTY -> property(flows.site(in.module(), value.symbol()), origin, visited);
-            case RESULT -> result(in, value.call(), origin, visited);
-            case PARAMETER -> origin.unknown = true;
-            default -> {}
-        }
-    }
-
-    /** A property holds a stream, unless all it holds is a description of a flow or another stream. */
-    private void property(Site property, Origin origin, Set<List<Object>> visited) {
-        Origin held = new Origin();
-        flows.initial(property).forEach((in, values) -> values.forEach(value -> trace(in, value, held, visited)));
-        if (held.streams.isEmpty() && !held.built) {
-            origin.streams.add(property);
-            origin.names.add(property.key().name());
-        } else {
-            origin.streams.addAll(held.streams);
-            if (!held.streams.isEmpty()) origin.names.add(property.key().name());
-            origin.built |= held.built;
-        }
-        // State is what other code can still see of the variables around the code.
-        held.code.forEach((function, names) -> origin.code.put(function, visible(names, _ -> Set.of())));
-    }
-
-    private void result(Site in, int number, Origin origin, Set<List<Object>> visited) {
-        Body body = flows.body(in);
-        Invocation call = body.calls.get(number);
-        if (call == null) {
-            origin.unknown = true;
-            return;
-        }
-        Symbol callee = call.library() ? null : flows.declaration(in.module(), call.callee());
-        if (callee == null) {
-            if (KotlinLibraries.buildsFlow(call)) origin.built = true;
-            Set<Value> objects = body.sources.getOrDefault(Value.of(ValueKind.RECEIVER, number), Set.of());
-            for (Value given : body.given.getOrDefault(number, Set.of())) {
-                if (given.kind() == ValueKind.FUNCTION) {
-                    if (KotlinLibraries.execution(call, null) == Execution.DEFERRED) {
-                        Site code = flows.site(in.module(), given.symbol());
-                        origin.code.put(code, captured(in, code));
-                    }
-                } else if (objects.contains(given) || KotlinLibraries.joins(call)) {
-                    // A flow that is a parameter could be anything.
-                    trace(in, given, origin, visited);
-                }
-            }
-            return;
-        }
-        Site target = new Site(callee.module(), callee.key());
-        Set<Value> returned = flows.body(target).sources.getOrDefault(Value.of(ValueKind.RETURN, 0), Set.of());
-        if (returned.isEmpty()) origin.unknown = true;
-        for (Value value : returned) {
-            if (value.kind() != ValueKind.PARAMETER) {
-                Origin inside = new Origin();
-                trace(target, value, inside, visited);
-                origin.streams.addAll(inside.streams);
-                origin.names.addAll(inside.names);
-                origin.built |= inside.built;
-                origin.unknown |= inside.unknown;
-                inside.code.forEach((function, names) -> origin.code.put(
-                        function,
-                        visible(names, name -> names(in, body.sources.getOrDefault(place(number, name), Set.of())))));
-                continue;
-            }
-            body.sources
-                    .getOrDefault(place(number, value.name()), Set.of())
-                    .forEach(given -> trace(in, given, origin, visited));
         }
     }
 }

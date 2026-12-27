@@ -192,7 +192,7 @@ Arguments:
 - `appId` string, optional. Partial app ID filter.
 - `type` string, optional. One of `REST_ENDPOINT`, `JMS_CONSUMER`, `MESSAGING_CONSUMER`,
   `MESSAGING_PRODUCER`, `CDI_EVENT_OBSERVER`, `SCHEDULER`, `EJB_BUSINESS_METHOD`,
-  `RMI_ENDPOINT`, `MAIN_METHOD`, `STREAM_COLLECTOR`, `UI_ROOT`, `UI_EVENT`, `EVENT_BUS_CONSUMER`, `WEBSOCKET_ENDPOINT`,
+  `RMI_ENDPOINT`, `MAIN_METHOD`, `UI_ROOT`, `UI_EVENT`, `EVENT_BUS_CONSUMER`, `WEBSOCKET_ENDPOINT`,
   `SSE_ENDPOINT`, `GRPC_METHOD`, `UNKNOWN`.
 - `httpMethod` string, optional. Filter REST endpoints by HTTP verb: `GET`, `POST`, `PUT`,
   `DELETE`, `PATCH`, `HEAD`, or `OPTIONS`. Case-insensitive.
@@ -218,20 +218,12 @@ are referenced by both an `@Incoming` and an `@Outgoing` declaration in the same
 are tagged `IN_MEMORY` (SmallRye in-memory channel — internal handoff, no external broker,
 no external system created). The same fields are populated on `InterfaceEntry` records.
 
-In Kotlin code the callbacks given to `publishes`, `subscribe` and `callback` of the HiveMQ MQTT client are
-`MESSAGING_CONSUMER` entrypoints with broker `MQTT`. `path` names protocol and method, for example
-`mqtt5.publishes` or `mqtt3.callback`. `topic` and `channelName` are set if the topic filter is a constant.
-`publish` and `publishWith()…send()` are `messaging` sinks of the values in the message, and
-`calleeQualifiedName` of the `DataFlowSink` node tells MQTT 3 from MQTT 5. A publisher is linked to subscribers of exactly the same
-topic; wildcards are not matched. Clients used through `toRx()` or `toBlocking()` are not recognized as
-consumers, and neither is HiveMQ in Java code.
-
 Compose content passed to `application`, `setContent` and similar functions is a `UI_ROOT`. Functions that
 Compose runs when the user does something are `UI_EVENT`, with the event as `path`, for example
 `Button.onClick` or `clickable`. A handler passed through composables of the workspace is found at its origin.
 Handlers that only change what is shown or call another handler are left out. Without Compose on the
-classpath, functions are recognized by import, argument name and whether they are written behind the call. For
-`import androidx.compose.material3.*` and similar this works for common functions only.
+classpath, functions are recognized by import, argument name and whether they are written behind the call. This needs
+single imports: names from `import androidx.compose.material3.*` are only known with the library on the classpath.
 
 Spring Boot projects are detected from Maven/Gradle build metadata and Spring annotations.
 The extractor reports Spring REST controllers as `REST_ENDPOINT` entrypoints, scheduled
@@ -676,11 +668,10 @@ and `GRPC_METHOD` (classes annotated `@GrpcService`, implementing `BindableServi
 extending a generated `*Grpc.*ImplBase` stub — every public non-`bindService` method
 becomes a `GRPC_METHOD` entrypoint).
 
-**Kotlin coroutines and streams:** values are followed into code that a call starts (`launch`, `async`),
-waits for (`withContext`) or collects from a cold flow built in the workspace, including what it emits.
-They are not followed into code that is only registered. The collector of a stream kept in a property, such as
-a `StateFlow`, or of a flow of unknown origin is a `STREAM_COLLECTOR` entrypoint with the stream's name as
-`path`. Setting the state ends the path in a `store` sink, which `WORKFLOW_LINK` connects with the collector.
+**Kotlin functions passed on:** values are followed into functions that inline functions and code of the
+workspace run, and into those Compose launches. They are not followed into code that is only registered, which
+includes everything given to coroutine builders, flows, sequences and Java streams. Setting a property, or the
+`value` of an object it holds, ends the path in a `store` sink, which `WORKFLOW_LINK` connects with readers.
 A `UI_ROOT` that reads the state is linked as well, but a `UI_EVENT` is not, because the user causes it. Both
 are tracked as `*` if they take no parameters, without a path for each state they read.
 
@@ -1108,8 +1099,8 @@ Edge labels:
   code that runs when a Kotlin property is used, and `name$lambda1` for a lambda that is kept for
   later. Passing it on does not run it; see `execution`.
   `execution` is only present if a Kotlin callee does not simply run in the caller's place:
-  `suspending` (the caller waits and may be suspended), `composed` (Compose runs it to describe the screen) or `launched` (it runs on its own, for example in
-  `scope.launch`). A direct call and a launched one between the same methods are two edges.
+  `suspending` (the caller waits and may be suspended), `composed` (Compose runs it to describe the screen) or `launched` (Compose runs it on its own, for example
+  in `LaunchedEffect`). A direct call and a launched one between the same methods are two edges.
   `fromCallable` and `toCallable` identify the exact methods, for example
   `shop|com.example.Pricing#price(java.lang.String)`: module, owner, name and erased
   parameter types. Filter by them to tell overloads apart, or by `toMethod` to find all
@@ -1124,9 +1115,9 @@ Edge labels:
   matched by project method name; these edges carry `ambiguous=true`, are
   queryable for review, and are not followed by default workflow traversal.
 - `REGISTERS` — Component → Component. Kotlin code hands a function to something that may run it later
-  or never. Same properties as `CALLS`; `execution` is `registered` (kept by a library, by code outside the
-  workspace or in a property), `deferred` (runs if the result is used, such as `flow { }` or `lazy`) or
-  `collected` (runs for each value of a stream). It is not a call: no workflow, runtime flow, use case, data
+  or never. Same properties as `CALLS`; `execution` is `registered` (given to a library that does not inline it,
+  such as `scope.launch`, to code outside the workspace or to a property) or `deferred` (Compose runs it if the
+  result is used, such as `derivedStateOf`). It is not a call: no workflow, runtime flow, use case, data
   flow or reachability follows it, and `paths` and `impacted_by` only do with `includeInferred`.
 - `WRITES_STATE` — Component → Component declaring the shared-state field
 - `READS_STATE` — Component → Component declaring the shared-state field

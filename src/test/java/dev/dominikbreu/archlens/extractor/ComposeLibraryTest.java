@@ -19,8 +19,7 @@ class ComposeLibraryTest {
         "KeyboardActions, onDone, KeyboardActions.onDone",
     })
     void namesWhatTheUserDoes(String function, String parameter, String event) {
-        assertThat(ComposeLibrary.trigger(function, parameter))
-                .isEqualTo(new Trigger(EntrypointType.UI_EVENT, event, null));
+        assertThat(ComposeLibrary.trigger(function, parameter)).isEqualTo(new Trigger(EntrypointType.UI_EVENT, event));
         assertThat(ComposeLibrary.execution(function, parameter)).isEqualTo(Execution.REGISTERED);
     }
 
@@ -46,7 +45,7 @@ class ComposeLibraryTest {
     @Test
     void contentOfAWindowIsARoot() {
         assertThat(ComposeLibrary.trigger("application", "{}"))
-                .isEqualTo(new Trigger(EntrypointType.UI_ROOT, "application", null));
+                .isEqualTo(new Trigger(EntrypointType.UI_ROOT, "application"));
         assertThat(ComposeLibrary.execution("application", "{}")).isEqualTo(Execution.COMPOSED);
         assertThat(ComposeLibrary.owns("androidx.compose.ui.window")).isTrue();
         assertThat(ComposeLibrary.owns("androidx.composer")).isFalse();

@@ -279,11 +279,10 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   only implementation. Say so when an answer rests on inferred edges.
   `execution=suspending|composed|launched` on `CALLS` tells that a Kotlin callee runs suspended, as Compose UI
   or on its own.
-  `REGISTERS` edges (`execution=registered|deferred|collected`) only hand a function on: never present them
-  as calls or claim that the function runs. Collectors of `StateFlow` and other kept streams are
-  `STREAM_COLLECTOR` entrypoints, linked to writers of the state by `WORKFLOW_LINK`.
-  Compose content is `UI_ROOT`, user-event handlers are `UI_EVENT`, and callbacks of the HiveMQ MQTT client are
-  `MESSAGING_CONSUMER` with `path` `mqtt3.*` or `mqtt5.*`. `WORKFLOW_LINK` never leads to a `UI_EVENT`.
+  `REGISTERS` edges (`execution=registered|deferred`) only hand a function on: never present them
+  as calls or claim that the function runs. Libraries get them for every function they do not inline, so code in
+  `scope.launch { }` or `collect { }` hangs on a `REGISTERS` edge. Say so when a Kotlin flow ends there.
+  Compose content is `UI_ROOT` and user-event handlers are `UI_EVENT`. `WORKFLOW_LINK` never leads to a `UI_EVENT`.
 - Persistence topology is extracted from `persistence.xml`, `@PersistenceContext`, `@Resource`,
   `@DataSourceDefinition`, Spring datasource config, Java EE resource refs, and project-local
   WildFly descriptors. Query `PersistenceUnit` and `DataSource` nodes plus

@@ -28,11 +28,6 @@ COMPONENTS = [
     "HiveMq3Connection",
     "HiveMq5Connection",
 ]
-RECEIVES = {
-    ("mqtt3.publishes", "HiveMq3Connection.kt", 61),
-    ("mqtt5.publishes", "HiveMq5Connection.kt", 71),
-}
-PUBLISHES = {("HiveMq3Connection.kt", 142), ("HiveMq5Connection.kt", 168)}
 CALLS = ["configureProviders", "logDirectory", "apply", "AppGraph"]
 
 
@@ -65,16 +60,6 @@ def queries(server, libraries):
     steps, flow = tool(server, "call_flow", entrypointId=mains[0]["id"])
     checks["calls of main"] = all(name in flow for name in CALLS) and "sequenceDiagram" in flow
 
-    # MQTT 3 and 5 are separate implementations: each receives and publishes on its own.
-    consumers = tool(server, "find_entrypoints", type="MESSAGING_CONSUMER")[0]["entrypoints"]
-    received = {
-        (c["properties"]["path"], c["properties"]["sourceFile"].split("/")[-1], c["properties"]["sourceLine"])
-        for c in consumers
-    }
-    checks["MQTT callbacks"] = received == RECEIVES
-    checks["MQTT callbacks forward to the listener"] = len(consumers) == 2 and all(
-        "onMessage" in tool(server, "call_flow", entrypointId=c["id"])[1] for c in consumers
-    )
     checks["registering is no delivery"] = not any(
         edge["properties"]["fromMethod"] == "<init>" and edge["properties"].get("toMethod") == "onMessage"
         for edge in tool(
@@ -87,13 +72,6 @@ def queries(server, libraries):
         )[0]["edges"]
     )
     paths = tool(server, "trace_data_flow")[0]["paths"]
-    sent = {
-        (sink["evidence"]["sourceFile"].split("/")[-1], sink["evidence"]["sourceLine"])
-        for path in paths
-        for sink in path["sinks"]
-        if sink["kind"] == "messaging"
-    }
-    checks["MQTT publishing"] = sent == PUBLISHES
     roots = tool(server, "find_entrypoints", type="UI_ROOT")[0]["entrypoints"]
     events = tool(server, "find_entrypoints", type="UI_EVENT")[0]["entrypoints"]
     checks["Compose UI"] = len(roots) == 1 and len(events) > 50

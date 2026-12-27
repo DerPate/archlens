@@ -15,7 +15,9 @@ import dev.dominikbreu.archlens.kotlin.worker.ReferenceExtractor.Origin;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,12 +36,19 @@ import org.jetbrains.kotlin.analysis.api.resolution.KaSuccessCallInfo;
 import org.jetbrains.kotlin.analysis.api.symbols.KaBackingFieldSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaConstructorSymbol;
+import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaReceiverParameterSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaSamConstructorSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolOrigin;
+import org.jetbrains.kotlin.analysis.api.symbols.KaTypeParameterSymbol;
+import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol;
 import org.jetbrains.kotlin.analysis.api.types.KaClassType;
+import org.jetbrains.kotlin.analysis.api.types.KaDefinitelyNotNullType;
+import org.jetbrains.kotlin.analysis.api.types.KaFlexibleType;
+import org.jetbrains.kotlin.analysis.api.types.KaFunctionType;
 import org.jetbrains.kotlin.analysis.api.types.KaType;
+import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.name.CallableId;
 import org.jetbrains.kotlin.name.ClassId;
@@ -94,18 +103,8 @@ import org.jetbrains.kotlin.psi.ValueArgumentName;
 final class ValueExtractor {
     /** More sources than this say little about where a value comes from. */
     private static final int MOST_SOURCES = 24;
-    /** The value of {@code CoroutineStart} that keeps a coroutine from running. */
-    private static final String LAZY = "LAZY";
-    /** Platform libraries whose operations only run once a later one needs their result. */
-    private static final List<String> LAZY_LIBRARIES = List.of("kotlin.sequences", "java.util.stream");
 
     private static final int DEEPEST_TYPE = 6;
-    /** Functions of the standard library whose result is that of their lambda. */
-    private static final Set<String> LAMBDA_RESULT =
-            Set.of("let", "run", "with", "use", "withLock", "synchronized", "runCatching");
-    /** Functions of the standard library whose result is the object they are called on. */
-    private static final Set<String> RECEIVER_RESULT = Set.of("also", "apply", "takeIf", "takeUnless", "onEach");
-
     private static final Set<Object> COMPARISONS = Set.of(
             KtTokens.LT,
             KtTokens.GT,
@@ -249,27 +248,29 @@ final class ValueExtractor {
         }
     }
 
-    /** Records which code a delegate runs when its property is read or written. */
-    void delegated(
-            KtPropertyDelegate delegate, List<SymbolKey> initializing, List<SymbolKey> getter, List<SymbolKey> setter) {
+    /**
+     * Records which code supplies the value of a delegated property. A delegate that promises a {@code T} and is
+     * given nothing but a function returning one, such as {@code lazy}, has to run that function for it.
+     */
+    void delegated(KtPropertyDelegate delegate, List<SymbolKey> initializing, List<SymbolKey> getter) {
         if (!(delegate.getExpression() instanceof KtCallExpression call)) return;
         Callee callee = callee(call);
-        if (callee == null || callee.key() == null || callee.origin() != Origin.PLATFORM) return;
-        List<SymbolKey> runs =
-                switch (callee.key().name()) {
-                    case "lazy" -> getter;
-                    case "observable", "vetoable" -> setter;
-                    default -> List.of();
-                };
-        if (runs.isEmpty()) return;
+        if (callee == null || callee.call() == null || callee.origin() != Origin.PLATFORM) return;
+        if (!(ReferenceExtractor.symbol(callee.call()) instanceof KaFunctionSymbol function)) return;
+        Set<KaTypeParameterSymbol> promised = new HashSet<>();
+        mentioned(function.getReturnType(), promised);
+        List<KaValueParameterSymbol> suppliers = function.getValueParameters().stream()
+                .filter(parameter -> supplies(parameter.getReturnType(), promised))
+                .toList();
+        if (suppliers.size() != 1
+                || !(suppliers.getFirst().getReturnType() instanceof KaFunctionType supplier)
+                || supplier.getArity() != 0) return;
         int number = number(call);
         for (KtValueArgument argument : call.getValueArguments()) {
             for (Value value : of(argument.getArgumentExpression(), initializing)) {
                 if (value.kind() != ValueKind.FUNCTION) continue;
-                flow(runs, Set.of(value), Value.of(ValueKind.INVOKED, number), delegate);
-                if (runs == getter) {
-                    flow(runs, Set.of(Value.of(ValueKind.RESULT, number)), Value.of(ValueKind.RETURN, 0), delegate);
-                }
+                flow(getter, Set.of(value), Value.of(ValueKind.INVOKED, number), delegate);
+                flow(getter, Set.of(Value.of(ValueKind.RESULT, number)), Value.of(ValueKind.RETURN, 0), delegate);
             }
         }
     }
@@ -355,7 +356,7 @@ final class ValueExtractor {
         if (property != null) {
             write(property, values, assignment, in);
         } else if (target instanceof KtQualifiedExpression qualified) {
-            // Such as the value of a StateFlow, which the property holding the flow stands for.
+            // Changing an object changes what the property holding it stands for.
             change(of(qualified.getReceiverExpression(), in), values, assignment, in);
         }
     }
@@ -396,24 +397,13 @@ final class ValueExtractor {
             KtExpression passed = argument.getArgumentExpression();
             String name = callee.key() == null ? "#" + position : parameter(callee, argument, passed);
             position++;
-            Set<Value> values = of(passed, in);
-            if (callee.origin() == Origin.LIBRARY
-                    && passed != null
-                    && passed.getText().endsWith(LAZY)) {
-                values = Set.of(Value.named(ValueKind.LITERAL, LAZY));
-            }
-            for (Value value : values) {
+            for (Value value : of(passed, in)) {
                 functions |= value.kind() == ValueKind.FUNCTION;
                 found.add(new ValueFlow(null, value, new Value(ValueKind.ARGUMENT, number, null, name), line(call)));
             }
         }
-        boolean changes =
-                !receiver.isEmpty() && receiver.stream().allMatch(value -> value.kind() == ValueKind.PROPERTY);
-        // What the standard library does with values is known; only what it may keep or run later counts.
-        boolean needed = callee.key() != null
-                && LAZY_LIBRARIES.stream().anyMatch(callee.key().owner()::startsWith)
-                && receiver.stream().anyMatch(value -> value.kind() == ValueKind.FUNCTION);
-        if (callee.key() != null && callee.origin() == Origin.PLATFORM && !functions && !changes && !needed) return;
+        // Results of the platform are replaced by what they are made of; only functions it may keep count.
+        if (callee.key() != null && callee.origin() == Origin.PLATFORM && !functions) return;
         for (Value value : receiver) {
             found.add(new ValueFlow(null, value, Value.of(ValueKind.RECEIVER, number), line(call)));
         }
@@ -630,16 +620,64 @@ final class ValueExtractor {
         if (callee.key() == null || callee.origin() != Origin.PLATFORM) {
             return Set.of(Value.of(ValueKind.RESULT, number(call)));
         }
-        String name = callee.key().name();
-        if (RECEIVER_RESULT.contains(name)) return receiver(call, in);
+        List<KtExpression> made = madeOf(call, callee.call());
         Set<Value> values = new LinkedHashSet<>();
-        if (!LAMBDA_RESULT.contains(name)) values.addAll(receiver(call, in));
+        if (made == null || made.contains(null)) values.addAll(receiver(call, in));
         for (KtValueArgument argument : call.getValueArguments()) {
             KtExpression passed = argument.getArgumentExpression();
-            if (LAMBDA_RESULT.contains(name) && !(passed instanceof KtLambdaExpression)) continue;
-            values.addAll(of(passed, in));
+            if (made == null || made.contains(passed)) values.addAll(of(passed, in));
         }
         return limited(values);
+    }
+
+    /**
+     * Finds what a generic function makes its result of. If it promises a {@code T}, only what holds or returns
+     * a {@code T} can supply it: {@code also} returns the object it is called on, {@code let} what its lambda does.
+     *
+     * @return arguments, with {@code null} for the object it is called on; {@code null} if the types do not tell
+     */
+    private List<KtExpression> madeOf(KtCallExpression call, KaFunctionCall<?> resolved) {
+        if (resolved == null || !(ReferenceExtractor.symbol(resolved) instanceof KaFunctionSymbol function))
+            return null;
+        Set<KaTypeParameterSymbol> promised = new HashSet<>();
+        mentioned(function.getReturnType(), promised);
+        if (promised.isEmpty()) return null;
+        List<KtExpression> made = new ArrayList<>();
+        KaReceiverParameterSymbol extended = function.getReceiverParameter();
+        // What a member promises beyond its own type parameters belongs to its object.
+        if (extended != null && supplies(extended.getReturnType(), promised)
+                || !new HashSet<>(function.getTypeParameters()).containsAll(promised)) made.add(null);
+        for (var passed : resolved.getValueArgumentMapping().entrySet()) {
+            if (!supplies(passed.getValue().getSymbol().getReturnType(), promised)) continue;
+            for (KtValueArgument argument : call.getValueArguments()) {
+                KtExpression expression = argument.getArgumentExpression();
+                if (expression == null || !PsiTreeUtil.isAncestor(expression, passed.getKey(), false)) continue;
+                // Its result only exists once it runs.
+                if (expression instanceof KtLambdaExpression lambda
+                        && !references.runsInPlace(lambda.getFunctionLiteral())) return null;
+                made.add(expression);
+            }
+        }
+        return made.isEmpty() ? null : made;
+    }
+
+    private static boolean supplies(KaType type, Set<KaTypeParameterSymbol> promised) {
+        Set<KaTypeParameterSymbol> held = new HashSet<>();
+        mentioned(type instanceof KaFunctionType function ? function.getReturnType() : type, held);
+        return !Collections.disjoint(held, promised);
+    }
+
+    private static void mentioned(KaType type, Set<KaTypeParameterSymbol> found) {
+        switch (type) {
+            case KaTypeParameterType parameter -> found.add(parameter.getSymbol());
+            case KaFlexibleType flexible -> mentioned(flexible.getLowerBound(), found);
+            case KaDefinitelyNotNullType definite -> mentioned(definite.getOriginal(), found);
+            case KaClassType named ->
+                named.getTypeArguments().forEach(argument -> {
+                    if (argument.getType() != null) mentioned(argument.getType(), found);
+                });
+            case null, default -> {}
+        }
     }
 
     // ── callees ──────────────────────────────────────────────────────────────
@@ -711,8 +749,7 @@ final class ValueExtractor {
         if (imported != null && imported.indexOf('.') > 0) {
             owner = imported.substring(0, imported.lastIndexOf('.'));
             name = imported.substring(imported.lastIndexOf('.') + 1);
-            status =
-                    names.isWritten(callee.getReferencedName()) ? ResolutionStatus.RESOLVED : ResolutionStatus.INFERRED;
+            status = ResolutionStatus.RESOLVED;
         } else {
             String type = type(receiverOf(call), names, 0);
             if (type != null) {

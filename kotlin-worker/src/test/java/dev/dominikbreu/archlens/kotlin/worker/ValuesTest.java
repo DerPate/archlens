@@ -99,6 +99,34 @@ class ValuesTest {
     }
 
     @Test
+    void resultsOfGenericFunctionsConsistOfWhatTheirTypesAllow() throws Exception {
+        assertThat(flows("""
+                class Holder {
+                    val order: Order by lazy { Order("a", "") }
+                    var seen: String by kotlin.properties.Delegates.observable("") { _, _, _ -> println() }
+                }
+                fun run(repo: Repo, order: Order, other: Order, text: String) {
+                    repo.save(order.also { other.id })
+                    repo.save(order.let { other })
+                    repo.save(listOf(order).first { it.id == text })
+                    repo.log(listOf(order).map { text }.first(), 1)
+                    repo.save(mapOf(text to order).getOrDefault(text, other))
+                }
+                """))
+                .filteredOn(flow -> flow.contains("-> Repo") || flow.startsWith("<get-"))
+                .containsExactly(
+                        "<get-order>: order$lambda1() -> INVOKED",
+                        "<get-order>: result of a value -> RETURN",
+                        "run: order -> Repo.save(order)",
+                        "run: other -> Repo.save(order)",
+                        "run: order -> Repo.save(order)",
+                        "run: text -> Repo.log(text)",
+                        "run: text -> Repo.save(order)",
+                        "run: order -> Repo.save(order)",
+                        "run: other -> Repo.save(order)");
+    }
+
+    @Test
     void resultsReceiversAndReturnsKeepTheirCall() throws Exception {
         assertThat(flows("""
                 fun Order.describe(prefix: String): String = prefix + note
@@ -187,10 +215,6 @@ class ValuesTest {
                         "put: result of Order.<init> -> last",
                         "put: order -> byId",
                         "put: key -> byId",
-                        "put: key -> java.util.HashMap.put(key)",
-                        "put: order -> java.util.HashMap.put(value)",
-                        "put: byId -> java.util.HashMap.put.this",
-                        "put: byId -> java.util.HashMap.clear.this",
                         "put: last -> Repo.save(order)",
                         "put: lazily -> Repo.save.this");
     }

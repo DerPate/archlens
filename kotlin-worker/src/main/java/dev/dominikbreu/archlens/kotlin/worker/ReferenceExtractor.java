@@ -366,8 +366,7 @@ final class ReferenceExtractor {
         KtPropertyDelegate delegate = property.getDelegate();
         if (delegate == null) return;
         walkChildren(delegate, initializing);
-        values.delegated(
-                delegate, initializing, accessor(property, true, List.of()), accessor(property, false, List.of()));
+        values.delegated(delegate, initializing, accessor(property, true, List.of()));
         KaCallInfo info = info(delegate);
         if (!(info instanceof KaSuccessCallInfo success)) {
             resolve(delegate, info, null, delegate, initializing);

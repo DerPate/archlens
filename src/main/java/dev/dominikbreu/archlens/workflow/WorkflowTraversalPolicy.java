@@ -96,8 +96,8 @@ public final class WorkflowTraversalPolicy {
     }
 
     /**
-     * Returns true when code only arranges for a function to run later, such as a callback, the code of a
-     * flow or the collector of a stream. Nothing proves that it ever runs.
+     * Returns true when code only arranges for a function to run later, such as a callback or the code of
+     * a coroutine. Nothing proves that it ever runs.
      *
      * @param edge the call edge to classify
      * @return true if the callee does not run because the caller does

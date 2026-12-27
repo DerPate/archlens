@@ -152,9 +152,7 @@ public class DataFlowTracer {
 
         for (DataFlowPath path : pathsByOriginal.values()) {
             boolean hasSinks = !path.sinks.isEmpty();
-            boolean isConsumer =
-                    ep.type == EntrypointType.MESSAGING_CONSUMER || ep.type == EntrypointType.STREAM_COLLECTOR;
-            boolean isConsumerWithSteps = isConsumer && !path.steps.isEmpty();
+            boolean isConsumerWithSteps = ep.type == EntrypointType.MESSAGING_CONSUMER && !path.steps.isEmpty();
             if (hasSinks || isConsumerWithSteps) result.add(path);
         }
     }
@@ -181,8 +179,7 @@ public class DataFlowTracer {
         Set<MethodRef> reachable = null;
         DataFlowPath firstPath = pathsByOriginal.values().iterator().next();
         for (OutboundSinkSite site : index.outboundSinks.all()) {
-            // Where the values are known, a send none of them reaches is unrelated.
-            if (site.kind != DataFlowSink.Kind.MESSAGING || site.sources != null) continue;
+            if (site.kind != DataFlowSink.Kind.MESSAGING) continue;
             String channel = firstNonBlank(site.topic, site.channel);
             if (channel == null || coveredChannels.contains(channel)) continue;
             MethodRef location = site.restrictedCallerComponentId != null
@@ -606,11 +603,7 @@ public class DataFlowTracer {
             }
             String topic = site.topic != null ? resolvedCallerArgs.getOrDefault(site.topic, site.topic) : null;
             String channel = site.channel != null ? resolvedCallerArgs.getOrDefault(site.channel, site.channel) : null;
-            for (Map.Entry<String, String> tracked : currentToOriginal.entrySet()) {
-                if (site.sources != null && !"*".equals(tracked.getKey()) && !site.sources.contains(tracked.getKey())) {
-                    continue;
-                }
-                String origName = tracked.getValue();
+            for (String origName : currentToOriginal.values()) {
                 DataFlowSink sink =
                         new DataFlowSink(site.kind, site.componentId, compName, site.calleeMethod, site.source);
                 sink.channel = firstNonBlank(topic, channel);

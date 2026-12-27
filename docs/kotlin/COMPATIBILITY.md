@@ -27,11 +27,11 @@ Java entries describe the existing broad capability. M1 captures the exact behav
 | Types of supplied libraries | Not recognized | Implemented in M7 |
 | Basic invocation graph | Existing, without static, constructor and local-variable calls between Java types | Implemented in M8 |
 | Cross-language calls | Java to Kotlin implemented in M8 | Kotlin to Java implemented in M8 |
-| Framework entrypoints, persistence, messaging, transactions | Existing | Compose and HiveMQ only, since M13 |
+| Framework entrypoints, persistence, messaging, transactions | Existing | Compose only, since M13 |
 | Coverage reporting | Files implemented in M9, references not counted | Implemented in M9 |
 | Object and data flow | Existing, by name | Implemented in M11, by value |
-| Coroutine and Flow semantics | Outside Java language scope | Implemented in M12 |
-| Compose and HiveMQ detectors | Not implemented | Implemented in M13 |
+| Functions passed on | Not told apart from calls | Implemented in M12. What coroutines, flows and other libraries run is not followed |
+| Compose detector | Not implemented | Implemented in M13 |
 
 ## Outside the first release
 
@@ -207,7 +207,7 @@ Bold budgets were exceeded in at least one run. The current ones allow about 20%
 
 ### M11–M13 check against the worker budgets
 
-On 2026-12-27, one run of 100 jobs with the same project and machine as in M10, plus two short runs. All values are below the ceiling.
+On 2026-12-27, one run of 100 jobs with the same project and machine as in M10, plus two short runs. All values are below the ceiling. They predate the removal of all rules for single libraries and have to be measured again.
 
 | Measurement | M10 | M13 | Budget |
 | --- | ---: | ---: | ---: |

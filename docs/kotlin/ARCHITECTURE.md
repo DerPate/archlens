@@ -50,7 +50,7 @@ The Java object flow in `extractor/objectflow/` finds receivers from a Spoon mod
 
 ## When functions run
 
-`KotlinExecutions` in the server decides for each function that is passed on [when it runs](LANGUAGE_SEMANTICS.md#nested-callables-and-execution). It first computes how every function runs its function parameters until nothing changes, starting from the table in `KotlinLibraries`. Then it follows flows back to the code or property they come from. The result is stored as `CallEdge.execution`, and `WorkflowTraversalPolicy` keeps every traversal away from registrations.
+`KotlinExecutions` in the server decides for each function that is passed on [when it runs](LANGUAGE_SEMANTICS.md#nested-callables-and-execution). It first computes how every function runs its function parameters until nothing changes. Of libraries, only inline functions and Compose are known to run what they are given. Then it follows flows back to the code or property they come from. The result is stored as `CallEdge.execution`, and `WorkflowTraversalPolicy` keeps every traversal away from registrations.
 
 ## Data flow
 

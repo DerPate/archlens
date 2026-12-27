@@ -101,7 +101,7 @@ final class ComposeLibrary {
      * @return the event, or {@code null} if it is none of the user's
      */
     static Trigger trigger(String name, String parameter) {
-        if (ROOTS.contains(name)) return new Trigger(EntrypointType.UI_ROOT, name, null);
+        if (ROOTS.contains(name)) return new Trigger(EntrypointType.UI_ROOT, name);
         if (!isEvent(name, parameter)) return null;
         // The main event of a modifier is what the modifier is called.
         boolean own = parameter == null
@@ -109,7 +109,7 @@ final class ComposeLibrary {
                 || parameter.equals(name)
                 || EVENT_MODIFIERS.contains(name)
                         && Set.of("onClick", "onValueChange").contains(parameter);
-        return new Trigger(EntrypointType.UI_EVENT, own ? name : name + "." + parameter, null);
+        return new Trigger(EntrypointType.UI_EVENT, own ? name : name + "." + parameter);
     }
 
     private static boolean isEvent(String name, String parameter) {

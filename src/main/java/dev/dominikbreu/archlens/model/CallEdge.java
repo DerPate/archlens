@@ -32,9 +32,7 @@ public class CallEdge {
         COMPOSED,
         /** It runs on its own, in a coroutine or thread that the caller starts. */
         LAUNCHED,
-        /** It runs for each value of a stream, whenever there is one. */
-        COLLECTED,
-        /** It runs if the caller's result is used, such as the code of a flow. */
+        /** It runs if the caller's result is used, such as a derived state. */
         DEFERRED,
         /** Something else keeps it and may run it at any time or never. */
         REGISTERED;
