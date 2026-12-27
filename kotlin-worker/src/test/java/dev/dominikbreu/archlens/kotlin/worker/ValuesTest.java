@@ -215,6 +215,10 @@ class ValuesTest {
                         "put: result of Order.<init> -> last",
                         "put: order -> byId",
                         "put: key -> byId",
+                        "put: key -> java.util.HashMap.put(key)",
+                        "put: order -> java.util.HashMap.put(value)",
+                        "put: byId -> java.util.HashMap.put.this",
+                        "put: byId -> java.util.HashMap.clear.this",
                         "put: last -> Repo.save(order)",
                         "put: lazily -> Repo.save.this");
     }

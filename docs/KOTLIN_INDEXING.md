@@ -11,7 +11,7 @@ Kotlin/JVM support aims for parity with Java across entrypoints, dependencies, c
 
 ## First release
 
-The first release covers discovery, declarations with source locations, production main entrypoints, constructor and property dependencies, basic method and constructor calls, bidirectional Java/Kotlin linking, diagrams and MCP coverage reporting. M10 is the first release gate. Advanced object and data flow, execution semantics and Compose follow later.
+The first release covers discovery, declarations with source locations, production main entrypoints, constructor and property dependencies, basic method and constructor calls, bidirectional Java/Kotlin linking, diagrams and MCP coverage reporting. M10 is the first release gate. Advanced object and data flow, coroutine semantics and Compose follow later.
 
 Acceptance requires a mixed-language fixture where a Java controller calls a Kotlin service that calls a Java repository. Verify the complete path and diagram, distinguish overloads and include a Java call to a Kotlin top-level function. Keep Java-only regression coverage.
 

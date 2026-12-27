@@ -75,10 +75,12 @@ final class RunCoverage {
             String compiler = worker == null ? null : worker.compilerVersion();
             if (compiler != null) report.versions.put("kotlin-compiler", compiler);
             report.limitations.addAll(List.of(
-                    "Kotlin code yields components, dependencies, calls, data flow and these entrypoints: main functions"
-                            + " and Compose UI. Other frameworks, messaging and persistence are only found in Java.",
-                    "What a library does with a Kotlin function it is given is unknown, unless it is an inline function"
-                            + " or Compose. Calls inside such functions, for example in coroutines, are not followed.",
+                    "Kotlin code yields components, dependencies, calls, data flow and these entrypoints: main functions,"
+                            + " stream collectors and Compose UI. Other frameworks, messaging and persistence are only found in Java.",
+                    "What a library does with a Kotlin function it is given is unknown, unless it is an inline"
+                            + " function, the JDK, the Kotlin standard library, coroutines or Compose. Calls inside such"
+                            + " functions are not followed.",
+                    "A call on a Kotlin interface is not followed into its implementations.",
                     "The modules of one project are analyzed as if each could see all others."));
             if (report.classpathEntries == 0) {
                 report.limitations.add("No classpath was supplied, so Kotlin uses of library types stay unresolved.");

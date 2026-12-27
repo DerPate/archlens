@@ -44,6 +44,6 @@ Implemented in M8.
 - Code behind a property is a callable of its own, `<get-x>` or `<set-x>`. This covers written accessors and delegates. Using a property that only stores its value is a dependency and no call.
 - A reference with a resolved target becomes a confirmed call, one with an inferred target an inferred call. Ambiguous and unresolved references only count.
 - Members the compiler generates, such as `copy`, lead to their class without a callable identity.
-- A call from Kotlin to an interface is confirmed up to the interface. The step to a sole implementation is inferred, since anonymous implementations and other modules may exist. Since M11, two to five implementations are ambiguous targets. A class that only delegates to another implementation does not count as one.
+- A call from Kotlin to an interface is confirmed up to the interface. The step to a sole implementation is inferred, since anonymous implementations and other modules may exist. Since M11, two to five implementations are ambiguous targets. No analysis follows either. A class that only delegates to another implementation does not count as one.
 - Java code is matched by the names the JVM sees. If several overloads fit, because Spoon does not know the argument types, the call is ambiguous. In a Java lambda or anonymous class it is inferred.
 - Calls between two Java types keep the behavior of M1. A Java call to a field still counts as confirmed inside a lambda, and a sole Java implementation still counts as the target of an interface call.

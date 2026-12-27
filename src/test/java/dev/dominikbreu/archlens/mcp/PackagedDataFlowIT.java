@@ -70,7 +70,7 @@ class PackagedDataFlowIT {
     }
 
     @Test
-    void delegatesAndInterfacesLeadToTheCodeBehindThem() throws Exception {
+    void codeBehindAnInterfaceIsNotFollowedAsInJava() throws Exception {
         write("kotlin/app/OrderService.kt", """
                 package app
                 data class Order(val id: String)
@@ -84,12 +84,12 @@ class PackagedDataFlowIT {
                     private val store: Store by lazy { Guarded(Single(repo)) }
                     fun place(id: String, note: String, unused: String) {
                         store.keep(Order(id))
-                        store.note(note)
+                        repo.log(note)
                     }
                 }
                 """);
 
-        assertThat(sinks()).containsExactly("id -> persistence OrderRepository.save inferred");
+        assertThat(sinks()).containsExactly("note -> persistence OrderRepository.log known");
     }
 
     @Test

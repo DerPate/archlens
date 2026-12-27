@@ -35,7 +35,8 @@ class GraphDataProjectionTest {
                                         "de.homeinstead.phoenix.controller.ServiceRequestController#update:PUT:/serviceRequest/{id}"),
                                 "serviceRequest",
                                 1,
-                                1),
+                                1,
+                                false),
                         new GraphQuery.DataFlowPathNode(
                                 GraphNodeId.of("address#event"),
                                 "address#event",
@@ -43,7 +44,8 @@ class GraphDataProjectionTest {
                                         "de.homeinstead.phoenix.inbound.AddressMessageListener#listenCustomer:spring-listener:KAFKA:address"),
                                 "event",
                                 1,
-                                1),
+                                1,
+                                false),
                         node(
                                 "sink:serviceRequest:3",
                                 "DataFlowSink",
@@ -184,7 +186,7 @@ class GraphDataProjectionTest {
 
     private static GraphQuery.DataFlowPathNode path(String id, String entrypointId, String trackedParam) {
         return new GraphQuery.DataFlowPathNode(
-                GraphNodeId.of(id), id, EntrypointId.deserialize(entrypointId), trackedParam, 1, 1);
+                GraphNodeId.of(id), id, EntrypointId.deserialize(entrypointId), trackedParam, 1, 1, false);
     }
 
     private static GraphQuery.GraphEdge edge(String fromId, String toId, String label, Map<String, Object> properties) {

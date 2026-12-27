@@ -192,9 +192,9 @@ Component, entrypoint, and dependency IDs are stable bare strings shared across 
 ## Kotlin Support
 
 ArchLens indexes Kotlin/JVM sources next to Java, in one graph. It finds components, main functions,
-dependencies and calls, including calls between the two languages. Functions that are only
-handed to a library, such as callbacks and coroutines, are told apart from direct calls and are not followed.
-Compiler and analysis are part of the JAR and start only if a workspace has Kotlin sources.
+dependencies and calls, including calls between the two languages. Coroutines, collected flows and mere
+callbacks are told apart from direct calls. Compiler and analysis are part of the JAR
+and start only if a workspace has Kotlin sources.
 
 - Kotlin 2.2 to 2.6 is analyzed as declared, older code as 2.2. See the
   [tested combinations](docs/kotlin/COMPATIBILITY.md#m10-tested-combinations).

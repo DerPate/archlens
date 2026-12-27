@@ -171,8 +171,8 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   (technology `kotlin`; id `pkg.Outer$Inner`, or `pkg.File.kt` for a file). Main functions are
   entrypoints. `DEPENDS_ON` edges carry `origins` (how the target is used); only `call` and
   `construction` mean that it runs. Kotlin calls, also between Java and Kotlin, are `CALLS` edges.
-  Kotlin values are followed exactly in `trace_data_flow`; sinks behind an interface call carry
-  `interface-dispatch` in `linkEvidence` and low confidence. Component nodes have `language` (`java`/`kotlin`). 
+  Kotlin values are followed exactly in `trace_data_flow`; a call on a Kotlin
+  interface ends there, and `truncated: true` on a path means that sinks may be missing. Component nodes have `language` (`java`/`kotlin`).
 - `index_workspace` returns `status`. `partial` means that some source files have problems: call
   `get_index_diagnostics` for them, for coverage per module and language, and for known limitations.
   Queries use the latest complete snapshot; `activePredatesRequest: true` means that it is older than the run
@@ -279,9 +279,9 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   only implementation. Say so when an answer rests on inferred edges.
   `execution=suspending|composed|launched` on `CALLS` tells that a Kotlin callee runs suspended, as Compose UI
   or on its own.
-  `REGISTERS` edges (`execution=registered|deferred`) only hand a function on: never present them
-  as calls or claim that the function runs. Libraries get them for every function they do not inline, so code in
-  `scope.launch { }` or `collect { }` hangs on a `REGISTERS` edge. Say so when a Kotlin flow ends there.
+  `REGISTERS` edges (`execution=registered|deferred|collected`) only hand a function on: never present them
+  as calls or claim that the function runs. Collectors of `StateFlow` and other kept streams are
+  `STREAM_COLLECTOR` entrypoints, linked to writers of the state by `WORKFLOW_LINK`.
   Compose content is `UI_ROOT` and user-event handlers are `UI_EVENT`. `WORKFLOW_LINK` never leads to a `UI_EVENT`.
 - Persistence topology is extracted from `persistence.xml`, `@PersistenceContext`, `@Resource`,
   `@DataSourceDefinition`, Spring datasource config, Java EE resource refs, and project-local

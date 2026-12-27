@@ -10,7 +10,7 @@ These rules describe the target model. The first release captures ownership, ide
 - Preserve companion identity for resolution and group companion members under the enclosing component in architecture views.
 - Attribute extension functions to their declaring owner and record the receiver separately. For example, `MessageRecord.toJson` declared in `MessageExtensions.kt` belongs to that file.
 - Discover every valid production main, including alternatives. Mark a primary entrypoint only when supported by applicable build metadata. Test conflicting desktop and load-test main settings.
-- Keep framework detectors separate from generic language analysis. Share detection across frontends where evidence is equivalent, such as Spring annotations. Detect frameworks by name, but not ordinary libraries.
+- Keep framework detectors separate from generic language analysis. Share detection across frontends where evidence is equivalent, such as Spring annotations. Detect frameworks by name, but not ordinary libraries. The exceptions are the JDK, the Kotlin standard library and coroutines, and there only names they promise to keep: public, and neither experimental, obsolete nor deprecated.
 
 ## Properties and dependencies
 
@@ -30,14 +30,17 @@ Since M12 an edge leads from the code that passes a function on to that function
 
 | Execution | Edge | When the function runs | Examples |
 | --- | --- | --- | --- |
-| absent | `CALLS` | Before the call returns | `forEach`, `let`, functions of the workspace that call their parameter |
-| `suspending` | `CALLS` | Before the call returns, possibly after a suspension | Suspend functions |
+| absent | `CALLS` | Before the call returns | `forEach`, `runBlocking`, `StateFlow.update` |
+| `suspending` | `CALLS` | Before the call returns, possibly after a suspension | Suspend functions, `withContext`, the code of a cold flow for its collector |
 | `composed` | `CALLS` | When Compose describes the screen, any number of times | Composable functions, content lambdas |
-| `launched` | `CALLS` | On its own, started by the call | `LaunchedEffect` |
-| `deferred` | `REGISTERS` | If the result is used | `derivedStateOf`, `snapshotFlow` |
-| `registered` | `REGISTERS` | Unknown | `launch`, `collect`, `thread`, operations of sequences and Java streams, callbacks of any library, functions kept in a property |
+| `launched` | `CALLS` | On its own, started by the call | `launch`, `async`, `thread`, `launchIn` on a cold flow, `LaunchedEffect` |
+| `collected` | `REGISTERS` | For each value, whenever one arrives | `collect` on a `StateFlow` or a flow of unknown origin |
+| `deferred` | `REGISTERS` | If the result is used | `flow { }`, `map` on a flow, `lazy`, comparators, `launch(start = LAZY)` |
+| `registered` | `REGISTERS` | Unknown | Callbacks of other libraries, functions kept in a property |
 
-Functions of the workspace count as what they do with their parameter, across any number of steps. For libraries only the compiler's word counts: a lambda given to an inline function runs in place, and every other function is `registered`. There is deliberately no table of what single libraries do, so an execution may be hidden but is never invented. The price is that calls and values inside coroutines, collected flows, sequences and threads are not followed.
+Functions of the workspace count as what they do with their parameter, across any number of steps. A lambda given to an inline function runs in place, as the compiler proves. For other functions `KotlinLibraries` lists what the JDK, the Kotlin standard library and coroutines do. Anything it does not know is `registered`, so a missing entry hides an execution but does not invent one. The Kotlin standard library is the exception: nearly all its functions run what they are given, so the table lists those that do not. Its Kotlin names were compared between the standard library 1.8.21 and 2.5.0 and between coroutines 1.8.0 and 1.11.0. That is why `produce` (experimental) and `actor` (obsolete) are missing.
+
+Operations of a sequence or Java stream are `deferred` too, unless the same function goes on to an operation that needs the result, such as `toList` or `forEach`. Then they have run when that returns. A `for` loop over a sequence, or a caller that uses a returned one, is not recognized and leaves them `deferred`.
 
 What a library call returns is judged by its signature. A generic function that promises a `T` takes it from what holds or returns a `T`, so `also` returns its receiver and `let` the result of its lambda. If the types do not tell, the result depends on everything the call is given. A delegate such as `lazy` runs the only function that can supply its value.
 

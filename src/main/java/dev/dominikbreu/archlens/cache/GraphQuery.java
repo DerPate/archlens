@@ -2094,7 +2094,8 @@ public class GraphQuery {
                         EntrypointId.deserialize(vStr(vertex, "entrypointId")),
                         vStr(vertex, "trackedParam"),
                         vInt(vertex, "stepCount"),
-                        vInt(vertex, "sinkCount"));
+                        vInt(vertex, "sinkCount"),
+                        Boolean.TRUE.equals(vertex.property("truncated").orElse(false)));
             case "DataFlowSink" ->
                 new DataFlowSinkNode(
                         nodeId,
@@ -3614,9 +3615,16 @@ public class GraphQuery {
      * @param trackedParam the traced parameter name
      * @param stepCount the number of steps along the path
      * @param sinkCount the number of sinks the path reaches
+     * @param truncated whether the entrypoint reaches too much code to follow all of it, so that sinks may be missing
      */
     public record DataFlowPathNode(
-            GraphNodeId id, String name, EntrypointId entrypointId, String trackedParam, int stepCount, int sinkCount)
+            GraphNodeId id,
+            String name,
+            EntrypointId entrypointId,
+            String trackedParam,
+            int stepCount,
+            int sinkCount,
+            boolean truncated)
             implements GraphNode {
         /** Vertex label: {@code "DataFlowPath"}.
          *
@@ -3641,7 +3649,9 @@ public class GraphQuery {
                     "stepCount",
                     stepCount,
                     "sinkCount",
-                    sinkCount);
+                    sinkCount,
+                    "truncated",
+                    truncated ? true : null);
         }
 
         /** Matches by id or tracked parameter name.

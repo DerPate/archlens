@@ -124,7 +124,8 @@ public class CallGraphExtractor {
     private static final Set<String> OBJECT_STORAGE_PREFIXES =
             Set.of("software.amazon.awssdk.services.s3", "com.azure.storage");
 
-    private static final Set<String> WRITE_METHODS = Set.of(
+    /** Methods of collections and atomic values that change what a field holds, in Java and Kotlin code. */
+    static final Set<String> WRITE_METHODS = Set.of(
             "put",
             "putIfAbsent",
             "putAll",

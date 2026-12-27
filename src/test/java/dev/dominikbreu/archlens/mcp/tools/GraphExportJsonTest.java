@@ -138,7 +138,8 @@ class GraphExportJsonTest {
                                 EntrypointId.deserialize("example.CustomerController#update:PUT:/customer/{id}"),
                                 "customer",
                                 1,
-                                1),
+                                1,
+                                false),
                         new GraphQuery.DataFlowPathNode(
                                 GraphNodeId.of("address#event"),
                                 "address#event",
@@ -146,7 +147,8 @@ class GraphExportJsonTest {
                                         "example.AddressMessageListener#listenCustomer:spring-listener:KAFKA:address"),
                                 "event",
                                 0,
-                                0)),
+                                0,
+                                false)),
                 List.of(
                         edge(
                                 "container:app:example:api",

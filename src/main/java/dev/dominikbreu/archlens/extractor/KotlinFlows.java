@@ -40,6 +40,10 @@ final class KotlinFlows {
     /** Results settle after as many rounds as the longest chain of returns; more hardly adds anything. */
     private static final int MOST_ROUNDS = 12;
 
+    /** Where the collections come from that can hold state. */
+    private static final List<String> COLLECTIONS =
+            List.of("java.util.", "kotlin.collections", "androidx.compose.runtime");
+
     private static final Body NOTHING = new Body();
 
     private final IndexRun run;
@@ -158,6 +162,13 @@ final class KotlinFlows {
                 Site in = new Site(facts.module(), flow.in());
                 if (constructs(flow.in())) continue;
                 Value changed = flow.to();
+                if (changed.kind() == ValueKind.RECEIVER) {
+                    if (flow.from().kind() != ValueKind.PROPERTY
+                            || !changes(body(in).calls.get(changed.call()))) {
+                        continue;
+                    }
+                    changed = flow.from();
+                }
                 if (changed.kind() != ValueKind.PROPERTY) continue;
                 Site property = site(facts.module(), changed.symbol());
                 if (isData(property)) continue;
@@ -183,6 +194,14 @@ final class KotlinFlows {
         return in.kind() != SymbolKind.CALLABLE || "<init>".equals(in.name());
     }
 
+    private static boolean changes(Invocation call) {
+        if (call == null || !call.library()) return false;
+        // The same methods count as for Java code.
+        return KotlinLibraries.changesStream(call)
+                || CallGraphExtractor.WRITE_METHODS.contains(call.callee().name())
+                        && COLLECTIONS.stream().anyMatch(call.callee().owner()::startsWith);
+    }
+
     /** Names what a change stores, for each state it reaches. */
     private List<Access> named(Access change) {
         Set<String> sources = new LinkedHashSet<>();
@@ -191,6 +210,18 @@ final class KotlinFlows {
             if (to.kind() == ValueKind.PROPERTY
                     && site(change.in().module(), to.symbol()).equals(change.property())) {
                 from.forEach(value -> sources.addAll(names(change.in(), value)));
+            }
+            if (to.kind() == ValueKind.RECEIVER
+                    && changes(body.calls.get(to.call()))
+                    && from.stream()
+                            .anyMatch(value -> value.kind() == ValueKind.PROPERTY
+                                    && site(change.in().module(), value.symbol())
+                                            .equals(change.property()))) {
+                body.sources.forEach((argument, values) -> {
+                    if (argument.kind() == ValueKind.ARGUMENT && argument.call() == to.call()) {
+                        values.forEach(value -> sources.addAll(contents(change.in(), value)));
+                    }
+                });
             }
         });
         sources.remove(name(change.property()));
@@ -274,9 +305,18 @@ final class KotlinFlows {
         }
     }
 
-    /** Lists what a function returns. */
+    /** Lists what a function returns. The code of a flow hands on what it emits instead. */
     private static Set<Value> returned(Body body) {
-        return body.sources.getOrDefault(Value.of(ValueKind.RETURN, 0), Set.of());
+        Set<Value> returned = new LinkedHashSet<>(body.sources.getOrDefault(Value.of(ValueKind.RETURN, 0), Set.of()));
+        body.sources.forEach((to, from) -> {
+            Invocation call = to.kind() == ValueKind.ARGUMENT ? body.calls.get(to.call()) : null;
+            if (call == null || !KotlinLibraries.emits(call)) return;
+            // Something kept elsewhere has collectors of its own.
+            boolean kept = body.sources.getOrDefault(Value.of(ValueKind.RECEIVER, to.call()), Set.of()).stream()
+                    .anyMatch(value -> value.kind() == ValueKind.PROPERTY);
+            if (!kept) returned.addAll(from);
+        });
+        return returned;
     }
 
     private boolean view(Site property, Set<String> names) {
@@ -300,6 +340,11 @@ final class KotlinFlows {
                 : null;
     }
 
+    /** Returns what a property starts with, by the code that sets it. */
+    Map<Site, Set<Value>> initial(Site property) {
+        return initial.getOrDefault(property, Map.of());
+    }
+
     /** Names what a value consists of within a function. */
     Set<String> names(Site in, Value value) {
         return names(in, value, new HashSet<>());
@@ -312,6 +357,11 @@ final class KotlinFlows {
             case RESULT -> result(in, value.call(), asked);
             default -> Set.of();
         };
+    }
+
+    /** Names what a value consists of, or for a function what it would return. */
+    private Set<String> contents(Site in, Value value) {
+        return value.kind() == ValueKind.FUNCTION ? result(in, value.symbol(), new HashSet<>()) : names(in, value);
     }
 
     /** Names what a call returns. Everything adds up, so a call already asked for has nothing more to add. */

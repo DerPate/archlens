@@ -9,6 +9,7 @@ import dev.dominikbreu.archlens.model.ids.EntrypointId;
 import dev.dominikbreu.archlens.model.ids.FieldAccessId;
 import dev.dominikbreu.archlens.model.ids.FieldBinding;
 import dev.dominikbreu.archlens.model.ids.FieldRef;
+import dev.dominikbreu.archlens.workflow.WorkflowTraversalPolicy;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,34 @@ class DataFlowTracerTest {
                 assertThat(s.method).isEqualTo("save");
             });
         });
+    }
+
+    @Test
+    void entrypointsThatReachTooMuchAreReportedAsIncomplete() {
+        assertThat(traceWithLimit(2).paths()).isNotEmpty().noneMatch(path -> path.truncated);
+        assertThat(traceWithLimit(2).model().report.diagnostics).isEmpty();
+
+        Limited cut = traceWithLimit(1);
+        assertThat(cut.paths()).allMatch(path -> path.truncated);
+        assertThat(cut.model().report.diagnostics).singleElement().satisfies(diagnostic -> {
+            assertThat(diagnostic.category()).isEqualTo("data-flow-limit");
+            assertThat(diagnostic.severity()).isEqualTo("warning");
+            assertThat(diagnostic.message()).contains("1 entrypoint(s)", "more than 1 functions");
+        });
+    }
+
+    private record Limited(ArchitectureModel model, List<DataFlowPath> paths) {}
+
+    /** Follows a value through two functions with exact value flows, after a sink that is always found. */
+    private Limited traceWithLimit(int functions) {
+        ArchitectureModel model = buildModel();
+        addCallEdge(model, "OrderResource", "create", "OrderRepository", "log", Map.of("order", "text"));
+        addCallEdge(model, "OrderResource", "create", "OrderService", "create", Map.of("order", "order"));
+        addCallEdge(model, "OrderService", "create", "OrderService", "store", Map.of("order", "order"));
+        model.callEdges.stream()
+                .filter(edge -> edge.toComponentId.equals(ComponentId.of("OrderService")))
+                .forEach(edge -> edge.valueFlow = Map.of("order", java.util.Set.of("order")));
+        return new Limited(model, new DataFlowTracer(new WorkflowTraversalPolicy(), functions).trace(model));
     }
 
     @Test

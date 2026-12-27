@@ -36,9 +36,6 @@ public class DataFlowTracer {
     /** Call-kind and stereotype label used for messaging sinks. */
     private static final String MESSAGING = "messaging";
 
-    /** Evidence of sinks behind an interface whose implementation is not certain. */
-    private static final String ASSUMED = "interface-dispatch";
-
     /** Maximum number of inline call edges followed by one tracked path. */
     private static final int MAX_DEPTH = 8;
 
@@ -53,6 +50,8 @@ public class DataFlowTracer {
 
     private final WorkflowTraversalPolicy traversalPolicy;
 
+    private final int maxEntered;
+
     /** Creates a tracer with default sink classification. */
     public DataFlowTracer() {
         this(new WorkflowTraversalPolicy());
@@ -64,7 +63,12 @@ public class DataFlowTracer {
      * @param traversalPolicy the policy controlling which call edges are followed
      */
     public DataFlowTracer(WorkflowTraversalPolicy traversalPolicy) {
+        this(traversalPolicy, MAX_ENTERED);
+    }
+
+    DataFlowTracer(WorkflowTraversalPolicy traversalPolicy, int maxEntered) {
         this.traversalPolicy = traversalPolicy;
+        this.maxEntered = maxEntered;
     }
 
     /** Returns the global OpenTelemetry tracer used to instrument data-flow extraction. */
@@ -93,10 +97,22 @@ public class DataFlowTracer {
         Span span = tracer().spanBuilder("dataflow.trace").startSpan();
         try (var _ = span.makeCurrent()) {
             List<DataFlowPath> result = new ArrayList<>();
+            List<String> cut = new ArrayList<>();
 
             for (Entrypoint ep : model.entrypoints) {
                 if (!traversalPolicy.isWorkflowRoot(ep)) continue;
-                traceEntrypoint(ep, index, result);
+                if (traceEntrypoint(ep, index, result)) cut.add(ep.id.serialize());
+            }
+            if (!cut.isEmpty()) {
+                model.report.diagnostics.add(new IndexReport.Diagnostic(
+                        null,
+                        null,
+                        "warning",
+                        "data-flow-limit",
+                        "Data flow is incomplete for " + cut.size() + " entrypoint(s) that reach more than "
+                                + maxEntered + " functions, such as " + cut.getFirst(),
+                        null,
+                        0));
             }
 
             linkStoreSinksToFieldReaders(result, model, index);
@@ -118,8 +134,10 @@ public class DataFlowTracer {
      * reached methods) reads the same {@code (fieldOwnerComponentId, fieldName)} pair, and
      * record the reader path id on the sink. Lets agents stitch consumer → cache → producer
      * pipelines that span entrypoints.
+     *
+     * @return whether some code was not entered because there is too much
      */
-    private void traceEntrypoint(Entrypoint ep, ModelIndex index, List<DataFlowPath> result) {
+    private boolean traceEntrypoint(Entrypoint ep, ModelIndex index, List<DataFlowPath> result) {
         LinkedHashSet<String> trackedNames = collectTrackedNames(ep, index);
 
         Map<String, DataFlowPath> pathsByOriginal = new LinkedHashMap<>();
@@ -138,8 +156,8 @@ public class DataFlowTracer {
         Map<String, Integer> nodeCounters = new LinkedHashMap<>();
         Map<String, String> currentNodeByOriginal = createRootNodes(ep, index, pathsByOriginal, nodeCounters);
 
-        DfsContext ctx = new DfsContext(
-                pathsByOriginal, index, new HashSet<>(), nodeCounters, new HashMap<>(), new Assumptions());
+        DfsContext ctx =
+                new DfsContext(pathsByOriginal, index, new HashSet<>(), nodeCounters, new HashMap<>(), new Effort());
         dfs(
                 ctx,
                 new MethodRef(ep.componentId, ep.name, ep.callable),
@@ -152,9 +170,13 @@ public class DataFlowTracer {
 
         for (DataFlowPath path : pathsByOriginal.values()) {
             boolean hasSinks = !path.sinks.isEmpty();
-            boolean isConsumerWithSteps = ep.type == EntrypointType.MESSAGING_CONSUMER && !path.steps.isEmpty();
+            boolean isConsumer =
+                    ep.type == EntrypointType.MESSAGING_CONSUMER || ep.type == EntrypointType.STREAM_COLLECTOR;
+            boolean isConsumerWithSteps = isConsumer && !path.steps.isEmpty();
+            path.truncated = ctx.effort().cut;
             if (hasSinks || isConsumerWithSteps) result.add(path);
         }
+        return ctx.effort().cut;
     }
 
     /**
@@ -229,7 +251,7 @@ public class DataFlowTracer {
         while (!queue.isEmpty() && visited.size() < 20_000) {
             MethodRef current = queue.poll();
             for (CallEdge edge : index.callAdj.edges(current)) {
-                if (!continues(edge)) continue;
+                if (!traversalPolicy.canTraverseInline(edge)) continue;
                 MethodRef next = new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable);
                 if (visited.add(next)) queue.add(next);
             }
@@ -245,9 +267,7 @@ public class DataFlowTracer {
         } else {
             trackedNames.addAll(ep.parameters);
         }
-        // A screen shows much state that has nothing to do with what else its code does.
-        boolean isUserInterface = ep.type == EntrypointType.UI_ROOT || ep.type == EntrypointType.UI_EVENT;
-        if (ep.parameters.isEmpty() && !isUserInterface
+        if (ep.parameters.isEmpty() && traversalPolicy.tracksReadState(ep)
                 || ep.type == EntrypointType.MESSAGING_PRODUCER
                 || ep.type == EntrypointType.SCHEDULER) {
             trackedNames.addAll(collectReachableReadFields(ep, index));
@@ -446,7 +466,7 @@ public class DataFlowTracer {
                 }
             }
             for (CallEdge edge : index.callAdj.edges(current)) {
-                if (!continues(edge)) continue;
+                if (!traversalPolicy.canTraverseInline(edge)) continue;
                 MethodRef next = new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable);
                 if (seen.add(next)) stack.push(next);
             }
@@ -467,30 +487,19 @@ public class DataFlowTracer {
             Set<MethodRef> onCurrentPath,
             Map<String, Integer> nodeCounters,
             Map<String, Set<String>> seenSinkKeys,
-            Assumptions assumptions) {}
+            Effort effort) {}
 
-    /** What holds for the call chain being followed. */
-    private static final class Assumptions {
-        /** How many calls of the chain were assumed to run a certain implementation of an interface. */
-        int implementations;
-        /** How many of those were a choice among several. */
-        int choices;
+    /** How much was done for one entrypoint. */
+    private static final class Effort {
         /** How many functions with exact value flows were entered so far. */
         int entered;
+        /** Whether some were left out because there are too many. */
+        boolean cut;
     }
 
     /** Names a tracked value for readers. State is tracked with its owner, as {@code owner#name}. */
     private static String plainName(String tracked) {
         return tracked.substring(tracked.indexOf('#') + 1);
-    }
-
-    /**
-     * Tells whether values continue through a call. An interface's implementation is worth following here,
-     * although it may not be the one that runs; its sinks say so.
-     */
-    private boolean continues(CallEdge edge) {
-        return traversalPolicy.canTraverseInline(edge)
-                || "implementation".equals(edge.dispatch) && !traversalPolicy.isAsyncBoundary(edge);
     }
 
     /**
@@ -676,16 +685,10 @@ public class DataFlowTracer {
             Component target = ctx.index().components.get(edge.toComponentId);
             if (isSink(edge, target)) {
                 recordCallSinks(ctx, edge, target, currentToOriginal, currentNodeByOriginal);
-            } else if (continues(edge)) {
-                boolean assumed = !traversalPolicy.canTraverseInline(edge);
-                boolean chosen = assumed && CallEdge.AMBIGUOUS.equals(edge.resolution);
-                if (assumed) ctx.assumptions().implementations++;
-                if (chosen) ctx.assumptions().choices++;
+            } else if (traversalPolicy.canTraverseInline(edge)) {
                 for (Map<String, String> nextMapping : buildNextMappings(edge, currentToOriginal)) {
                     enter(ctx, at, edge, target, nextMapping, currentNodeByOriginal, depth + 1);
                 }
-                if (assumed) ctx.assumptions().implementations--;
-                if (chosen) ctx.assumptions().choices--;
             }
         }
     }
@@ -701,7 +704,10 @@ public class DataFlowTracer {
             int depth) {
         MethodRef callee = new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable);
         if (nextMapping.isEmpty() || !canEnter(ctx, callee, depth)) return;
-        if (edge.valueFlow != null && ctx.assumptions().entered++ >= MAX_ENTERED) return;
+        if (edge.valueFlow != null && ctx.effort().entered++ >= maxEntered) {
+            ctx.effort().cut = true;
+            return;
+        }
         Map<String, String> nextNodeByOriginal =
                 createMethodNodes(ctx, edge, target, nextMapping, currentNodeByOriginal);
         dfs(ctx, callee, nextMapping, nextNodeByOriginal, depth, edge.resolvedLiteralArgs, at);
@@ -810,17 +816,6 @@ public class DataFlowTracer {
      * @param sink         fully populated candidate sink record
      */
     private void addSinkOnce(DfsContext ctx, String originalName, DataFlowPath path, DataFlowSink sink) {
-        if (ctx.assumptions().implementations > 0) {
-            sink.linkEvidence = sink.linkEvidence == null ? ASSUMED : sink.linkEvidence + "+" + ASSUMED;
-            if (sink.source != null) {
-                double most = ctx.assumptions().choices > 0 ? 0.4 : 0.6;
-                sink.source = new SourceInfo(
-                        sink.source.file,
-                        sink.source.line,
-                        sink.source.derivedFrom,
-                        Math.min(sink.source.confidence, most));
-            }
-        }
         Set<String> seen = ctx.seenSinkKeys().computeIfAbsent(originalName, ignored -> new HashSet<>());
         if (seen.add(sinkIdentityKey(sink))) {
             path.sinks.add(sink);
@@ -1024,7 +1019,7 @@ public class DataFlowTracer {
                 fields.add(trackedName(r, index));
             }
             for (CallEdge edge : index.callAdj.edges(current)) {
-                if (!continues(edge)) continue;
+                if (!traversalPolicy.canTraverseInline(edge)) continue;
                 MethodRef next = new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable);
                 if (seen.add(next)) stack.push(next);
             }

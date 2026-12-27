@@ -23,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.jetbrains.kotlin.analysis.api.KaSession;
 import org.jetbrains.kotlin.analysis.api.resolution.KaCall;
 import org.jetbrains.kotlin.analysis.api.resolution.KaCallInfo;
@@ -105,6 +106,7 @@ final class ValueExtractor {
     private static final int MOST_SOURCES = 24;
 
     private static final int DEEPEST_TYPE = 6;
+    private static final Pattern CONSTANT = Pattern.compile("[A-Z][A-Z0-9_]*");
     private static final Set<Object> COMPARISONS = Set.of(
             KtTokens.LT,
             KtTokens.GT,
@@ -397,13 +399,19 @@ final class ValueExtractor {
             KtExpression passed = argument.getArgumentExpression();
             String name = callee.key() == null ? "#" + position : parameter(callee, argument, passed);
             position++;
-            for (Value value : of(passed, in)) {
+            Set<Value> values = of(passed, in);
+            if (values.isEmpty() && callee.origin() == Origin.LIBRARY) values = constant(passed);
+            for (Value value : values) {
                 functions |= value.kind() == ValueKind.FUNCTION;
                 found.add(new ValueFlow(null, value, new Value(ValueKind.ARGUMENT, number, null, name), line(call)));
             }
         }
-        // Results of the platform are replaced by what they are made of; only functions it may keep count.
-        if (callee.key() != null && callee.origin() == Origin.PLATFORM && !functions) return;
+        // Results of the platform are replaced by what they are made of. What remains is functions it may keep,
+        // including those an earlier call was given, and changes of the objects that properties hold.
+        boolean changes =
+                !receiver.isEmpty() && receiver.stream().allMatch(value -> value.kind() == ValueKind.PROPERTY);
+        boolean continued = receiver.stream().anyMatch(value -> value.kind() == ValueKind.FUNCTION);
+        if (callee.key() != null && callee.origin() == Origin.PLATFORM && !functions && !changes && !continued) return;
         for (Value value : receiver) {
             found.add(new ValueFlow(null, value, Value.of(ValueKind.RECEIVER, number), line(call)));
         }
@@ -414,6 +422,16 @@ final class ValueExtractor {
             PsiElement name = call.getCalleeExpression();
             invoked(callee, number, name == null ? call : name, in);
         }
+    }
+
+    /** Names a constant of a library, such as an option, which may be missing. */
+    private static Set<Value> constant(KtExpression expression) {
+        KtExpression name =
+                expression instanceof KtQualifiedExpression qualified ? qualified.getSelectorExpression() : expression;
+        return name instanceof KtNameReferenceExpression written
+                        && CONSTANT.matcher(written.getReferencedName()).matches()
+                ? Set.of(Value.named(ValueKind.LITERAL, written.getReferencedName()))
+                : Set.of();
     }
 
     private void invoked(Callee callee, int number, PsiElement place, List<SymbolKey> in) {

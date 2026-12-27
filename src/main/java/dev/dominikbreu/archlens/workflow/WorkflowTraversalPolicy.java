@@ -51,6 +51,17 @@ public final class WorkflowTraversalPolicy {
     }
 
     /**
+     * Tells whether the state an entrypoint reads is worth tracking on its own if it takes no parameters. A
+     * screen shows much state that has nothing to do with what else its code does.
+     *
+     * @param entrypoint the entrypoint to classify
+     * @return false for user interfaces and handlers of user events, otherwise true
+     */
+    public boolean tracksReadState(Entrypoint entrypoint) {
+        return entrypoint.type != EntrypointType.UI_ROOT && entrypoint.type != EntrypointType.UI_EVENT;
+    }
+
+    /**
      * Detects framework lifecycle CDI observers that should not become user-facing workflow paths.
      *
      * @param entrypoint the entrypoint to classify
@@ -96,8 +107,8 @@ public final class WorkflowTraversalPolicy {
     }
 
     /**
-     * Returns true when code only arranges for a function to run later, such as a callback or the code of
-     * a coroutine. Nothing proves that it ever runs.
+     * Returns true when code only arranges for a function to run later, such as a callback, the code of a
+     * flow or the collector of a stream. Nothing proves that it ever runs.
      *
      * @param edge the call edge to classify
      * @return true if the callee does not run because the caller does

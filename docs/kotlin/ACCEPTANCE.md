@@ -146,8 +146,6 @@ Storage changes the time but not the graph. Each figure is one run.
 
 On 2026-12-27 the packaged server passed every check of the script, including those for M13, against the same revision `92c3b57`. The checkout was only read. "With libraries" adds coroutines, Compose and HiveMQ JARs.
 
-**These figures predate the removal of all rules for single libraries** on the same day, which dropped the MQTT entrypoints and sinks and the collectors of flows. They have to be measured again.
-
 | Check | Result |
 | --- | --- |
 | Registration | No call from either constructor to `onMessage`, only `REGISTERS` edges to the callbacks |
@@ -155,11 +153,11 @@ On 2026-12-27 the packaged server passed every check of the script, including th
 
 | Measurement | Windows mount | Linux-local | Linux-local with libraries |
 | --- | ---: | ---: | ---: |
-| First index, including worker start | 52.6 s | 34.0 s | 33.8 s |
-| Second index | 34.1 s | 17.2 s | 18.8 s |
-| Of it, analyzing Kotlin | 22.7 s | 10.8 s | 10.2 s |
-| Nodes / edges | 8,796 / 26,250 | 8,796 / 26,250 | 9,043 / 26,527 |
-| Data-flow paths | 76 | 76 | 79 |
-| Server / worker RSS after the second index | 967 / 982 MiB | 959 / 928 MiB | 941 / 910 MiB |
+| First index, including worker start | 56.6 s | 38.9 s | 35.4 s |
+| Second index | 40.1 s | 18.2 s | 18.9 s |
+| Of it, analyzing Kotlin | 28.4 s | 11.6 s | 10.5 s |
+| Nodes / edges | 8,210 / 24,924 | 8,210 / 24,924 | 8,428 / 25,094 |
+| Data-flow paths | 68 | 68 | 72 |
+| Server / worker RSS after the second index | 938 / 928 MiB | 913 / 946 MiB | 883 / 903 MiB |
 
-Analysis takes as long as in M10. The remaining increase comes from the graph, which now has 130 entrypoints with their flows instead of one. Together the two processes need up to 1,949 MiB for this project, about 480 MiB more than in M10. Each figure is one run.
+Measured without rules for HiveMQ and without following Kotlin interfaces. Most of the time beyond the analysis goes into the graph. Together the two processes need up to 1,866 MiB for this project. Each figure is one run.

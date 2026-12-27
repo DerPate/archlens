@@ -44,6 +44,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 /** Relates Kotlin components to what their code uses, once the components of all languages are known. */
 final class KotlinLinker {
@@ -88,6 +89,7 @@ final class KotlinLinker {
         facts.stream().filter(module -> module.language() == Language.KOTLIN).forEach(this::link);
         KotlinExecutions executions = new KotlinExecutions(flows);
         executions.started().forEach(this::run);
+        executions.collectors().forEach(collector -> collector(collector, executions));
         executions.triggers().forEach((function, triggers) -> triggered(function, triggers, executions));
         flows.accesses().forEach(this::access);
         complete();
@@ -257,6 +259,20 @@ final class KotlinLinker {
                 .forEach((name, parameters) -> edge.valueFlow
                         .computeIfAbsent(name, _ -> new LinkedHashSet<>())
                         .addAll(parameters));
+    }
+
+    /** Adds the code that runs for each value of a stream as an entrypoint. */
+    private void collector(KotlinExecutions.Collector collector, KotlinExecutions executions) {
+        KotlinFlows.Site function = collector.function();
+        String streams = collector.names().stream().sorted().collect(Collectors.joining(", "));
+        Entrypoint entrypoint = entrypoint(function, EntrypointType.STREAM_COLLECTOR, "stream:" + streams, executions);
+        if (entrypoint == null) return;
+        entrypoint.path = streams.isEmpty() ? null : streams;
+        model.entrypoints.add(entrypoint);
+        SourceLocation location = declaredIn(function);
+        collector
+                .streams()
+                .forEach(stream -> access(new KotlinFlows.Access(function, stream, null, location.line(), null)));
     }
 
     /** Adds a function that a framework runs as an entrypoint. */

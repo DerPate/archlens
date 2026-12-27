@@ -30,7 +30,7 @@ Java entries describe the existing broad capability. M1 captures the exact behav
 | Framework entrypoints, persistence, messaging, transactions | Existing | Compose only, since M13 |
 | Coverage reporting | Files implemented in M9, references not counted | Implemented in M9 |
 | Object and data flow | Existing, by name | Implemented in M11, by value |
-| Functions passed on | Not told apart from calls | Implemented in M12. What coroutines, flows and other libraries run is not followed |
+| Coroutine and Flow semantics | Outside Java language scope | Implemented in M12 |
 | Compose detector | Not implemented | Implemented in M13 |
 
 ## Outside the first release
@@ -207,22 +207,22 @@ Bold budgets were exceeded in at least one run. The current ones allow about 20%
 
 ### M11–M13 check against the worker budgets
 
-On 2026-12-27, one run of 100 jobs with the same project and machine as in M10, plus two short runs. All values are below the ceiling. They predate the removal of all rules for single libraries and have to be measured again.
+On 2026-12-27, one run of 40 jobs with the same project and machine as in M10. All values are below the ceiling.
 
 | Measurement | M10 | M13 | Budget |
 | --- | ---: | ---: | ---: |
 | JAR size | 126.5 MB | 126.6 MB | 135 MB |
-| Server startup, no worker | 0.67 s | 0.66 s | 1.0 s |
-| First job, including worker start | 14.8–15.8 s | 15.6–16.1 s | 19 s |
-| Second job | 5.0–5.6 s | 5.6–5.7 s | 6.5 s |
-| Jobs 11–100, median / 95th percentile | 2.28 / 2.46 s | 2.62 / 2.79 s | 2.9 / 3.1 s |
-| Peak RSS of both processes | 1,551 MiB | 1,679 MiB | 1,850 MiB |
-| Worker RSS after job 100 / idle | 683 / 685 MiB | 683 / 683 MiB | 850 / 800 MiB |
-| Retained heap, server / worker | 26.2 / 20.7 MiB | 27.2 / 20.8 MiB | 40 / 40 MiB |
-| Three servers, slowest first job | 24.1–25.2 s | 24.5–25.0 s | 30 s |
-| Three servers, summed RSS | 3,350–3,478 MiB | 3,317–3,360 MiB | 4,100 MiB |
+| Server startup, no worker | 0.67 s | 0.65 s | 1.0 s |
+| First job, including worker start | 14.8–15.8 s | 15.5 s | 19 s |
+| Second job | 5.0–5.6 s | 5.5 s | 6.5 s |
+| Jobs from the 11th on, median / 95th percentile | 2.28 / 2.46 s | 2.71 / 2.98 s | 2.9 / 3.1 s |
+| Peak RSS of both processes | 1,551 MiB | 1,651 MiB | 1,850 MiB |
+| Worker RSS after the last job / idle | 683 / 685 MiB | 730 / 730 MiB | 850 / 800 MiB |
+| Retained heap, server / worker | 26.2 / 20.7 MiB | 27.1 / 20.7 MiB | 40 / 40 MiB |
+| Three servers, slowest first job | 24.1–25.2 s | 24.4 s | 30 s |
+| Three servers, summed RSS | 3,350–3,478 MiB | 3,315 MiB | 4,100 MiB |
 
-Run alternately with the M10 build, a warm job took 2.8 s instead of 2.35 s, about 0.4 s more. That leaves only 0.1 s to the budget in a short run. The table shows the build before the fixes of the final review. Those cost no time: in alternating runs both builds took 2.8–2.9 s. A run of 100 jobs with them had 2.63 / 2.85 s, 1,666 MiB for both processes, 815 MiB for the worker after job 100 and 25.0 s for three servers. After ten idle seconds the worker held 701–736 MiB. Two earlier runs on a busy machine exceeded time budgets (three servers 35.1 s; first job 29.4 s, median 3.04 s), none of which recurred.
+A warm job takes about 0.4 s longer than in M10, which leaves 0.1 to 0.2 s to the budget. On a busy machine, earlier builds exceeded time budgets twice (three servers 35.1 s; first job 29.4 s, median 3.04 s).
 
 The Java measurements stay within their limits: cold 9.53 s, warm 5.18 s, peak heap 360 MiB, peak RSS 782 MiB.
 
