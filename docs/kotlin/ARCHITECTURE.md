@@ -57,7 +57,7 @@ Check persisted graph schema compatibility explicitly. Invalidate incompatible d
 
 ## Distribution and performance
 
-Ship one `archlens.jar` with lazy Kotlin initialization, within the [worker budgets](COMPATIBILITY.md#m6-worker-budgets). Start with full indexing. Design deterministic identities, source fingerprints, module boundaries and dependency tracking for later incremental updates. Keep the graph as the sole persisted architecture representation.
+Ship one `archlens.jar` with lazy Kotlin initialization, within the [worker budgets](COMPATIBILITY.md#m10-check-against-the-worker-budgets). Start with full indexing. Design deterministic identities, source fingerprints, module boundaries and dependency tracking for later incremental updates. Keep the graph as the sole persisted architecture representation.
 
 ## Standby Kotlin JVM
 

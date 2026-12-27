@@ -135,7 +135,9 @@ Same machine and procedure, 2026-12-25. Medians with ranges.
 
 Measured once on 2026-12-25 with [benchmark-kotlin-indexing.py](../../scripts/benchmark-kotlin-indexing.py) on the M1 machine. One server indexed a generated module of 200 Kotlin and 10 Java files 100 times with one worker process. Both JVMs had a 1 GiB heap limit. The budgets apply to this machine and input.
 
-| Measurement | Observed | Budget |
+**M10 replaced some of these budgets**, see the [current ones](#m10-check-against-the-worker-budgets).
+
+| Measurement | Observed | M6 budget |
 | --- | ---: | ---: |
 | JAR size | 126,405,608 bytes | 135,000,000 bytes |
 | Server startup, no worker | 0.66 s | 1.0 s |
@@ -185,9 +187,9 @@ Same machine and procedure as M1. Medians with ranges. All are within the limits
 
 ### M10 check against the worker budgets
 
-**The M6 budgets are not all met.** M6 only read declarations. Since M7 and M8 the worker also resolves the code of every function, 12,200 references in the measured module. That takes 1.96 s of a warm job of about 2.3 s; linking takes 0.13 s.
+**The budgets in the last column apply since 2026-12-27.** All M10 runs meet them. The M6 budgets were not all met: M6 only read declarations. Since M7 and M8 the worker also resolves the code of every function, 12,200 references in the measured module. That takes 1.96 s of a warm job of about 2.3 s; linking takes 0.13 s.
 
-| Measurement | M6 | M10 | M6 budget | Proposed budget |
+| Measurement | M6 | M10 | M6 budget | Current budget |
 | --- | ---: | ---: | ---: | ---: |
 | JAR size | 126.4 MB | 126.5 MB | 135 MB | 135 MB |
 | Server startup, no worker | 0.66 s | 0.67 s | 1.0 s | 1.0 s |
@@ -201,4 +203,6 @@ Same machine and procedure as M1. Medians with ranges. All are within the limits
 | Three servers, slowest first job | 19.1 s | 24.1–25.2 s | **25 s** | 30 s |
 | Three servers, summed RSS | 2,658 MiB | 3,350–3,478 MiB | **3,300 MiB** | 4,100 MiB |
 
-Bold budgets were exceeded in at least one run. The proposed ones allow about 20% above the highest observation and need the maintainer's consent. Memory and threads still level off after ten jobs, so nothing accumulates. The long run came from the build before graphs were streamed to disk. Ranges include three shorter runs, two of them with streaming, which made no clear difference to memory. Analyzing files in parallel could shorten jobs. It was not tried, because concurrent use of the standalone Analysis API has not been verified here.
+Bold budgets were exceeded in at least one run. The current ones allow about 20% above the highest observation. The maintainer accepted them as the edge of what is acceptable. Treat them as a ceiling: work that would exceed them has to make the worker faster or smaller, not raise them again.
+
+Memory and threads still level off after ten jobs, so nothing accumulates. The long run came from the build before graphs were streamed to disk. Ranges include three shorter runs, two of them with streaming, which made no clear difference to memory. Analyzing files in parallel could shorten jobs. It was not tried, because concurrent use of the standalone Analysis API has not been verified here.

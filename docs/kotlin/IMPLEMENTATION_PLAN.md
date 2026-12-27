@@ -10,7 +10,7 @@
 
 **Spec** — [Feature scope](../KOTLIN_INDEXING.md) · [Architecture](ARCHITECTURE.md) · [Decisions](../adr/README.md) · [Glossary](../../GLOSSARY.md)
 
-**M1–M10 are implemented. Decide on the [worker budgets](COMPATIBILITY.md#m10-check-against-the-worker-budgets) before releasing, then continue with M11.** M0 established feasibility at `b30eb1e`. Production indexing covers Java and, since M8, Kotlin declarations, dependencies and calls. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
+**M1–M10 are complete. Continue with M11.** M0 established feasibility at `b30eb1e`. Production indexing covers Java and, since M8, Kotlin declarations, dependencies and calls. M1–M10 are sequential release prerequisites. M11–M13 extend the first release. A checked box means the stated evidence exists.
 
 ## Global constraints
 
@@ -134,11 +134,13 @@ Evidence — `SnapshotPublicationTest`, `IndexCoverageTest`, `ToolCallsTest`, `K
 
 Evidence — `PackagedCompatibilityIT`, [tested combinations and budgets](COMPATIBILITY.md#m10-tested-combinations), [live run and residual risks](ACCEPTANCE.md#m10-release-gate).
 
-**Open** — The worker exceeds four kinds of M6 budgets (first and later jobs, combined memory, three servers), because it now resolves function bodies. The release waits for a decision on the [proposed budgets](COMPATIBILITY.md#m10-check-against-the-worker-budgets).
+**Gate passed on 2026-12-27.** The worker exceeded some M6 budgets, because it now resolves function bodies. The maintainer accepted [new budgets](COMPATIBILITY.md#m10-check-against-the-worker-budgets) as the edge of what is acceptable.
 
 **Release only when** all M1–M10 checks pass, measured budgets are met and the normal distribution works independently of the experiment. No production support claim follows from M0 alone.
 
 ## After the first release
+
+The [worker budgets](COMPATIBILITY.md#m10-check-against-the-worker-budgets) are a ceiling. M11–M13 add analysis to every job, so measure each with `scripts/benchmark-kotlin-indexing.py` and win back time or memory where it would exceed them.
 
 - [ ] **M11 — Object and data flow.** Extend `extractor/objectflow/` and `DataFlowTracer` for receivers, scope functions and delegates. Assert expected sources and sinks and absence of unrelated flows.
 - [ ] **M12 — Asynchronous execution.** Distinguish launch, suspension, registration, callback execution, Flow and StateFlow. Test workflow continuation across pipeline, use-case and runtime views. Registration alone must never imply immediate delivery.

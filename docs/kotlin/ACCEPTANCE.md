@@ -138,7 +138,7 @@ Storage changes the time but not the graph. Each figure is one run.
 - A client that gives a call less than about a minute can time out on the first index of a project of this size on a Windows mount. Progress is reported, but not every client extends its limit. A second call is faster, because the worker is then running.
 - `render_architecture_view` shows up to 500 components by default. For this project that is a diagram of 2,940 lines. `maxNodes: 18` gave a readable one.
 - About a fifth of the references stay unresolved without libraries, mostly Compose and HiveMQ. Calls through them are missing from the graph, and `get_index_diagnostics` reports the count.
-- The [worker budgets of M6](COMPATIBILITY.md#m10-check-against-the-worker-budgets) are exceeded.
+- The [worker budgets](COMPATIBILITY.md#m10-check-against-the-worker-budgets) were raised in M10 and are at the edge of what is acceptable.
 - Only Linux under WSL2 was tested. The server has not been run natively on Windows or macOS.
 - MCP clients were simulated at protocol level for four protocol versions. No third-party client was driven.
 - The worker's dependencies are not covered by Dependabot, the dependency check or the SBOM of the main build.

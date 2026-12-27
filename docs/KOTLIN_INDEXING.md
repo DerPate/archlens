@@ -19,7 +19,7 @@ Isolate frontend failures by module. If one Kotlin module fails, retain valid re
 
 ## Start here
 
-**[M1–M10 are implemented; see the implementation plan](kotlin/IMPLEMENTATION_PLAN.md).** M1 froze Java behavior and performance. M2 discovers production Kotlin files and keeps them away from Spoon. M3 defines the contract both frontends will share. M4 distinguishes overloads throughout the graph. M5 resolves Java through shared declarations. M6 ships the worker and extracts Kotlin components and main functions. M7 adds Kotlin dependencies and proven library types. M8 links calls across both languages. M0 established feasibility with the [isolated probe](../experiments/kotlin-m0/README.md). The selected design uses [one standby JVM per server](kotlin/ARCHITECTURE.md#standby-kotlin-jvm). M9 publishes snapshots safely and reports coverage. M10 tested the release and left [one decision open](kotlin/COMPATIBILITY.md#m10-check-against-the-worker-budgets).
+**[M1–M10 are implemented; see the implementation plan](kotlin/IMPLEMENTATION_PLAN.md).** M1 froze Java behavior and performance. M2 discovers production Kotlin files and keeps them away from Spoon. M3 defines the contract both frontends will share. M4 distinguishes overloads throughout the graph. M5 resolves Java through shared declarations. M6 ships the worker and extracts Kotlin components and main functions. M7 adds Kotlin dependencies and proven library types. M8 links calls across both languages. M0 established feasibility with the [isolated probe](../experiments/kotlin-m0/README.md). The selected design uses [one standby JVM per server](kotlin/ARCHITECTURE.md#standby-kotlin-jvm). M9 publishes snapshots safely and reports coverage. M10 tested the release and set the [current worker budgets](kotlin/COMPATIBILITY.md#m10-check-against-the-worker-budgets).
 
 The [worker benchmarks](kotlin/ACCEPTANCE.md#standby-worker-comparison) measure extraction only. Keep MQTT Discover read-only. Use the independent fixtures for automated regression tests.
 
@@ -38,4 +38,4 @@ The [worker benchmarks](kotlin/ACCEPTANCE.md#standby-worker-comparison) measure 
 
 ## Production validation
 
-M1 established the [Java regression limits](kotlin/COMPATIBILITY.md#m1-java-baseline-on-2026-12-25). M6 set the [worker budgets and idle policy](kotlin/COMPATIBILITY.md#m6-worker-budgets). M9 verified [snapshot and coverage rules](kotlin/INDEXING_LIFECYCLE.md). M10 checked [packaged end-to-end results](kotlin/ACCEPTANCE.md#m10-release-gate).
+M1 established the [Java regression limits](kotlin/COMPATIBILITY.md#m1-java-baseline-on-2026-12-25). M6 set the first [worker budgets and the idle policy](kotlin/COMPATIBILITY.md#m6-worker-budgets). M9 verified [snapshot and coverage rules](kotlin/INDEXING_LIFECYCLE.md). M10 checked [packaged end-to-end results](kotlin/ACCEPTANCE.md#m10-release-gate).
