@@ -29,7 +29,7 @@ Java entries describe the existing broad capability. M1 captures the exact behav
 | Cross-language calls | Java to Kotlin implemented in M8 | Kotlin to Java implemented in M8 |
 | Framework entrypoints, persistence, messaging, transactions | Existing | Not planned before M13, which covers Compose and HiveMQ only |
 | Coverage reporting | Files implemented in M9, references not counted | Implemented in M9 |
-| Object and data flow | Existing | M11 |
+| Object and data flow | Existing, by name | Implemented in M11, by value |
 | Coroutine and Flow semantics | Outside Java language scope | M12 |
 | Compose and HiveMQ detectors | Share applicable rules when implemented | M13 |
 

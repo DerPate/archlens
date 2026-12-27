@@ -171,7 +171,8 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   (technology `kotlin`; id `pkg.Outer$Inner`, or `pkg.File.kt` for a file). Main functions are
   entrypoints. `DEPENDS_ON` edges carry `origins` (how the target is used); only `call` and
   `construction` mean that it runs. Kotlin calls, also between Java and Kotlin, are `CALLS` edges.
-  Data flow through Kotlin is not extracted yet, so its absence proves nothing. Component nodes have `language` (`java`/`kotlin`). 
+  Kotlin values are followed exactly in `trace_data_flow`; sinks behind an interface call carry
+  `interface-dispatch` in `linkEvidence` and low confidence. Component nodes have `language` (`java`/`kotlin`). 
 - `index_workspace` returns `status`. `partial` means that some source files have problems: call
   `get_index_diagnostics` for them, for coverage per module and language, and for known limitations.
   Queries use the latest complete snapshot; `activePredatesRequest: true` means that it is older than the run

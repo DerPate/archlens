@@ -1,6 +1,8 @@
 package dev.dominikbreu.archlens.extractor;
 
+import dev.dominikbreu.archlens.extractor.frontend.CallableDeclaration;
 import dev.dominikbreu.archlens.extractor.frontend.Language;
+import dev.dominikbreu.archlens.extractor.frontend.Symbol;
 import dev.dominikbreu.archlens.extractor.objectflow.ObjectFlowIndex;
 import dev.dominikbreu.archlens.extractor.objectflow.ReceiverTarget;
 import dev.dominikbreu.archlens.extractor.sourcefacts.SourceFactIndex;
@@ -370,6 +372,15 @@ public class CallGraphExtractor {
         edge.callKind = DIRECT;
         edge.source = buildSource(call);
         applyBranchContext(edge, branch);
+        Symbol called = symbols.declaration(callee.callable());
+        if (called != null && called.declaration() instanceof CallableDeclaration declared) {
+            List<String> names = new ArrayList<>(declared.parameterNames());
+            // Java passes the receiver of an extension as the first argument.
+            if (called.key().receiver() != null && call.getArguments().size() > names.size()) names.addFirst("this");
+            buildParamMapping(call.getArguments(), names, edge);
+        }
+        edge.valueFlow = new LinkedHashMap<>();
+        edge.paramMapping.forEach((name, parameter) -> edge.valueFlow.put(name, Set.of(parameter)));
         edge.receiverEvidence = deferred ? "kotlin-declaration-in-callback" : "kotlin-declaration";
         edge.receiverConfidence = CallEdge.RESOLVED.equals(resolution) ? 0.9 : 0.5;
         edge.resolution = resolution;
@@ -1713,10 +1724,15 @@ public class CallGraphExtractor {
     private void buildParamMapping(CtInvocation<?> inv, CallEdge edge) {
         var executable = declarationOf(inv);
         if (executable == null) return;
-        List<CtParameter<?>> calleeParams = executable.getParameters();
-        var args = inv.getArguments();
+        List<String> names = executable.getParameters().stream()
+                .map(CtParameter::getSimpleName)
+                .toList();
+        buildParamMapping(inv.getArguments(), names, edge);
+    }
+
+    private void buildParamMapping(List<CtExpression<?>> args, List<String> calleeParams, CallEdge edge) {
         for (int i = 0; i < args.size() && i < calleeParams.size(); i++) {
-            String calleeParam = calleeParams.get(i).getSimpleName();
+            String calleeParam = calleeParams.get(i);
             CtExpression<?> arg = args.get(i);
             if (arg instanceof CtVariableRead<?> direct) {
                 edge.paramMapping.put(direct.getVariable().getSimpleName(), calleeParam);

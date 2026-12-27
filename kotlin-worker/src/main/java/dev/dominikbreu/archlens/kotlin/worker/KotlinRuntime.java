@@ -318,6 +318,8 @@ final class KotlinRuntime implements AutoCloseable {
                     all.properties,
                     all.references,
                     all.counts,
+                    all.invocations,
+                    all.flows,
                     all.mains,
                     failed,
                     all.diagnostics);

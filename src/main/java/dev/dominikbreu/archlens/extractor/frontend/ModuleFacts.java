@@ -14,6 +14,8 @@ import java.util.stream.Stream;
  * @param properties property and field declarations
  * @param references uses of other declarations
  * @param counts how many uses were resolved
+ * @param invocations calls that values flow through
+ * @param flows how values move within callables; Java only reports which parameters results depend on
  * @param mains keys of the functions the JVM can start; Kotlin only, as Java finds its own
  * @param failedSources paths of the files that could not be processed completely
  * @param diagnostics problems and limitations
@@ -26,6 +28,8 @@ public record ModuleFacts(
         List<PropertyDeclaration> properties,
         List<SymbolReference> references,
         ReferenceCounts counts,
+        List<Invocation> invocations,
+        List<ValueFlow> flows,
         List<SymbolKey> mains,
         List<String> failedSources,
         List<FrontendDiagnostic> diagnostics) {
@@ -35,9 +39,51 @@ public record ModuleFacts(
         callables = List.copyOf(callables);
         properties = List.copyOf(properties);
         references = List.copyOf(references);
+        invocations = List.copyOf(invocations);
+        flows = List.copyOf(flows);
         mains = List.copyOf(mains);
         failedSources = List.copyOf(failedSources);
         diagnostics = List.copyOf(diagnostics);
+    }
+
+    /**
+     * Describes a module without value flows.
+     *
+     * @param module id of the module
+     * @param language language of the frontend
+     * @param types type declarations
+     * @param callables callable declarations
+     * @param properties property and field declarations
+     * @param references uses of other declarations
+     * @param counts how many uses were resolved
+     * @param mains keys of the functions the JVM can start
+     * @param failedSources paths of the files that could not be processed completely
+     * @param diagnostics problems and limitations
+     */
+    public ModuleFacts(
+            String module,
+            Language language,
+            List<TypeDeclaration> types,
+            List<CallableDeclaration> callables,
+            List<PropertyDeclaration> properties,
+            List<SymbolReference> references,
+            ReferenceCounts counts,
+            List<SymbolKey> mains,
+            List<String> failedSources,
+            List<FrontendDiagnostic> diagnostics) {
+        this(
+                module,
+                language,
+                types,
+                callables,
+                properties,
+                references,
+                counts,
+                List.of(),
+                List.of(),
+                mains,
+                failedSources,
+                diagnostics);
     }
 
     /**

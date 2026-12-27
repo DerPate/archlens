@@ -220,10 +220,13 @@ class CrossLanguageCallsTest {
                 .containsExactlyInAnyOrder(
                         "lib.Service#run -> lib.Port|shop|lib.Port#send() [3]",
                         "lib.Service#run -> lib.Many|shop|lib.Many#go() [4]",
-                        "lib.Port#send -> app.Mail|shop|app.Mail#send() [] inferred");
+                        "lib.Port#send -> app.Mail|shop|app.Mail#send() [] inferred",
+                        "lib.Many#go -> lib.First|shop|lib.First#go() [] ambiguous",
+                        "lib.Many#go -> lib.Second|shop|lib.Second#go() [] ambiguous");
         assertThat(model.callEdges)
                 .extracting(edge -> edge.dispatch)
-                .containsExactlyInAnyOrder("interface", "interface", "implementation");
+                .containsExactlyInAnyOrder(
+                        "interface", "interface", "implementation", "implementation", "implementation");
     }
 
     // ── workspace ────────────────────────────────────────────────────────────
@@ -278,9 +281,7 @@ class CrossLanguageCallsTest {
         new KotlinComponents(model).add(kotlin, app, null);
         new DependencyExtractor(symbols).extract(java, model);
         new CallGraphExtractor(null, null, symbols).extract(java, model);
-        KotlinLinker linker = new KotlinLinker(model, symbols);
-        linker.link(kotlin);
-        linker.complete(facts);
+        new KotlinLinker(model, symbols, facts).link();
     }
 
     private List<String> calls() {

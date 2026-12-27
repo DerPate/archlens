@@ -1,5 +1,8 @@
 package dev.dominikbreu.archlens.extractor;
 
+import dev.dominikbreu.archlens.extractor.frontend.CallableDeclaration;
+import dev.dominikbreu.archlens.extractor.frontend.Invocation;
+import dev.dominikbreu.archlens.extractor.frontend.Language;
 import dev.dominikbreu.archlens.extractor.frontend.ModuleFacts;
 import dev.dominikbreu.archlens.extractor.frontend.PropertyDeclaration;
 import dev.dominikbreu.archlens.extractor.frontend.ReferenceKind;
@@ -17,10 +20,14 @@ import dev.dominikbreu.archlens.model.ArchitectureModel;
 import dev.dominikbreu.archlens.model.CallEdge;
 import dev.dominikbreu.archlens.model.Dependency;
 import dev.dominikbreu.archlens.model.ExternalTypeUse;
+import dev.dominikbreu.archlens.model.FieldAccess;
 import dev.dominikbreu.archlens.model.SourceInfo;
 import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import dev.dominikbreu.archlens.model.ids.DependencyId;
+import dev.dominikbreu.archlens.model.ids.FieldAccessId;
+import dev.dominikbreu.archlens.model.ids.FieldBinding;
+import dev.dominikbreu.archlens.model.ids.FieldRef;
 import dev.dominikbreu.archlens.model.ids.MethodRef;
 import java.util.Collection;
 import java.util.HashMap;
@@ -33,9 +40,14 @@ import java.util.Set;
 
 /** Relates Kotlin components to what their code uses, once the components of all languages are known. */
 final class KotlinLinker {
+    /** More implementations than this make an interface a general extension point. */
+    private static final int MOST_IMPLEMENTATIONS = 5;
+
     private final ArchitectureModel model;
     private final WorkspaceSymbols symbols;
     private final SymbolRegistry registry;
+    private final Collection<ModuleFacts> facts;
+    private final KotlinFlows flows;
     private final Set<ComponentId> components = new HashSet<>();
     private final Map<DependencyId, Dependency> dependencies = new HashMap<>();
     private final Map<ExternalUse, ExternalTypeUse> externalTypes = new HashMap<>();
@@ -51,21 +63,28 @@ final class KotlinLinker {
      *
      * @param model model with all components
      * @param symbols declarations of the workspace
+     * @param facts facts of all modules and languages
      */
-    KotlinLinker(ArchitectureModel model, WorkspaceSymbols symbols) {
+    KotlinLinker(ArchitectureModel model, WorkspaceSymbols symbols, Collection<ModuleFacts> facts) {
         this.model = model;
         this.symbols = symbols;
         this.registry = symbols.registry();
+        this.facts = facts;
+        this.flows = new KotlinFlows(facts, symbols);
         model.components.forEach(component -> components.add(component.id));
         model.dependencies.forEach(dependency -> dependencies.put(dependency.id, dependency));
     }
 
-    /**
-     * Adds the dependencies and calls of a module.
-     *
-     * @param facts Kotlin facts of the module
-     */
-    void link(ModuleFacts facts) {
+    /** Adds everything Kotlin code uses. */
+    void link() {
+        facts.stream().filter(module -> module.language() == Language.KOTLIN).forEach(this::link);
+        flows.direct().forEach(run -> run(run.getKey(), run.getValue()));
+        flows.accesses().forEach(this::access);
+        complete();
+    }
+
+    /** Adds the dependencies and calls of a module. */
+    private void link(ModuleFacts facts) {
         for (SymbolReference reference : facts.references()) {
             ComponentId from = component(facts.module(), typeOf(reference.from()));
             if (from == null || reference.target() == null) continue;
@@ -75,17 +94,46 @@ final class KotlinLinker {
             }
             ComponentId to = component(facts.module(), typeOf(reference.target()));
             if (to != null && !to.equals(from)) depend(from, to, reference);
-            if (to != null) call(facts.module(), from, to, reference);
+            if (to != null) {
+                call(
+                        facts.module(),
+                        from,
+                        to,
+                        reference.from(),
+                        reference.target(),
+                        reference.kind(),
+                        reference.status(),
+                        reference.location());
+            }
+        }
+        for (Invocation invocation : facts.invocations()) {
+            if (invocation.library()) continue;
+            ComponentId from = component(facts.module(), typeOf(invocation.in()));
+            ComponentId to = component(facts.module(), typeOf(invocation.callee()));
+            if (from == null || to == null) continue;
+            CallEdge edge = call(
+                    facts.module(),
+                    from,
+                    to,
+                    invocation.in(),
+                    invocation.callee(),
+                    ReferenceKind.CALL,
+                    invocation.status(),
+                    invocation.location());
+            if (edge == null) continue;
+            flows.pass(
+                    new KotlinFlows.Site(facts.module(), invocation.in()),
+                    invocation.call(),
+                    edge.valueFlow,
+                    edge.resolvedLiteralArgs);
         }
     }
 
     /**
      * Adds what only shows once the calls of all modules are known: dependencies of Java code on the Kotlin
      * code it calls, and the implementations behind interfaces.
-     *
-     * @param facts facts of all modules and languages
      */
-    void complete(Collection<ModuleFacts> facts) {
+    private void complete() {
         Set<ComponentId> kotlin = new HashSet<>();
         model.components.stream()
                 .filter(component -> "kotlin".equals(component.language))
@@ -105,44 +153,122 @@ final class KotlinLinker {
                         default -> ResolutionStatus.AMBIGUOUS;
                     });
         }
-        interfaceMethods.forEach((method, declaration) -> implement(method, declaration, facts));
+        interfaceMethods.forEach(this::implement);
+        for (CallEdge edge : calls.values()) {
+            edge.valueFlow.forEach((name, parameters) -> {
+                if (!name.contains("#"))
+                    edge.paramMapping.put(name, parameters.iterator().next());
+            });
+        }
     }
 
-    /** Adds a call, unless the reference only mentions its target or reads a stored value. */
-    private void call(String module, ComponentId from, ComponentId to, SymbolReference reference) {
-        SymbolKey target = reference.target();
-        if (target.kind() == SymbolKind.PROPERTY
-                && (reference.kind() == ReferenceKind.READ || reference.kind() == ReferenceKind.WRITE)) {
-            target = accessor(module, target, reference.kind() == ReferenceKind.READ);
-            if (target == null) return;
-        } else if (target.kind() != SymbolKind.CALLABLE || !reference.kind().executes()) {
-            return;
+    /**
+     * Adds a call, unless the code only mentions the target or reads a stored value.
+     *
+     * @return the call's edge, or {@code null} if there is none
+     */
+    private CallEdge call(
+            String module,
+            ComponentId from,
+            ComponentId to,
+            SymbolKey in,
+            SymbolKey used,
+            ReferenceKind kind,
+            ResolutionStatus status,
+            SourceLocation location) {
+        SymbolKey target = used;
+        if (target.kind() == SymbolKind.PROPERTY && (kind == ReferenceKind.READ || kind == ReferenceKind.WRITE)) {
+            target = accessor(module, target, kind == ReferenceKind.READ);
+            if (target == null) return null;
+        } else if (target.kind() != SymbolKind.CALLABLE || !kind.executes()) {
+            return null;
         }
 
         Resolution resolution = registry.resolve(module, target);
         String certainty = resolution.status() == ResolutionStatus.AMBIGUOUS
                 ? CallEdge.AMBIGUOUS
-                : reference.status() == ResolutionStatus.RESOLVED ? CallEdge.RESOLVED : CallEdge.INFERRED;
+                : status == ResolutionStatus.RESOLVED ? CallEdge.RESOLVED : CallEdge.INFERRED;
         CallableId callee = resolution.status() == ResolutionStatus.RESOLVED
                 ? symbols.identity(resolution.candidates().getFirst())
                 : null;
-        MethodRef caller = symbols.caller(module, from, reference.from());
+        MethodRef caller = symbols.caller(module, from, in);
         // A function calling itself is no news.
-        if (callee != null && callee.equals(caller.callable())) return;
+        if (callee != null && callee.equals(caller.callable())) return null;
 
         CallEdge edge = edge(caller, to, target.name(), callee, certainty);
-        int line = reference.location().line();
+        int line = location.line();
         if (edge.callSiteLines.isEmpty()) {
             edge.receiverEvidence = "kotlin-analysis";
             edge.receiverConfidence = CallEdge.RESOLVED.equals(certainty) ? 0.95 : 0.5;
-            edge.source = new SourceInfo(
-                    symbols.path(module, reference.location().file()), line, "invocation", edge.receiverConfidence);
+            edge.source =
+                    new SourceInfo(symbols.path(module, location.file()), line, "invocation", edge.receiverConfidence);
         }
         if (line > 0 && !edge.callSiteLines.contains(line)) edge.callSiteLines.add(line);
         if (callee != null && isInterface(resolution.candidates().getFirst())) {
             edge.dispatch = "interface";
             interfaceMethods.putIfAbsent(callee, resolution.candidates().getFirst());
         }
+        if (used.kind() == SymbolKind.PROPERTY && kind == ReferenceKind.WRITE) {
+            String value = resolution.candidates().getFirst().declaration() instanceof CallableDeclaration setter
+                            && !setter.parameterNames().isEmpty()
+                    ? setter.parameterNames().getFirst()
+                    : "value";
+            flows.write(new KotlinFlows.Site(module, in), used, value, edge.valueFlow);
+        }
+        return edge;
+    }
+
+    /** Adds the call of a function value whose code is known. */
+    private void run(KotlinFlows.Site in, SymbolKey function) {
+        ComponentId from = component(in.module(), typeOf(in.key()));
+        ComponentId to = component(in.module(), typeOf(function));
+        List<Symbol> declared = registry.resolve(in.module(), function).candidates();
+        if (from == null || to == null || declared.isEmpty()) return;
+        CallEdge edge = call(
+                in.module(),
+                from,
+                to,
+                in.key(),
+                function,
+                ReferenceKind.CALL,
+                ResolutionStatus.RESOLVED,
+                declared.getFirst().declaration().location());
+        if (edge != null) flows.capture(in, function, edge.valueFlow);
+    }
+
+    /** Adds the use of state that code changes. */
+    private void access(KotlinFlows.Access found) {
+        ComponentId from = component(found.in().module(), typeOf(found.in().key()));
+        ComponentId owner =
+                component(found.property().module(), typeOf(found.property().key()));
+        if (from == null || owner == null) return;
+        MethodRef caller = symbols.caller(found.in().module(), from, found.in().key());
+        FieldAccess access = new FieldAccess();
+        access.kind = found.sources() == null ? FieldAccess.Kind.READ : FieldAccess.Kind.WRITE;
+        access.componentId = from;
+        access.method = caller.method();
+        access.callable = caller.callable();
+        String name = found.property().key().name();
+        access.fieldBinding = new FieldBinding.CrossComponent(new FieldRef(owner, name));
+        access.sources = found.sources();
+        access.id = FieldAccessId.of("field:"
+                + (caller.callable() == null
+                        ? from.serialize() + "#" + caller.method()
+                        : caller.callable().serialize())
+                + "@" + owner.serialize() + "#" + name + ":"
+                + access.kind.name().toLowerCase(Locale.ROOT) + ":" + found.line());
+        SourceLocation location = declaredIn(found.in());
+        access.source = new SourceInfo(
+                location == null ? null : symbols.path(found.in().module(), location.file()),
+                found.line(),
+                "kotlin-analysis",
+                0.9);
+        model.fieldAccesses.add(access);
+    }
+
+    private SourceLocation declaredIn(KotlinFlows.Site code) {
+        List<Symbol> declared = registry.resolve(code.module(), code.key()).candidates();
+        return declared.isEmpty() ? null : declared.getFirst().declaration().location();
     }
 
     /** Finds the code that runs when a property is used, or {@code null} if that only touches its storage. */
@@ -162,39 +288,57 @@ final class KotlinLinker {
                         && declared.kind() == TypeKind.INTERFACE);
     }
 
-    /** Leads from an interface method to its implementation if the workspace has exactly one. */
-    private void implement(CallableId method, Symbol declaration, Collection<ModuleFacts> facts) {
+    /**
+     * Leads from an interface method to its implementations in the workspace. A single one is assumed to
+     * run; several stay ambiguous, and too many say nothing.
+     */
+    private void implement(CallableId method, Symbol declaration) {
         String owner = declaration.key().owner();
         List<Symbol> implementations = facts.stream()
                 .flatMap(module -> module.types().stream()
                         .filter(type -> type.kind() != TypeKind.INTERFACE)
                         .filter(type -> extend(module.module(), type.key().name(), owner, new HashSet<>()))
                         .map(type -> new Symbol(module.module(), module.language(), type)))
-                .limit(2)
                 .toList();
-        if (implementations.size() != 1) return;
-        Symbol implementation = implementations.getFirst();
-        ComponentId to = component(implementation.module(), implementation.key().name());
-        ComponentId from = component(declaration.module(), owner);
-        if (to == null || from == null) return;
-        List<String> types = declaration.key().parameterTypes();
-        List<Symbol> methods = symbols.members(
-                implementation.module(), implementation, declaration.key().name(), types.size(), types);
-        CallableId callee = methods.size() == 1 ? symbols.identity(methods.getFirst()) : null;
-        if (callee == null || callee.equals(method)) return;
+        // Subclasses can share an inherited implementation, and a delegating class has none of its own.
+        Map<CallableId, Symbol> running = new LinkedHashMap<>();
+        for (Symbol implementation : implementations) {
+            List<String> types = declaration.key().parameterTypes();
+            List<Symbol> methods = symbols.members(
+                    implementation.module(), implementation, declaration.key().name(), types.size(), types);
+            CallableId callee = methods.size() == 1 ? symbols.identity(methods.getFirst()) : null;
+            if (callee != null && !callee.equals(method)) running.putIfAbsent(callee, methods.getFirst());
+        }
+        if (running.size() > MOST_IMPLEMENTATIONS) return;
+        running.forEach((callee, code) -> implement(method, declaration, callee, code, running.size() == 1));
+    }
 
+    private void implement(CallableId method, Symbol declaration, CallableId callee, Symbol code, boolean sole) {
+        ComponentId from = component(declaration.module(), declaration.key().owner());
+        ComponentId to = component(code.module(), code.key().owner());
+        if (from == null || to == null) return;
         CallEdge edge = edge(
                 new MethodRef(from, declaration.key().name(), method),
-                component(methods.getFirst().module(), methods.getFirst().key().owner()),
-                methods.getFirst().key().name(),
+                to,
+                code.key().name(),
                 callee,
-                CallEdge.INFERRED);
+                sole ? CallEdge.INFERRED : CallEdge.AMBIGUOUS);
         edge.dispatch = "implementation";
-        edge.receiverEvidence = "sole-implementation";
-        edge.receiverConfidence = 0.5;
-        SourceLocation location = methods.getFirst().declaration().location();
+        edge.receiverEvidence = sole ? "sole-implementation" : "possible-implementation";
+        edge.receiverConfidence = sole ? 0.5 : 0.3;
+        if (declaration.declaration() instanceof CallableDeclaration declared
+                && code.declaration() instanceof CallableDeclaration running) {
+            int shared = Math.min(
+                    declared.parameterNames().size(), running.parameterNames().size());
+            for (int i = 0; i < shared; i++) {
+                edge.valueFlow.put(
+                        declared.parameterNames().get(i),
+                        Set.of(running.parameterNames().get(i)));
+            }
+        }
+        SourceLocation location = code.declaration().location();
         edge.source = new SourceInfo(
-                symbols.path(methods.getFirst().module(), location.file()), location.line(), "invocation", 0.5);
+                symbols.path(code.module(), location.file()), location.line(), "invocation", edge.receiverConfidence);
     }
 
     /** Tells whether a type has another among its direct or indirect supertypes. */
@@ -227,6 +371,7 @@ final class KotlinLinker {
             edge.callKind = to.equals(from.component()) ? "intra" : "direct";
             edge.resolution = resolution;
             edge.ambiguous = !CallEdge.RESOLVED.equals(resolution);
+            edge.valueFlow = new LinkedHashMap<>();
             model.callEdges.add(edge);
             return edge;
         });

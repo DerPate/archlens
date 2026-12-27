@@ -42,6 +42,12 @@ Implemented in M4 as [CallableId](../../src/main/java/dev/dominikbreu/archlens/m
 - Data-flow, runtime-flow and use-case traversal compare identities where both sides are known and names otherwise. An unidentified call therefore still reaches every overload, as before.
 - Graph files carry a format version, `v3` since M9. A workspace that only has another version reports that `index_workspace` must run again. The old file is left in place.
 
+## Values in Kotlin code
+
+Since M11 the worker reports for each function which values reach which calls, properties and results, as [ValueFlow](../../src/main/java/dev/dominikbreu/archlens/extractor/frontend/ValueFlow.java) facts. Local variables are already replaced by what they hold. [Invocation](../../src/main/java/dev/dominikbreu/archlens/extractor/frontend/Invocation.java) facts name the calls involved, including those to libraries, by import or written type if the library is missing. `KotlinFlows` in the server connects functions with each other: it computes what each function returns and what a property stands for until nothing changes, and then maps every call's values to the callee's parameters.
+
+The Java object flow in `extractor/objectflow/` finds receivers from a Spoon model. Kotlin needs no counterpart, because the compiler resolves receivers.
+
 ## Data flow
 
 1. Discover production files once per module. Keep resource processing and application registration shared.

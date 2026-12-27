@@ -127,7 +127,8 @@ or with the server. Java-only workspaces never start it. If it fails, Java resul
 `partial` and the summary contains a line starting with `Warning:`.
 
 From Kotlin sources ArchLens extracts components, main functions, dependencies and calls, including
-calls between Kotlin and Java in both directions. Data flow through Kotlin code is not extracted yet.
+calls between Kotlin and Java in both directions, and how values move through the code (see
+[`trace_data_flow`](#trace_data_flow)).
 Types of libraries are only recognized if `classpath` supplies them.
 
 A call from Java to Kotlin is found wherever it appears: functions of a file, constructors, companions,
@@ -622,6 +623,23 @@ them. Accessor chains that represent collection-state ownership, such as
 `store().cache().put(...)`, are represented separately as
 `receiverEvidence=accessor-state-owner` with medium confidence.
 
+**Kotlin:** values are followed exactly instead of by name. A sink is reported only if the code hands the
+tracked value to it, through local variables, scope functions, extension receivers, lambdas run in place,
+captured variables, properties, `lazy` and class delegates, or results of other functions. The following is
+assumed:
+
+- The result of a library call, and of a function whose code is unknown, depends on everything it is given.
+- An object consists of its constructor's arguments. Reading one of its properties therefore yields all of them.
+- A condition is not part of the value it decides about.
+- A call on an interface reaches the implementations in the workspace. The sinks behind it have
+  `interface-dispatch` in `linkEvidence` and at most the confidence 0.6, or 0.4 if there are several
+  implementations.
+- Properties that code changes after construction, and collections or observable values they hold, are shared
+  state. Properties of data and value classes are not. Writes are `store` sinks, reads seed tracking as above.
+
+Entrypoints without parameters are tracked as `*`, which stands for the whole run: it reaches everything
+that is called. At most 5,000 Kotlin functions are entered per entrypoint.
+
 **Sink kinds:** `persistence`, `messaging`, `http-outbound`, `event-bus`, `store`,
 `file-outbound`, `object-storage`, `unknown`. Components carrying the stereotype
 `object-storage` or `file-outbound` are classified accordingly even when their
@@ -1060,7 +1078,8 @@ Edge labels:
   data-flow analysis never follow them; `paths` and `impacted_by` do with `includeInferred`.
   `dispatch=interface` marks a call from Kotlin to an interface method. If the workspace has exactly
   one implementation, an `inferred` edge with `dispatch=implementation` leads from the interface method
-  to it. With several implementations there is none.
+  to it. With two to five implementations there is an `ambiguous` edge to each, with more there is none.
+  Data-flow analysis is the exception to the rule above and follows these edges.
   Technical method names are `<init>` for constructors and initializers, `<get-x>` and `<set-x>` for
   code that runs when a Kotlin property is used, and `name$lambda1` for a lambda that is kept for
   later. Nothing calls such a lambda, because passing it on does not run it.

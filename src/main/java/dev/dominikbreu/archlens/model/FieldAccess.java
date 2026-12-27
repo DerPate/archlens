@@ -4,6 +4,7 @@ import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import dev.dominikbreu.archlens.model.ids.FieldAccessId;
 import dev.dominikbreu.archlens.model.ids.FieldBinding;
+import java.util.Set;
 
 /**
  * Read or write of a shared in-memory state field (e.g. a {@code ConcurrentHashMap}
@@ -47,6 +48,11 @@ public class FieldAccess {
     public String sourceFieldName;
     /** For keyed-write methods: name of the variable used as the map key. */
     public String keyVarName;
+    /**
+     * For writes: names of all values of the method that are stored, or {@code null} if the language only
+     * offers the names above.
+     */
+    public Set<String> sources;
     /** Source location. */
     public SourceInfo source;
 

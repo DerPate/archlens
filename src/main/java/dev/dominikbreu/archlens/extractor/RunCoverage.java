@@ -75,8 +75,8 @@ final class RunCoverage {
             String compiler = worker == null ? null : worker.compilerVersion();
             if (compiler != null) report.versions.put("kotlin-compiler", compiler);
             report.limitations.addAll(List.of(
-                    "Kotlin code yields components, main functions, dependencies and calls."
-                            + " Framework entrypoints, data flow and persistence are only found in Java.",
+                    "Kotlin code yields components, main functions, dependencies, calls and data flow."
+                            + " Framework entrypoints and persistence are only found in Java.",
                     "The modules of one project are analyzed as if each could see all others."));
             if (report.classpathEntries == 0) {
                 report.limitations.add("No classpath was supplied, so Kotlin uses of library types stay unresolved.");

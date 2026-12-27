@@ -197,7 +197,8 @@ and start only if a workspace has Kotlin sources.
 
 - Kotlin 2.2 to 2.6 is analyzed as declared, older code as 2.2. See the
   [tested combinations](docs/kotlin/COMPATIBILITY.md#m10-tested-combinations).
-- Framework entrypoints, persistence, messaging and data flow are found in Java code only.
+- Values are followed through both languages. Framework entrypoints, persistence and messaging are found in
+  Java code only.
 - Types of libraries are recognized if you pass the JARs as `classpath`. ArchLens never runs your build.
 - Multiplatform, Android build variants and custom Gradle source sets are not supported.
 - The first Kotlin index of a session starts a second JVM. It takes 15 to 50 seconds, depending on the size of

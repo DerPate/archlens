@@ -12,8 +12,11 @@ import dev.dominikbreu.archlens.extractor.frontend.SymbolReference;
 import dev.dominikbreu.archlens.extractor.sourcefacts.SourceLocation;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.jetbrains.kotlin.analysis.api.KaSession;
@@ -58,6 +61,7 @@ import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtConstructor;
 import org.jetbrains.kotlin.psi.KtConstructorDelegationCall;
 import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtDestructuringDeclaration;
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry;
 import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtEnumEntry;
@@ -76,6 +80,7 @@ import org.jetbrains.kotlin.psi.KtParenthesizedExpression;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtPropertyDelegate;
+import org.jetbrains.kotlin.psi.KtReturnExpression;
 import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry;
 import org.jetbrains.kotlin.psi.KtSuperTypeListEntry;
@@ -100,6 +105,10 @@ final class ReferenceExtractor {
     /** Uses found so far. One line may use the same target twice, which is no further evidence. */
     private final Set<SymbolReference> references = new LinkedHashSet<>();
 
+    private final Map<KtElement, Optional<KaCallInfo>> infos = new IdentityHashMap<>();
+    private final Map<KtExpression, Boolean> inPlace = new IdentityHashMap<>();
+    private final ValueExtractor values;
+
     private ReferenceCounts counts = ReferenceCounts.NONE;
 
     ReferenceExtractor(KaSession session, Declared declared, KtFile file, String path) {
@@ -109,6 +118,7 @@ final class ReferenceExtractor {
         this.path = path;
         this.document = file.getViewProvider().getDocument();
         this.names = new TypeNames(session, file);
+        this.values = new ValueExtractor(session, declared, names, document, path, this);
     }
 
     /** Adds the file's uses to its facts. */
@@ -116,6 +126,13 @@ final class ReferenceExtractor {
         walkChildren(file, List.of());
         facts.references.addAll(references);
         facts.counts = facts.counts.plus(counts);
+        values.addTo(facts);
+    }
+
+    /** Resolves a call or access once. */
+    KaCallInfo info(KtElement element) {
+        return infos.computeIfAbsent(element, unresolved -> Optional.ofNullable(session.resolveToCall(unresolved)))
+                .orElse(null);
     }
 
     /**
@@ -135,7 +152,20 @@ final class ReferenceExtractor {
             case KtEnumEntry entry -> enumEntry(entry, from);
             case KtClassOrObject type -> type(type, from);
             case KtNamedFunction function -> function(function, from);
-            case KtFunctionLiteral lambda -> walkChildren(lambda, runsInPlace(lambda) ? from : key(lambda, from));
+            case KtFunctionLiteral lambda -> {
+                List<SymbolKey> inside = runsInPlace(lambda) ? from : key(lambda, from);
+                values.enter(lambda, from, inside);
+                walkChildren(lambda, inside);
+                values.leave(lambda, from, inside);
+            }
+            case KtReturnExpression result -> {
+                walkChildren(result, from);
+                values.returned(result, from);
+            }
+            case KtDestructuringDeclaration several -> {
+                walkChildren(several, from);
+                values.destructured(several, from);
+            }
             case KtProperty property -> property(property, from, from);
             case KtTypeReference type -> types(type, null, ReferenceKind.TYPE_USE, from);
             case KtNameReferenceExpression name -> name(name, from);
@@ -147,10 +177,12 @@ final class ReferenceExtractor {
             case KtConstructorDelegationCall delegation -> {
                 if (!delegation.isImplicit()) resolve(delegation, ReferenceKind.CALL, delegation, from);
                 walkChildren(delegation, from);
+                if (!delegation.isImplicit()) values.call(delegation, from);
             }
             case KtBinaryExpression binary -> {
                 if (isOperatorCall(binary)) resolve(binary, null, binary.getOperationReference(), from);
                 walkChildren(binary, from);
+                values.operator(binary, from);
             }
             case KtUnaryExpression unary -> {
                 if (unary.getOperationToken() != KtTokens.EXCLEXCL) {
@@ -160,6 +192,7 @@ final class ReferenceExtractor {
             }
             case KtArrayAccessExpression _, KtForExpression _, KtWhenConditionInRange _ -> {
                 resolve((KtElement) element, null, element, from);
+                if (element instanceof KtForExpression loop) values.loop(loop, from);
                 walkChildren(element, from);
             }
             case KtDestructuringDeclarationEntry entry -> {
@@ -204,11 +237,13 @@ final class ReferenceExtractor {
         KtConstructor<?> primary = type.getPrimaryConstructor();
         List<SymbolKey> construction = id == null ? outer : construction(type, TypeNames.of(id));
 
+        if (primary != null) values.parameters(primary.getValueParameters(), construction);
         for (KtSuperTypeListEntry entry : type.getSuperTypeListEntries()) {
             types(entry.getTypeReference(), null, ReferenceKind.SUPERTYPE, self);
             if (entry instanceof KtSuperTypeCallEntry call) {
                 resolve(call, ReferenceKind.CALL, call, construction);
                 walk(call.getValueArgumentList(), construction);
+                values.call(call, construction);
             } else {
                 // The expression after "by".
                 for (KtExpression delegate : PsiTreeUtil.getChildrenOfTypeAsList(entry, KtExpression.class)) {
@@ -236,6 +271,7 @@ final class ReferenceExtractor {
                 case KtClassInitializer initializer -> walkChildren(initializer, construction);
                 case KtSecondaryConstructor secondary -> {
                     List<SymbolKey> from = key(secondary, construction);
+                    values.parameters(secondary.getValueParameters(), from);
                     secondary
                             .getValueParameters()
                             .forEach(parameter -> parameter(parameter, ReferenceKind.CONSTRUCTOR_PARAMETER, from));
@@ -274,6 +310,7 @@ final class ReferenceExtractor {
 
     private void function(KtNamedFunction function, List<SymbolKey> outer) {
         List<SymbolKey> from = function.getName() == null && runsInPlace(function) ? outer : key(function, outer);
+        values.enter(function, outer, from);
         types(function.getReceiverTypeReference(), null, ReferenceKind.PARAMETER_TYPE, from);
         function.getValueParameters().forEach(parameter -> parameter(parameter, ReferenceKind.PARAMETER_TYPE, from));
         types(
@@ -283,6 +320,7 @@ final class ReferenceExtractor {
                 from,
                 function);
         walk(function.getBodyExpression(), from);
+        values.leave(function, outer, from);
     }
 
     private void parameter(KtParameter parameter, ReferenceKind kind, List<SymbolKey> from) {
@@ -308,9 +346,13 @@ final class ReferenceExtractor {
             types(property.getTypeReference(), null, ReferenceKind.TYPE_USE, named);
         }
         walk(property.getInitializer(), initializing);
+        values.initialized(property, initializing);
         delegate(property, initializing);
         for (KtPropertyAccessor accessor : property.getAccessors()) {
-            walk(accessor.getBodyExpression(), accessor(property, accessor.isGetter(), named));
+            List<SymbolKey> from = accessor(property, accessor.isGetter(), named);
+            values.parameters(accessor.getValueParameters(), from);
+            walk(accessor.getBodyExpression(), from);
+            values.accessor(accessor, from);
         }
     }
 
@@ -324,7 +366,9 @@ final class ReferenceExtractor {
         KtPropertyDelegate delegate = property.getDelegate();
         if (delegate == null) return;
         walkChildren(delegate, initializing);
-        KaCallInfo info = session.resolveToCall(delegate);
+        values.delegated(
+                delegate, initializing, accessor(property, true, List.of()), accessor(property, false, List.of()));
+        KaCallInfo info = info(delegate);
         if (!(info instanceof KaSuccessCallInfo success)) {
             resolve(delegate, info, null, delegate, initializing);
             return;
@@ -398,23 +442,24 @@ final class ReferenceExtractor {
         for (PsiElement child = call.getFirstChild(); child != null; child = child.getNextSibling()) {
             // The name of a called function is part of the call; a called value is read first.
             if (child == call.getCalleeExpression() && child instanceof KtNameReferenceExpression name) {
-                if (session.resolveToCall(call) instanceof KaSuccessCallInfo success
+                if (info(call) instanceof KaSuccessCallInfo success
                         && success.getCall() instanceof KaFunctionCall<?> function
                         && isInvokeOfValue(function, name)) name(name, from);
                 continue;
             }
             walk(child, from);
         }
+        values.call(call, from);
     }
 
-    private static boolean isInvokeOfValue(KaFunctionCall<?> call, KtNameReferenceExpression callee) {
+    static boolean isInvokeOfValue(KaFunctionCall<?> call, KtNameReferenceExpression callee) {
         return symbol(call) instanceof KaNamedFunctionSymbol function
                 && "invoke".equals(function.getName().asString())
                 && !"invoke".equals(callee.getReferencedName());
     }
 
     private void name(KtNameReferenceExpression name, List<SymbolKey> from) {
-        KaCallInfo info = session.resolveToCall(name);
+        KaCallInfo info = info(name);
         if (info != null) {
             if (info instanceof KaSuccessCallInfo success && isLocal(success.getCall())) return;
             resolve(name, info, null, name, from);
@@ -434,7 +479,7 @@ final class ReferenceExtractor {
     }
 
     /** Tells whether a name is a variable or parameter of the code itself. */
-    private static boolean isLocal(KaCall call) {
+    static boolean isLocal(KaCall call) {
         return call instanceof KaVariableAccessCall access
                 && !(symbol(access) instanceof KaPropertySymbol)
                 && !(symbol(access) instanceof KaJavaFieldSymbol)
@@ -442,7 +487,7 @@ final class ReferenceExtractor {
     }
 
     private void resolve(KtElement element, ReferenceKind kind, PsiElement place, List<SymbolKey> from) {
-        resolve(element, session.resolveToCall(element), kind, place, from);
+        resolve(element, info(element), kind, place, from);
     }
 
     /**
@@ -494,7 +539,7 @@ final class ReferenceExtractor {
     }
 
     /** Splits an operation such as {@code a.b += 1} into its accesses and calls. */
-    private static List<KaCallableMemberCall<?, ?>> parts(KaCall call) {
+    static List<KaCallableMemberCall<?, ?>> parts(KaCall call) {
         if (call instanceof KaCallableMemberCall<?, ?> simple) return List.of(simple);
         List<KaCallableMemberCall<?, ?>> parts = new ArrayList<>();
         if (call instanceof KaMultiCall several) {
@@ -505,7 +550,7 @@ final class ReferenceExtractor {
         return parts;
     }
 
-    private static KaCallableSymbol symbol(KaCallableMemberCall<?, ?> call) {
+    static KaCallableSymbol symbol(KaCallableMemberCall<?, ?> call) {
         return call.getPartiallyAppliedSymbol().getSignature().getSymbol();
     }
 
@@ -537,6 +582,17 @@ final class ReferenceExtractor {
 
         Origin origin = origin(symbol);
         if (origin == Origin.PLATFORM) return;
+        SymbolKey target = target(symbol, origin);
+        if (target == null) return;
+        // Destructuring calls a function that only returns the property.
+        if (origin == Origin.PROJECT && target.kind() == SymbolKind.PROPERTY && kind == ReferenceKind.CALL) {
+            kind = ReferenceKind.READ;
+        }
+        add(from, kind, target, status, origin == Origin.LIBRARY, place);
+    }
+
+    /** Names what a symbol outside the platform stands for, or returns {@code null} if it has no owner. */
+    SymbolKey target(KaCallableSymbol symbol, Origin origin) {
         // Asking a library's symbol for its source would start the decompiler.
         PsiElement source = origin == Origin.PROJECT ? symbol.getPsi() : null;
         SymbolKey target = source == null ? null : declared.key(source);
@@ -545,27 +601,20 @@ final class ReferenceExtractor {
                 && symbol.getOrigin() == KaSymbolOrigin.SOURCE_MEMBER_GENERATED
                 && target != null
                 && target.kind() == SymbolKind.CALLABLE;
-        if (target != null && !generated) {
-            // Destructuring calls a function that only returns the property.
-            boolean property = target.kind() == SymbolKind.PROPERTY;
-            if (property && kind == ReferenceKind.CALL) kind = ReferenceKind.READ;
-            add(from, kind, target, status, false, place);
-            return;
-        }
+        if (target != null && !generated) return target;
         ClassId owner = classOf(symbol);
         // What remains without an owner is local to some code or a library's top-level function.
-        if (owner == null) return;
-        add(from, kind, member(symbol, TypeNames.of(owner)), status, origin == Origin.LIBRARY, place);
+        return owner == null ? null : member(symbol, TypeNames.of(owner));
     }
 
     /** Returns the class declaring a member, or {@code null} if there is none. */
-    private static ClassId classOf(KaCallableSymbol symbol) {
+    static ClassId classOf(KaCallableSymbol symbol) {
         if (symbol instanceof KaConstructorSymbol constructor) return constructor.getContainingClassId();
         CallableId id = symbol.getCallableId();
         return id == null ? null : id.getClassId();
     }
 
-    private static String nameOf(KaCallableSymbol member) {
+    static String nameOf(KaCallableSymbol member) {
         CallableId id = member.getCallableId();
         return id == null ? "?" : id.getCallableName().asString();
     }
@@ -598,14 +647,23 @@ final class ReferenceExtractor {
      * Tells whether a lambda or anonymous function runs while the call it is passed to runs. Only an
      * inline function guarantees that; any other may keep it for later or never use it.
      */
-    private boolean runsInPlace(KtExpression function) {
+    boolean runsInPlace(KtExpression function) {
+        Boolean known = inPlace.get(function);
+        if (known == null) {
+            known = findWhetherInPlace(function);
+            inPlace.put(function, known);
+        }
+        return known;
+    }
+
+    private boolean findWhetherInPlace(KtExpression function) {
         PsiElement argument = function;
         while (argument.getParent() instanceof KtLambdaExpression
                 || argument.getParent() instanceof KtParenthesizedExpression) argument = argument.getParent();
         KtCallExpression call = PsiTreeUtil.getParentOfType(argument, KtCallExpression.class, true);
         if (call == null) return false;
         if (argument == call.getCalleeExpression()) return true;
-        if (!(session.resolveToCall(call) instanceof KaSuccessCallInfo success)
+        if (!(info(call) instanceof KaSuccessCallInfo success)
                 || !(success.getCall() instanceof KaFunctionCall<?> resolved)
                 || !(symbol(resolved) instanceof KaNamedFunctionSymbol target)
                 || !target.isInline()) return false;
@@ -620,25 +678,31 @@ final class ReferenceExtractor {
     // ── results ──────────────────────────────────────────────────────────────
 
     /** Where a symbol comes from. */
-    private enum Origin {
+    enum Origin {
         PROJECT,
         LIBRARY,
         /** JDK or Kotlin standard library. */
         PLATFORM
     }
 
-    private Origin origin(KaSymbol symbol) {
+    Origin origin(KaSymbol symbol) {
         KaModule module = session.getContainingModule(symbol);
         if (module instanceof KaSourceModule) return Origin.PROJECT;
         // Whatever is neither source nor an ordinary library is built into the language.
         if (!(module instanceof KaLibraryModule library) || library.isSdk()) return Origin.PLATFORM;
-        ClassId id =
+        CallableId callable = symbol instanceof KaCallableSymbol named ? named.getCallableId() : null;
+        ClassId type =
                 switch (symbol) {
-                    case KaClassLikeSymbol type -> type.getClassId();
-                    case KaCallableSymbol callable -> classOf(callable);
+                    case KaClassLikeSymbol declared -> declared.getClassId();
+                    case KaConstructorSymbol constructor -> constructor.getContainingClassId();
                     default -> null;
                 };
-        String owner = id == null ? "" : id.getPackageFqName().asString() + ".";
+        String owner = "";
+        if (type != null) {
+            owner = type.getPackageFqName().asString() + ".";
+        } else if (callable != null) {
+            owner = callable.getPackageName().asString() + ".";
+        }
         return owner.startsWith("kotlin.") ? Origin.PLATFORM : Origin.LIBRARY;
     }
 

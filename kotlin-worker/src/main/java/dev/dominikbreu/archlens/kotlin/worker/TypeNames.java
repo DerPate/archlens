@@ -40,6 +40,11 @@ final class TypeNames {
         }
     }
 
+    /** Returns the full name an import gives a simple name, or {@code null}. */
+    String imported(String name) {
+        return imports.get(name);
+    }
+
     /** Names a type that may be unknown. */
     static String known(String name) {
         return name == null ? "?" : name;

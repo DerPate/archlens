@@ -6,6 +6,7 @@ import com.intellij.psi.PsiErrorElement;
 import com.intellij.psi.util.PsiTreeUtil;
 import dev.dominikbreu.archlens.extractor.frontend.CallableDeclaration;
 import dev.dominikbreu.archlens.extractor.frontend.CallableKind;
+import dev.dominikbreu.archlens.extractor.frontend.CallableTrait;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendDiagnostic;
 import dev.dominikbreu.archlens.extractor.frontend.PropertyDeclaration;
 import dev.dominikbreu.archlens.extractor.frontend.PropertyTrait;
@@ -67,6 +68,7 @@ import org.jetbrains.kotlin.psi.KtTypeReference;
  */
 final class DeclarationExtractor {
     static final String CONSTRUCTOR = "<init>";
+    private static final String COMPOSABLE = "androidx.compose.runtime.Composable";
     private static final ClassId JVM_NAME = ClassId.fromString("kotlin/jvm/JvmName");
     private static final ClassId JVM_OVERLOADS = ClassId.fromString("kotlin/jvm/JvmOverloads");
     private static final ClassId JVM_STATIC = ClassId.fromString("kotlin/jvm/JvmStatic");
@@ -370,6 +372,7 @@ final class DeclarationExtractor {
                 owner.file() ? CallableKind.FUNCTION : CallableKind.METHOD,
                 null,
                 parameterNames(symbol),
+                traits(function, symbol),
                 names.name(symbol.getReturnType(), function.getTypeReference(), false),
                 locate(function.getTextOffset())));
         code(function, key, owner, function.getName());
@@ -429,6 +432,7 @@ final class DeclarationExtractor {
                 kind,
                 enclosing,
                 parameterNames(symbol),
+                traits(declaration, symbol),
                 names.name(symbol.getReturnType(), returned, false),
                 locate(declaration.getTextOffset())));
         code(declaration, key, owner, key.name());
@@ -624,6 +628,16 @@ final class DeclarationExtractor {
         boolean arguments = key.parameterTypes().equals(List.of("kotlin.Array<kotlin.String>"));
         if (owner.file()) return arguments || key.parameterTypes().isEmpty();
         return arguments && isAnnotated(symbol, JVM_STATIC);
+    }
+
+    private List<CallableTrait> traits(KtDeclaration declaration, KaFunctionSymbol symbol) {
+        List<CallableTrait> traits = new ArrayList<>();
+        if (symbol instanceof KaNamedFunctionSymbol named && named.isSuspend()) traits.add(CallableTrait.SUSPENDING);
+        // The import tells which annotation it is, even without the library.
+        for (KtAnnotationEntry annotation : declaration.getAnnotationEntries()) {
+            if (COMPOSABLE.equals(names.written(annotation.getTypeReference()))) traits.add(CallableTrait.COMPOSABLE);
+        }
+        return traits;
     }
 
     private static boolean isAnnotated(KaAnnotated symbol, ClassId annotation) {

@@ -36,8 +36,17 @@ public class DataFlowTracer {
     /** Call-kind and stereotype label used for messaging sinks. */
     private static final String MESSAGING = "messaging";
 
+    /** Evidence of sinks behind an interface whose implementation is not certain. */
+    private static final String ASSUMED = "interface-dispatch";
+
     /** Maximum number of inline call edges followed by one tracked path. */
     private static final int MAX_DEPTH = 8;
+
+    /**
+     * Maximum number of functions with exact value flows entered for one entrypoint. The call graph of a
+     * user interface has far more routes than anyone could follow.
+     */
+    private static final int MAX_ENTERED = 5000;
 
     private static final Set<ComponentType> SINK_TYPES =
             Set.of(ComponentType.REPOSITORY, ComponentType.HTTP_CLIENT, ComponentType.CDI_EVENT_PRODUCER);
@@ -116,18 +125,21 @@ public class DataFlowTracer {
         Map<String, DataFlowPath> pathsByOriginal = new LinkedHashMap<>();
         Map<String, String> currentToOriginal = new LinkedHashMap<>();
         for (String tracked : trackedNames) {
+            String original = plainName(tracked);
+            currentToOriginal.put(tracked, original);
+            if (pathsByOriginal.containsKey(original)) continue;
             DataFlowPath path = new DataFlowPath();
-            path.id = dev.dominikbreu.archlens.model.ids.DataFlowPathId.of(ep.id, tracked);
+            path.id = dev.dominikbreu.archlens.model.ids.DataFlowPathId.of(ep.id, original);
             path.entrypointId = ep.id;
-            path.trackedParam = tracked;
-            pathsByOriginal.put(tracked, path);
-            currentToOriginal.put(tracked, tracked);
+            path.trackedParam = original;
+            pathsByOriginal.put(original, path);
         }
 
         Map<String, Integer> nodeCounters = new LinkedHashMap<>();
         Map<String, String> currentNodeByOriginal = createRootNodes(ep, index, pathsByOriginal, nodeCounters);
 
-        DfsContext ctx = new DfsContext(pathsByOriginal, index, new HashSet<>(), nodeCounters, new HashMap<>());
+        DfsContext ctx = new DfsContext(
+                pathsByOriginal, index, new HashSet<>(), nodeCounters, new HashMap<>(), new Assumptions());
         dfs(
                 ctx,
                 new MethodRef(ep.componentId, ep.name, ep.callable),
@@ -217,7 +229,7 @@ public class DataFlowTracer {
         while (!queue.isEmpty() && visited.size() < 20_000) {
             MethodRef current = queue.poll();
             for (CallEdge edge : index.callAdj.edges(current)) {
-                if (!traversalPolicy.canTraverseInline(edge)) continue;
+                if (!continues(edge)) continue;
                 MethodRef next = new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable);
                 if (visited.add(next)) queue.add(next);
             }
@@ -430,7 +442,7 @@ public class DataFlowTracer {
                 }
             }
             for (CallEdge edge : index.callAdj.edges(current)) {
-                if (!traversalPolicy.canTraverseInline(edge)) continue;
+                if (!continues(edge)) continue;
                 MethodRef next = new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable);
                 if (seen.add(next)) stack.push(next);
             }
@@ -450,7 +462,32 @@ public class DataFlowTracer {
             ModelIndex index,
             Set<MethodRef> onCurrentPath,
             Map<String, Integer> nodeCounters,
-            Map<String, Set<String>> seenSinkKeys) {}
+            Map<String, Set<String>> seenSinkKeys,
+            Assumptions assumptions) {}
+
+    /** What holds for the call chain being followed. */
+    private static final class Assumptions {
+        /** How many calls of the chain were assumed to run a certain implementation of an interface. */
+        int implementations;
+        /** How many of those were a choice among several. */
+        int choices;
+        /** How many functions with exact value flows were entered so far. */
+        int entered;
+    }
+
+    /** Names a tracked value for readers. State is tracked with its owner, as {@code owner#name}. */
+    private static String plainName(String tracked) {
+        return tracked.substring(tracked.indexOf('#') + 1);
+    }
+
+    /**
+     * Tells whether values continue through a call. An interface's implementation is worth following here,
+     * although it may not be the one that runs; its sinks say so.
+     */
+    private boolean continues(CallEdge edge) {
+        return traversalPolicy.canTraverseInline(edge)
+                || "implementation".equals(edge.dispatch) && !traversalPolicy.isAsyncBoundary(edge);
+    }
 
     /**
      * Normalized branch metadata attached to a topology edge.
@@ -525,9 +562,13 @@ public class DataFlowTracer {
 
     /** Appends the current method as the next linear step on every active tracked path. */
     private void recordSteps(DfsContext ctx, MethodRef at, String compName, Map<String, String> currentToOriginal) {
+        Set<String> recorded = new HashSet<>();
         for (Map.Entry<String, String> e : currentToOriginal.entrySet()) {
+            // Several names can stand for parts of one value.
+            if (!recorded.add(e.getValue())) continue;
             DataFlowPath path = ctx.pathsByOriginal().get(e.getValue());
-            path.steps.add(new DataFlowStep(path.steps.size(), at.component(), compName, at.method(), e.getKey()));
+            path.steps.add(
+                    new DataFlowStep(path.steps.size(), at.component(), compName, at.method(), plainName(e.getKey())));
         }
     }
 
@@ -586,8 +627,9 @@ public class DataFlowTracer {
             Map<String, String> currentNodeByOriginal) {
         ComponentId compId = at.component();
         for (FieldAccess fw : ctx.index().fieldAccess.writes(at)) {
+            Set<String> recorded = new HashSet<>();
             for (Map.Entry<String, String> e : currentToOriginal.entrySet()) {
-                if (!emitsStoreSink(fw, e.getKey(), depth)) continue;
+                if (!emitsStoreSink(fw, e.getKey(), depth) || !recorded.add(e.getValue())) continue;
                 ComponentId fieldOwner = fw.fieldBinding
                                 instanceof dev.dominikbreu.archlens.model.ids.FieldBinding.CrossComponent(var ref)
                         ? ref.owner()
@@ -605,6 +647,7 @@ public class DataFlowTracer {
 
     /** Accepts entrypoint writes and writes whose source is tracked or cannot be resolved more precisely. */
     private boolean emitsStoreSink(FieldAccess fw, String currentName, int depth) {
+        if (fw.sources != null) return "*".equals(currentName) || fw.sources.contains(currentName);
         boolean isEntrypointBody = depth == 0 && !"*".equals(currentName);
         boolean sourceMatches = matchesTracked(currentName, fw.sourceVarName)
                 || matchesTracked(currentName, fw.sourceFieldName)
@@ -629,17 +672,35 @@ public class DataFlowTracer {
             Component target = ctx.index().components.get(edge.toComponentId);
             if (isSink(edge, target)) {
                 recordCallSinks(ctx, edge, target, currentToOriginal, currentNodeByOriginal);
-            } else if (traversalPolicy.canTraverseInline(edge)) {
-                Map<String, String> nextMapping = buildNextMapping(edge, currentToOriginal);
-                int nextDepth = depth + 1;
-                MethodRef callee = new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable);
-                if (!nextMapping.isEmpty() && canEnter(ctx, callee, nextDepth)) {
-                    Map<String, String> nextNodeByOriginal =
-                            createMethodNodes(ctx, edge, target, nextMapping, currentNodeByOriginal);
-                    dfs(ctx, callee, nextMapping, nextNodeByOriginal, nextDepth, edge.resolvedLiteralArgs, at);
+            } else if (continues(edge)) {
+                boolean assumed = !traversalPolicy.canTraverseInline(edge);
+                boolean chosen = assumed && CallEdge.AMBIGUOUS.equals(edge.resolution);
+                if (assumed) ctx.assumptions().implementations++;
+                if (chosen) ctx.assumptions().choices++;
+                for (Map<String, String> nextMapping : buildNextMappings(edge, currentToOriginal)) {
+                    enter(ctx, at, edge, target, nextMapping, currentNodeByOriginal, depth + 1);
                 }
+                if (assumed) ctx.assumptions().implementations--;
+                if (chosen) ctx.assumptions().choices--;
             }
         }
+    }
+
+    /** Follows the values that a call passes on into its callee. */
+    private void enter(
+            DfsContext ctx,
+            MethodRef at,
+            CallEdge edge,
+            Component target,
+            Map<String, String> nextMapping,
+            Map<String, String> currentNodeByOriginal,
+            int depth) {
+        MethodRef callee = new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable);
+        if (nextMapping.isEmpty() || !canEnter(ctx, callee, depth)) return;
+        if (edge.valueFlow != null && ctx.assumptions().entered++ >= MAX_ENTERED) return;
+        Map<String, String> nextNodeByOriginal =
+                createMethodNodes(ctx, edge, target, nextMapping, currentNodeByOriginal);
+        dfs(ctx, callee, nextMapping, nextNodeByOriginal, depth, edge.resolvedLiteralArgs, at);
     }
 
     /** Prevents recursion cycles and traversal beyond the configured depth cap. */
@@ -655,10 +716,14 @@ public class DataFlowTracer {
             Map<String, String> currentToOriginal,
             Map<String, String> currentNodeByOriginal) {
         DataFlowSink.Kind sinkKind = classifySink(edge, target);
+        Set<String> recorded = new HashSet<>();
         for (Map.Entry<String, String> e : currentToOriginal.entrySet()) {
             String currentName = e.getKey();
             if (!"*".equals(currentName) && edge.killedTrackedNames.contains(currentName)) continue;
+            if (!"*".equals(currentName) && edge.valueFlow != null && !edge.valueFlow.containsKey(currentName))
+                continue;
             String originalName = e.getValue();
+            if (!recorded.add(originalName)) continue;
             DataFlowSink sink = new DataFlowSink(
                     sinkKind,
                     edge.toComponentId,
@@ -687,8 +752,9 @@ public class DataFlowTracer {
         Map<String, String> nextNodeByOriginal = new LinkedHashMap<>();
         String compName = target != null ? target.name : edge.toComponentId.serialize();
         for (Map.Entry<String, String> e : nextMapping.entrySet()) {
-            String localName = e.getKey();
+            String localName = plainName(e.getKey());
             String originalName = e.getValue();
+            if (nextNodeByOriginal.containsKey(originalName)) continue;
             DataFlowPath path = ctx.pathsByOriginal().get(originalName);
             String nodeId = nextNodeId(originalName, ctx.nodeCounters());
             path.flowNodes.add(new DataFlowNode(
@@ -740,6 +806,17 @@ public class DataFlowTracer {
      * @param sink         fully populated candidate sink record
      */
     private void addSinkOnce(DfsContext ctx, String originalName, DataFlowPath path, DataFlowSink sink) {
+        if (ctx.assumptions().implementations > 0) {
+            sink.linkEvidence = sink.linkEvidence == null ? ASSUMED : sink.linkEvidence + "+" + ASSUMED;
+            if (sink.source != null) {
+                double most = ctx.assumptions().choices > 0 ? 0.4 : 0.6;
+                sink.source = new SourceInfo(
+                        sink.source.file,
+                        sink.source.line,
+                        sink.source.derivedFrom,
+                        Math.min(sink.source.confidence, most));
+            }
+        }
         Set<String> seen = ctx.seenSinkKeys().computeIfAbsent(originalName, ignored -> new HashSet<>());
         if (seen.add(sinkIdentityKey(sink))) {
             path.sinks.add(sink);
@@ -866,6 +943,30 @@ public class DataFlowTracer {
         return "n" + next;
     }
 
+    /**
+     * Translates active caller names to callee names. If two values reach the same parameter, each is
+     * followed on its own.
+     */
+    private List<Map<String, String>> buildNextMappings(CallEdge edge, Map<String, String> currentToOriginal) {
+        if (edge.valueFlow == null) return List.of(buildNextMapping(edge, currentToOriginal));
+        List<Map<String, String>> mappings = new ArrayList<>();
+        currentToOriginal.forEach((name, original) -> {
+            Set<String> next = new LinkedHashSet<>();
+            // The entrypoint as a whole, and state, are there wherever code runs.
+            if ("*".equals(name) || name.contains("#")) next.add(name);
+            next.addAll(edge.valueFlow.getOrDefault(name, Set.of()));
+            for (String parameter : next) {
+                Map<String, String> free = mappings.stream()
+                        .filter(mapping -> original.equals(mapping.getOrDefault(parameter, original)))
+                        .findFirst()
+                        .orElse(null);
+                if (free == null) mappings.add(free = new LinkedHashMap<>());
+                free.put(parameter, original);
+            }
+        });
+        return mappings;
+    }
+
     /** Translates active caller names to callee names while retaining their original path keys. */
     private Map<String, String> buildNextMapping(CallEdge edge, Map<String, String> currentToOriginal) {
         Map<String, String> nextMapping = new LinkedHashMap<>();
@@ -916,15 +1017,25 @@ public class DataFlowTracer {
         while (!stack.isEmpty() && budget-- > 0) {
             MethodRef current = stack.pop();
             for (FieldAccess r : index.fieldAccess.reads(current)) {
-                fields.add(r.fieldBinding.fieldName());
+                fields.add(trackedName(r, index));
             }
             for (CallEdge edge : index.callAdj.edges(current)) {
-                if (!traversalPolicy.canTraverseInline(edge)) continue;
+                if (!continues(edge)) continue;
                 MethodRef next = new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable);
                 if (seen.add(next)) stack.push(next);
             }
         }
         return fields;
+    }
+
+    private static String trackedName(FieldAccess read, ModelIndex index) {
+        if (read.fieldBinding instanceof dev.dominikbreu.archlens.model.ids.FieldBinding.CrossComponent(var ref)) {
+            Component owner = index.components.get(ref.owner());
+            if (owner != null && "kotlin".equals(owner.language)) {
+                return ref.owner().serialize() + "#" + ref.fieldName();
+            }
+        }
+        return read.fieldBinding.fieldName();
     }
 
     /** Recognizes explicit messaging/event-bus calls and calls into configured sink component types. */

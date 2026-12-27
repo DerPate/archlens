@@ -105,6 +105,12 @@ public class CallEdge {
      */
     public Map<String, String> paramMapping = new LinkedHashMap<>();
     /**
+     * Every value of the caller that reaches the callee, by its name in the caller, with the callee's
+     * parameters that take it over. Values missing here do not reach the callee. {@code null} if the
+     * caller's language only offers {@link #paramMapping}.
+     */
+    public Map<String, Set<String>> valueFlow;
+    /**
      * Callee-parameter-name → resolved constant string value for arguments that are
      * string literals or resolvable static-final field reads at the call site.
      * Used by the data-flow tracer to substitute parameter-named topics in outbound sinks.
