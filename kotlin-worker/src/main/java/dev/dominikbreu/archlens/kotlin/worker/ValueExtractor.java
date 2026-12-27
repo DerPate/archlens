@@ -172,9 +172,8 @@ final class ValueExtractor {
     /** Makes parameters known to the code that runs with them. */
     void parameters(List<KtParameter> parameters, List<SymbolKey> in) {
         for (KtParameter parameter : parameters) {
-            Set<Value> value = parameter.getName() == null
-                    ? Set.of()
-                    : Set.of(Value.named(ValueKind.PARAMETER, parameter.getName()));
+            String name = DeclarationExtractor.parameterName(parameter);
+            Set<Value> value = name == null ? Set.of() : Set.of(Value.named(ValueKind.PARAMETER, name));
             bind(parameter, in, value);
             SymbolKey property = parameter.hasValOrVar() ? declared.key(parameter) : null;
             if (property != null) flow(in, value, Value.of(ValueKind.PROPERTY, property), parameter);
@@ -796,8 +795,18 @@ final class ValueExtractor {
     private PsiElement variable(KtNameReferenceExpression name) {
         if (name == null) return null;
         KaCallableMemberCall<?, ?> call = member(references.info(name));
+        if (call == null && "it".equals(name.getReferencedName())) return implicitParameter(name);
         if (call == null || !ReferenceExtractor.isLocal(call)) return null;
         return ReferenceExtractor.symbol(call) instanceof KaBackingFieldSymbol ? null : source(name);
+    }
+
+    /** Finds the lambda whose {@code it} is meant, if a missing library keeps the compiler from knowing. */
+    private static PsiElement implicitParameter(KtNameReferenceExpression it) {
+        KtFunctionLiteral lambda = PsiTreeUtil.getParentOfType(it, KtFunctionLiteral.class);
+        while (lambda != null && !lambda.getValueParameters().isEmpty()) {
+            lambda = PsiTreeUtil.getParentOfType(lambda, KtFunctionLiteral.class);
+        }
+        return lambda;
     }
 
     /** Names the property of the project a name stands for. */

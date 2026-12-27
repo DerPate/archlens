@@ -75,7 +75,7 @@ final class RunCoverage {
             String compiler = worker == null ? null : worker.compilerVersion();
             if (compiler != null) report.versions.put("kotlin-compiler", compiler);
             report.limitations.addAll(List.of(
-                    "Kotlin code yields components, main functions, dependencies, calls and data flow."
+                    "Kotlin code yields components, main functions, stream collectors, dependencies, calls and data flow."
                             + " Framework entrypoints and persistence are only found in Java.",
                     "The modules of one project are analyzed as if each could see all others."));
             if (report.classpathEntries == 0) {

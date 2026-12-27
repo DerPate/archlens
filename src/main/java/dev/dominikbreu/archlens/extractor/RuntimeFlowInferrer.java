@@ -100,6 +100,7 @@ public class RuntimeFlowInferrer {
                 null,
                 0,
                 maxDepth,
+                false,
                 index,
                 visitedMethods,
                 visitedComps,
@@ -115,6 +116,7 @@ public class RuntimeFlowInferrer {
             ComponentId fromCompId,
             int depth,
             int maxDepth,
+            boolean launched,
             ModelIndex index,
             Set<MethodRef> visitedMethods,
             Set<ComponentId> visitedComps,
@@ -154,12 +156,17 @@ public class RuntimeFlowInferrer {
         }
         for (CallEdge edge : index.callAdj.edges(at)) {
             if (!traversalPolicy.canTraverseInline(edge)) continue;
+            // What a coroutine calls is where its launch shows between components.
+            boolean alongside = edge.execution == CallEdge.Execution.LAUNCHED
+                    || launched && edge.toComponentId.equals(edge.fromComponentId);
+            boolean calledAlongside = alongside || launched;
             dfsCallGraph(
                     new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable),
-                    WorkflowTraversalPolicy.readableMethod(edge.toMethod),
+                    WorkflowTraversalPolicy.readableMethod(edge.toMethod) + (calledAlongside ? " (launched)" : ""),
                     nextFromCompId,
                     depth + 1,
                     maxDepth,
+                    alongside,
                     index,
                     visitedMethods,
                     visitedComps,

@@ -31,9 +31,12 @@ class GraphStore {
     /** Edge property telling how certain a target is; edges without it are certain. */
     static final String RESOLUTION = "resolution";
 
-    /** Matches edges whose target is only assumed. */
+    /** Label of the edges from code to functions that it hands to something else to run later. */
+    static final String REGISTERS = "REGISTERS";
+
+    /** Matches edges whose target is only assumed, or that only arrange for it to run at some time. */
     static GraphTraversal<Edge, Edge> uncertain() {
-        return __.<Edge>start().has(RESOLUTION, P.neq("resolved"));
+        return __.<Edge>start().or(__.has(RESOLUTION, P.neq("resolved")), __.hasLabel(REGISTERS));
     }
 
     Graph graph = TinkerGraph.open();

@@ -21,6 +21,32 @@ public class CallEdge {
     /** {@link #resolution} of a call that fits several targets. */
     public static final String AMBIGUOUS = "ambiguous";
 
+    /**
+     * When a called function runs, if it does not simply run in the caller's place. The order tells how
+     * far the function's execution is from the code that names it.
+     */
+    public enum Execution {
+        /** The caller waits for it and may be suspended meanwhile. */
+        SUSPENDING,
+        /** It runs on its own, in a coroutine or thread that the caller starts. */
+        LAUNCHED,
+        /** It runs for each value of a stream, whenever there is one. */
+        COLLECTED,
+        /** It runs if the caller's result is used, such as the code of a flow. */
+        DEFERRED,
+        /** Something else keeps it and may run it at any time or never. */
+        REGISTERED;
+
+        /**
+         * Tells whether calling makes the function run. Otherwise the caller only arranges for it.
+         *
+         * @return whether it runs because the caller does
+         */
+        public boolean runs() {
+            return this == SUSPENDING || this == LAUNCHED;
+        }
+    }
+
     /** Source-level control-flow context for the call site. */
     public enum ControlFlowKind {
         /** Call site not guarded by any branch. */
@@ -97,6 +123,8 @@ public class CallEdge {
      * from there to the method assumed to run, or {@code null}.
      */
     public String dispatch;
+    /** When the callee runs, or {@code null} if at once. Only known for Kotlin code. */
+    public Execution execution;
     /** True when polymorphic expansion was capped for this receiver. */
     public boolean receiverExpansionCapped;
     /**

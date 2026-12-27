@@ -73,11 +73,26 @@ public final class WorkflowTraversalPolicy {
      * Returns true when a call can be traversed as an in-process continuation.
      *
      * @param edge the call edge to classify
-     * @return true if {@code edge} is not an async boundary, not capped by receiver expansion, and
-     *     not ambiguous
+     * @return true if {@code edge} is not an async boundary, not capped by receiver expansion, not
+     *     ambiguous, and makes the callee run instead of only registering it
      */
     public boolean canTraverseInline(CallEdge edge) {
-        return edge != null && !isAsyncBoundary(edge) && !edge.receiverExpansionCapped && !edge.ambiguous;
+        return edge != null
+                && !isAsyncBoundary(edge)
+                && !edge.receiverExpansionCapped
+                && !edge.ambiguous
+                && !isRegistration(edge);
+    }
+
+    /**
+     * Returns true when code only arranges for a function to run later, such as a callback, the code of a
+     * flow or the collector of a stream. Nothing proves that it ever runs.
+     *
+     * @param edge the call edge to classify
+     * @return true if the callee does not run because the caller does
+     */
+    public boolean isRegistration(CallEdge edge) {
+        return edge != null && edge.execution != null && !edge.execution.runs();
     }
 
     /**

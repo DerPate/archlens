@@ -1,6 +1,7 @@
 package dev.dominikbreu.archlens.extractor;
 
 import dev.dominikbreu.archlens.extractor.frontend.CallableDeclaration;
+import dev.dominikbreu.archlens.extractor.frontend.CallableTrait;
 import dev.dominikbreu.archlens.extractor.frontend.Invocation;
 import dev.dominikbreu.archlens.extractor.frontend.Language;
 import dev.dominikbreu.archlens.extractor.frontend.ModuleFacts;
@@ -19,12 +20,15 @@ import dev.dominikbreu.archlens.extractor.sourcefacts.SourceLocation;
 import dev.dominikbreu.archlens.model.ArchitectureModel;
 import dev.dominikbreu.archlens.model.CallEdge;
 import dev.dominikbreu.archlens.model.Dependency;
+import dev.dominikbreu.archlens.model.Entrypoint;
+import dev.dominikbreu.archlens.model.EntrypointType;
 import dev.dominikbreu.archlens.model.ExternalTypeUse;
 import dev.dominikbreu.archlens.model.FieldAccess;
 import dev.dominikbreu.archlens.model.SourceInfo;
 import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import dev.dominikbreu.archlens.model.ids.DependencyId;
+import dev.dominikbreu.archlens.model.ids.EntrypointId;
 import dev.dominikbreu.archlens.model.ids.FieldAccessId;
 import dev.dominikbreu.archlens.model.ids.FieldBinding;
 import dev.dominikbreu.archlens.model.ids.FieldRef;
@@ -33,6 +37,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -78,7 +83,9 @@ final class KotlinLinker {
     /** Adds everything Kotlin code uses. */
     void link() {
         facts.stream().filter(module -> module.language() == Language.KOTLIN).forEach(this::link);
-        flows.direct().forEach(run -> run(run.getKey(), run.getValue()));
+        KotlinExecutions executions = new KotlinExecutions(flows);
+        executions.started().forEach(this::run);
+        executions.collectors().forEach(this::collector);
         flows.accesses().forEach(this::access);
         complete();
     }
@@ -208,6 +215,11 @@ final class KotlinLinker {
             edge.dispatch = "interface";
             interfaceMethods.putIfAbsent(callee, resolution.candidates().getFirst());
         }
+        if (resolution.status() == ResolutionStatus.RESOLVED
+                && resolution.candidates().getFirst().declaration() instanceof CallableDeclaration called
+                && called.traits().contains(CallableTrait.SUSPENDING)) {
+            edge.execution = CallEdge.Execution.SUSPENDING;
+        }
         if (used.kind() == SymbolKind.PROPERTY && kind == ReferenceKind.WRITE) {
             String value = resolution.candidates().getFirst().declaration() instanceof CallableDeclaration setter
                             && !setter.parameterNames().isEmpty()
@@ -218,22 +230,54 @@ final class KotlinLinker {
         return edge;
     }
 
-    /** Adds the call of a function value whose code is known. */
-    private void run(KotlinFlows.Site in, SymbolKey function) {
+    /** Adds what makes a function value run, or arranges for it. */
+    private void run(KotlinExecutions.Started started) {
+        KotlinFlows.Site in = started.in();
+        KotlinFlows.Site function = started.function();
         ComponentId from = component(in.module(), typeOf(in.key()));
-        ComponentId to = component(in.module(), typeOf(function));
-        List<Symbol> declared = registry.resolve(in.module(), function).candidates();
-        if (from == null || to == null || declared.isEmpty()) return;
-        CallEdge edge = call(
-                in.module(),
-                from,
-                to,
-                in.key(),
-                function,
-                ReferenceKind.CALL,
-                ResolutionStatus.RESOLVED,
-                declared.getFirst().declaration().location());
-        if (edge != null) flows.capture(in, function, edge.valueFlow);
+        ComponentId to = component(function.module(), typeOf(function.key()));
+        SourceLocation location = declaredIn(function);
+        Symbol declared = flows.declaration(function.module(), function.key());
+        CallableId callee = declared == null ? null : symbols.identity(declared);
+        MethodRef caller = from == null ? null : symbols.caller(in.module(), from, in.key());
+        if (caller == null || to == null || callee == null || callee.equals(caller.callable())) return;
+        CallEdge edge = edge(caller, to, function.key().name(), callee, CallEdge.RESOLVED, started.how());
+        if (edge.source == null) {
+            edge.receiverEvidence = "kotlin-analysis";
+            edge.receiverConfidence = 0.9;
+            edge.source = new SourceInfo(
+                    symbols.path(function.module(), location.file()), location.line(), "function-value", 0.9);
+            edge.callSiteLines.add(location.line());
+        }
+        started.flow()
+                .forEach((name, parameters) -> edge.valueFlow
+                        .computeIfAbsent(name, _ -> new LinkedHashSet<>())
+                        .addAll(parameters));
+    }
+
+    /** Adds the code that runs for each value of a stream as an entrypoint. */
+    private void collector(KotlinExecutions.Collector collector) {
+        KotlinFlows.Site function = collector.function();
+        ComponentId component = component(function.module(), typeOf(function.key()));
+        Symbol declared = flows.declaration(function.module(), function.key());
+        if (component == null || declared == null) return;
+        List<String> streams = collector.names().stream().sorted().toList();
+        Entrypoint entrypoint = new Entrypoint();
+        entrypoint.componentId = component;
+        entrypoint.type = EntrypointType.STREAM_COLLECTOR;
+        entrypoint.name = function.key().name();
+        entrypoint.path = streams.isEmpty() ? null : String.join(", ", streams);
+        entrypoint.id = new EntrypointId(
+                component, function.key().name(), "stream:" + (entrypoint.path == null ? "" : entrypoint.path));
+        entrypoint.callable = symbols.identity(declared);
+        entrypoint.parameters.addAll(KotlinExecutions.parameterNames(declared));
+        SourceLocation location = declared.declaration().location();
+        entrypoint.source = new SourceInfo(
+                symbols.path(function.module(), location.file()), location.line(), "kotlin-analysis", 0.9);
+        model.entrypoints.add(entrypoint);
+        collector
+                .streams()
+                .forEach(stream -> access(new KotlinFlows.Access(function, stream, null, location.line(), null)));
     }
 
     /** Adds the use of state that code changes. */
@@ -353,12 +397,23 @@ final class KotlinLinker {
 
     /** Returns the edge for calls of one method by another, adding it at the first. */
     private CallEdge edge(MethodRef from, ComponentId to, String method, CallableId callee, String resolution) {
+        return edge(from, to, method, callee, resolution, null);
+    }
+
+    private CallEdge edge(
+            MethodRef from,
+            ComponentId to,
+            String method,
+            CallableId callee,
+            String resolution,
+            CallEdge.Execution execution) {
         String id = "call:"
                 + (from.callable() == null
                         ? from.component().serialize() + "#" + from.method()
                         : from.callable().serialize())
                 + "->" + to.serialize() + "#" + (callee == null ? method : callee.serialize())
-                + (CallEdge.RESOLVED.equals(resolution) ? "" : "@" + resolution);
+                + (CallEdge.RESOLVED.equals(resolution) ? "" : "@" + resolution)
+                + (execution == null ? "" : "!" + execution);
         return calls.computeIfAbsent(id, _ -> {
             CallEdge edge = new CallEdge();
             edge.id = id;
@@ -372,6 +427,7 @@ final class KotlinLinker {
             edge.resolution = resolution;
             edge.ambiguous = !CallEdge.RESOLVED.equals(resolution);
             edge.valueFlow = new LinkedHashMap<>();
+            edge.execution = execution;
             model.callEdges.add(edge);
             return edge;
         });

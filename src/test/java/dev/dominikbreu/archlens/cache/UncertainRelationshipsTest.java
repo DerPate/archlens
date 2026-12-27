@@ -30,6 +30,9 @@ class UncertainRelationshipsTest {
     private static final GraphNodeId MAIL = GraphNodeId.of("app.Mail");
     private static final GraphNodeId GUESS = GraphNodeId.of("app.Guess");
 
+    private static final GraphNodeId JOB = GraphNodeId.of("app.Job");
+    private static final GraphNodeId CALLBACK = GraphNodeId.of("app.Callback");
+
     @TempDir
     Path cache;
 
@@ -43,7 +46,7 @@ class UncertainRelationshipsTest {
         app.id = AppId.of("shop");
         app.name = "shop";
         model.applications.add(app);
-        for (GraphNodeId id : List.of(SERVICE, PORT, MAIL, GUESS)) {
+        for (GraphNodeId id : List.of(SERVICE, PORT, MAIL, GUESS, JOB, CALLBACK)) {
             Component component = new Component();
             component.id = ComponentId.of(id.serialize());
             component.name = id.serialize();
@@ -60,6 +63,8 @@ class UncertainRelationshipsTest {
         model.entrypoints.add(main);
         model.callEdges.add(call("app.Service", "app.Port", CallEdge.RESOLVED, "interface"));
         model.callEdges.add(call("app.Port", "app.Mail", CallEdge.INFERRED, "implementation"));
+        model.callEdges.add(run("app.Service", "app.Job", CallEdge.Execution.LAUNCHED));
+        model.callEdges.add(run("app.Service", "app.Callback", CallEdge.Execution.REGISTERED));
         Dependency guess = new Dependency();
         guess.fromId = ComponentId.of("app.Service");
         guess.toId = ComponentId.of("app.Guess");
@@ -94,6 +99,30 @@ class UncertainRelationshipsTest {
         assertThat(graph.node(PORT).properties()).containsEntry("entrypointReachable", true);
         assertThat(graph.node(MAIL).properties()).containsEntry("entrypointReachable", false);
         assertThat(graph.node(GUESS).properties()).containsEntry("entrypointReachable", false);
+    }
+
+    @Test
+    void aRegistrationIsNoCallAndMakesNothingReachable() {
+        assertThat(graph.findEdges("CALLS", Map.of("execution", "launched"), 10))
+                .hasSize(1);
+        assertThat(graph.findEdges("REGISTERS", Map.of("execution", "registered"), 10))
+                .hasSize(1);
+        assertThat(graph.findEdges("CALLS", Map.of("execution", "registered"), 10))
+                .isEmpty();
+        assertThat(graph.findEdges("CALLS", Map.of("dispatch", "interface"), 10))
+                .allSatisfy(edge -> assertThat(edge.properties()).doesNotContainKey("execution"));
+        assertThat(graph.node(JOB).properties()).containsEntry("entrypointReachable", true);
+        assertThat(graph.node(CALLBACK).properties()).containsEntry("entrypointReachable", false);
+        assertThat(graph.paths(SERVICE, JOB, 5, 10)).hasSize(1);
+        assertThat(graph.paths(SERVICE, CALLBACK, 5, 10)).isEmpty();
+        assertThat(graph.paths(SERVICE, CALLBACK, 5, 10, true)).hasSize(1);
+        assertThat(graph.impactedBy(CALLBACK, 5, 10)).isEmpty();
+    }
+
+    private static CallEdge run(String from, String to, CallEdge.Execution execution) {
+        CallEdge edge = call(from, to, CallEdge.RESOLVED, null);
+        edge.execution = execution;
+        return edge;
     }
 
     @Test

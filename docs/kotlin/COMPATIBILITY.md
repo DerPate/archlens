@@ -30,7 +30,7 @@ Java entries describe the existing broad capability. M1 captures the exact behav
 | Framework entrypoints, persistence, messaging, transactions | Existing | Not planned before M13, which covers Compose and HiveMQ only |
 | Coverage reporting | Files implemented in M9, references not counted | Implemented in M9 |
 | Object and data flow | Existing, by name | Implemented in M11, by value |
-| Coroutine and Flow semantics | Outside Java language scope | M12 |
+| Coroutine and Flow semantics | Outside Java language scope | Implemented in M12 |
 | Compose and HiveMQ detectors | Share applicable rules when implemented | M13 |
 
 ## Outside the first release

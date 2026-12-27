@@ -51,6 +51,18 @@ class WorkflowTraversalPolicyTest {
     }
 
     @Test
+    void followsWhatRunsButNotWhatIsOnlyArrangedFor() {
+        for (CallEdge.Execution execution : CallEdge.Execution.values()) {
+            CallEdge edge = edge("direct");
+            edge.execution = execution;
+            boolean runs = execution == CallEdge.Execution.SUSPENDING || execution == CallEdge.Execution.LAUNCHED;
+            assertThat(policy.canTraverseInline(edge)).as("%s", execution).isEqualTo(runs);
+            assertThat(policy.isRegistration(edge)).as("%s", execution).isEqualTo(!runs);
+        }
+        assertThat(policy.isRegistration(edge("direct"))).isFalse();
+    }
+
+    @Test
     void doesNotTraverseCappedPolymorphicExpansionEdges() {
         CallEdge cappedEdge = new CallEdge();
         cappedEdge.callKind = "direct";

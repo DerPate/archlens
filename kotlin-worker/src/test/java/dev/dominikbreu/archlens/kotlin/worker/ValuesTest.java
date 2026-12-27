@@ -132,6 +132,9 @@ class ValuesTest {
                         later { repo.save(order) }
                     }
                 }
+                fun apart(repo: Repo, use: (Pair<String, Int>) -> Unit) {
+                    val each: (Pair<String, Int>) -> Unit = { (text, level) -> repo.log(text, level) }
+                }
                 """))
                 .containsExactly(
                         "later: block -> INVOKED",
@@ -145,7 +148,10 @@ class ValuesTest {
                         "run$lambda1$lambda1: result of Repo.save -> RETURN",
                         "run$lambda1: run$lambda1$lambda1() -> A.kt.later(block)",
                         "run$lambda1: result of A.kt.later -> RETURN",
-                        "run: run$lambda1() -> A.kt.later(block)");
+                        "run: run$lambda1() -> A.kt.later(block)",
+                        "apart$lambda1: (text, level) -> Repo.log(text)",
+                        "apart$lambda1: (text, level) -> Repo.log(level)",
+                        "apart$lambda1: result of Repo.log -> RETURN");
     }
 
     @Test

@@ -277,6 +277,10 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   it too. `paths` and `impacted_by` follow resolved edges only unless `includeInferred=true`.
   `dispatch=interface` is a call to an interface; `dispatch=implementation` (inferred) leads to its
   only implementation. Say so when an answer rests on inferred edges.
+  `execution=suspending|launched` on `CALLS` tells that a Kotlin callee runs suspended or on its own.
+  `REGISTERS` edges (`execution=registered|deferred|collected`) only hand a function on: never present them
+  as calls or claim that the function runs. Collectors of `StateFlow` and other kept streams are
+  `STREAM_COLLECTOR` entrypoints, linked to writers of the state by `WORKFLOW_LINK`.
 - Persistence topology is extracted from `persistence.xml`, `@PersistenceContext`, `@Resource`,
   `@DataSourceDefinition`, Spring datasource config, Java EE resource refs, and project-local
   WildFly descriptors. Query `PersistenceUnit` and `DataSource` nodes plus

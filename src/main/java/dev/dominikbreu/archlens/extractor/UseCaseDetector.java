@@ -126,7 +126,8 @@ public class UseCaseDetector {
         if (targetVisible && currentVisibleSource != null) {
             walk.chain()
                     .add(currentVisibleSource + "." + WorkflowTraversalPolicy.readableMethod(edge.fromMethod) + " → "
-                            + toName + "." + WorkflowTraversalPolicy.readableMethod(edge.toMethod));
+                            + toName + "." + WorkflowTraversalPolicy.readableMethod(edge.toMethod)
+                            + (edge.execution == CallEdge.Execution.LAUNCHED ? " (launched)" : ""));
         }
         collectCallChain(
                 walk,
@@ -175,6 +176,7 @@ public class UseCaseDetector {
             case MESSAGING_PRODUCER -> "Publish " + camelToTitle(ep.channelName != null ? ep.channelName : ep.name);
             case SCHEDULER -> "Scheduled: " + camelToTitle(ep.name);
             case CDI_EVENT_OBSERVER -> "On Event: " + (ep.path != null ? ep.path : ep.name);
+            case STREAM_COLLECTOR -> "Collect " + camelToTitle(ep.path != null ? ep.path : ep.name);
             case JMS_CONSUMER -> "Consume " + camelToTitle(ep.name);
             default -> ep.name != null ? camelToTitle(ep.name) : ep.id.serialize();
         };
@@ -248,6 +250,7 @@ public class UseCaseDetector {
             ce.callKind = strFromEdgeProp(ge, "callKind");
             ce.ambiguous = Boolean.TRUE.equals(ge.properties().get("ambiguous"));
             ce.receiverExpansionCapped = Boolean.TRUE.equals(ge.properties().get("receiverExpansionCapped"));
+            if ("launched".equals(strFromEdgeProp(ge, "execution"))) ce.execution = CallEdge.Execution.LAUNCHED;
             edges.add(ce);
         }
         return CallAdjacency.build(edges);

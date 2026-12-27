@@ -192,7 +192,7 @@ Arguments:
 - `appId` string, optional. Partial app ID filter.
 - `type` string, optional. One of `REST_ENDPOINT`, `JMS_CONSUMER`, `MESSAGING_CONSUMER`,
   `MESSAGING_PRODUCER`, `CDI_EVENT_OBSERVER`, `SCHEDULER`, `EJB_BUSINESS_METHOD`,
-  `RMI_ENDPOINT`, `MAIN_METHOD`, `EVENT_BUS_CONSUMER`, `WEBSOCKET_ENDPOINT`,
+  `RMI_ENDPOINT`, `MAIN_METHOD`, `STREAM_COLLECTOR`, `EVENT_BUS_CONSUMER`, `WEBSOCKET_ENDPOINT`,
   `SSE_ENDPOINT`, `GRPC_METHOD`, `UNKNOWN`.
 - `httpMethod` string, optional. Filter REST endpoints by HTTP verb: `GET`, `POST`, `PUT`,
   `DELETE`, `PATCH`, `HEAD`, or `OPTIONS`. Case-insensitive.
@@ -661,6 +661,12 @@ and `GRPC_METHOD` (classes annotated `@GrpcService`, implementing `BindableServi
 extending a generated `*Grpc.*ImplBase` stub — every public non-`bindService` method
 becomes a `GRPC_METHOD` entrypoint).
 
+**Kotlin coroutines and streams:** values are followed into code that a call starts (`launch`, `async`),
+waits for (`withContext`) or collects from a cold flow built in the workspace, including what it emits.
+They are not followed into code that is only registered. The collector of a stream kept in a property, such as
+a `StateFlow`, or of a flow of unknown origin is a `STREAM_COLLECTOR` entrypoint with the stream's name as
+`path`. Setting the state ends the path in a `store` sink, which `WORKFLOW_LINK` connects with the collector.
+
 **Cross-entrypoint linkage (`linkedPathIds` / `WORKFLOW_LINK`):** every `store` sink carries a
 `linkedPathIds` list pointing to the IDs of downstream `DataFlowPath`s whose entrypoint
 transitively reads the same `(fieldOwnerComponentId, fieldName)`. This makes the
@@ -909,7 +915,8 @@ Arguments:
 - `direction` string, optional. One of `in`, `out`, or `both` for `neighborhood`.
 - `maxDepth` integer, optional. Traversal depth for `paths` or `impacted_by`.
 - `includeInferred` boolean, optional, default `false`. `paths` and `impacted_by` follow confirmed
-  relationships only. With `true` they also follow edges whose `resolution` is not `resolved`.
+  relationships only. With `true` they also follow edges whose `resolution` is not `resolved`
+  and `REGISTERS` edges.
 - `limit` integer, optional, at most 50000. Maximum returned rows. For `find_nodes`, omitting
   `limit` returns all matching nodes; every other action defaults to 256. When a limit cuts the
   result, the text ends with a `Truncated:` line and `structuredContent` has `truncated: true`.
@@ -1072,7 +1079,7 @@ Edge labels:
   Properties include `fromMethod`, `toMethod`, `callKind`, `receiverEvidence`,
   `receiverLocalName`, `receiverConfidence`, `receiverExpansionCapped`,
   `paramMapping`, `resolvedLiteralArgs`, `syntheticParamMappings`, `assignedToVar`,
-  `returnsTracked`, `killedTrackedNames`, `resolution` and `dispatch`.
+  `returnsTracked`, `killedTrackedNames`, `resolution`, `dispatch` and `execution`.
   `resolution` is `resolved` if the target is known, `inferred` if it is an assumption and `ambiguous`
   if several overloads fit. The latter two carry `ambiguous=true`. Workflow, runtime-flow and
   data-flow analysis never follow them; `paths` and `impacted_by` do with `includeInferred`.
@@ -1082,7 +1089,10 @@ Edge labels:
   Data-flow analysis is the exception to the rule above and follows these edges.
   Technical method names are `<init>` for constructors and initializers, `<get-x>` and `<set-x>` for
   code that runs when a Kotlin property is used, and `name$lambda1` for a lambda that is kept for
-  later. Nothing calls such a lambda, because passing it on does not run it.
+  later. Passing it on does not run it; see `execution`.
+  `execution` is only present if a Kotlin callee does not simply run in the caller's place:
+  `suspending` (the caller waits and may be suspended) or `launched` (it runs on its own, for example in
+  `scope.launch`). A direct call and a launched one between the same methods are two edges.
   `fromCallable` and `toCallable` identify the exact methods, for example
   `shop|com.example.Pricing#price(java.lang.String)`: module, owner, name and erased
   parameter types. Filter by them to tell overloads apart, or by `toMethod` to find all
@@ -1096,6 +1106,11 @@ Edge labels:
   `accessor-name-fallback` evidence records unresolved accessor chains that only
   matched by project method name; these edges carry `ambiguous=true`, are
   queryable for review, and are not followed by default workflow traversal.
+- `REGISTERS` — Component → Component. Kotlin code hands a function to something that may run it later
+  or never. Same properties as `CALLS`; `execution` is `registered` (kept by a library, by code outside the
+  workspace or in a property), `deferred` (runs if the result is used, such as `flow { }` or `lazy`) or
+  `collected` (runs for each value of a stream). It is not a call: no workflow, runtime flow, use case, data
+  flow or reachability follows it, and `paths` and `impacted_by` only do with `includeInferred`.
 - `WRITES_STATE` — Component → Component declaring the shared-state field
 - `READS_STATE` — Component → Component declaring the shared-state field
 - `STATE_HANDOFF` — writer Component → reader Component when a write and read touch

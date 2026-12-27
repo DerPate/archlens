@@ -152,7 +152,9 @@ public class DataFlowTracer {
 
         for (DataFlowPath path : pathsByOriginal.values()) {
             boolean hasSinks = !path.sinks.isEmpty();
-            boolean isConsumerWithSteps = ep.type == EntrypointType.MESSAGING_CONSUMER && !path.steps.isEmpty();
+            boolean isConsumer =
+                    ep.type == EntrypointType.MESSAGING_CONSUMER || ep.type == EntrypointType.STREAM_COLLECTOR;
+            boolean isConsumerWithSteps = isConsumer && !path.steps.isEmpty();
             if (hasSinks || isConsumerWithSteps) result.add(path);
         }
     }

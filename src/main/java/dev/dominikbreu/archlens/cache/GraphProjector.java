@@ -625,7 +625,8 @@ class GraphProjector {
     }
 
     /**
-     * Projects the extracted call graph as {@code CALLS} edges between components, carrying
+     * Projects the extracted call graph as {@code CALLS} edges between components, or as {@code REGISTERS}
+     * edges where the caller only arranges for the callee to run later, carrying
      * call-site evidence (methods, receiver confidence, parameter/argument mappings) as edge
      * properties.
      */
@@ -654,6 +655,9 @@ class GraphProjector {
             props.put("ambiguous", callEdge.ambiguous);
             props.put(GraphStore.RESOLUTION, callEdge.resolution);
             if (callEdge.dispatch != null) props.put("dispatch", callEdge.dispatch);
+            if (callEdge.execution != null) {
+                props.put("execution", callEdge.execution.name().toLowerCase(Locale.ROOT));
+            }
             props.put("receiverExpansionCapped", callEdge.receiverExpansionCapped);
             props.put("paramMapping", formatMapping(callEdge.paramMapping, "->"));
             props.put("resolvedLiteralArgs", formatMapping(callEdge.resolvedLiteralArgs, "="));
@@ -667,7 +671,11 @@ class GraphProjector {
                 props.put(DERIVED_FROM, Objects.toString(callEdge.source.derivedFrom, ""));
                 props.put(CONFIDENCE, callEdge.source.confidence);
             }
-            addEdge(callEdge.fromComponentId.serialize(), callEdge.toComponentId.serialize(), "CALLS", props);
+            addEdge(
+                    callEdge.fromComponentId.serialize(),
+                    callEdge.toComponentId.serialize(),
+                    registers(callEdge) ? GraphStore.REGISTERS : "CALLS",
+                    props);
         }
     }
 
@@ -1156,12 +1164,16 @@ class GraphProjector {
         }
     }
 
+    private static boolean registers(CallEdge edge) {
+        return edge.execution != null && !edge.execution.runs();
+    }
+
     /** Collects the components that call a specific method on a target component, based on the extracted call graph. */
     private Set<dev.dominikbreu.archlens.model.ids.ComponentId> collectCallers(
             ArchitectureModel sourceModel, MethodRef target) {
         Set<dev.dominikbreu.archlens.model.ids.ComponentId> callers = new HashSet<>();
         for (CallEdge e : sourceModel.callEdges) {
-            if (e.fromComponentId == null || e.toComponentId == null || e.toMethod == null) {
+            if (e.fromComponentId == null || e.toComponentId == null || e.toMethod == null || registers(e)) {
                 continue;
             }
             if (target.component().equals(e.toComponentId)
@@ -1374,6 +1386,7 @@ class GraphProjector {
             case EJB_BUSINESS_METHOD -> "ejb";
             case RMI_ENDPOINT -> "rmi";
             case MAIN_METHOD -> "main";
+            case STREAM_COLLECTOR -> "stream";
             case EVENT_BUS_CONSUMER -> "event-bus";
             case WEBSOCKET_ENDPOINT -> "websocket";
             case SSE_ENDPOINT -> "sse";

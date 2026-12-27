@@ -48,6 +48,8 @@ import org.jetbrains.kotlin.psi.KtClassInitializer;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtConstructor;
 import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtDestructuringDeclaration;
+import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry;
 import org.jetbrains.kotlin.psi.KtEnumEntry;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtFunctionLiteral;
@@ -555,8 +557,21 @@ final class DeclarationExtractor {
         symbol.getContextParameters()
                 .forEach(parameter -> parameters.add(parameter.getName().asString()));
         symbol.getValueParameters()
-                .forEach(parameter -> parameters.add(parameter.getName().asString()));
+                .forEach(parameter -> parameters.add(
+                        parameter.getPsi() instanceof KtParameter source && parameterName(source) != null
+                                ? parameterName(source)
+                                : parameter.getName().asString()));
         return parameters;
+    }
+
+    /** Names a parameter. One that is taken apart is known by its parts, such as {@code (key, value)}. */
+    static String parameterName(KtParameter parameter) {
+        KtDestructuringDeclaration several = parameter.getDestructuringDeclaration();
+        return several == null
+                ? parameter.getName()
+                : several.getEntries().stream()
+                        .map(KtDestructuringDeclarationEntry::getName)
+                        .collect(Collectors.joining(", ", "(", ")"));
     }
 
     /**

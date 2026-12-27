@@ -22,6 +22,8 @@ public enum EntrypointType {
     RMI_ENDPOINT,
     /** Plain Java main(String[]) application entry point. */
     MAIN_METHOD,
+    /** Code that runs for each value of a stream the application keeps, such as a Kotlin {@code StateFlow}. */
+    STREAM_COLLECTOR,
     /** Vert.x EventBus consumer registered via {@code eventBus.consumer(addr, handler)}. */
     EVENT_BUS_CONSUMER,
     /** WebSocket server endpoint ({@code @ServerEndpoint} + {@code @OnMessage}). */

@@ -25,3 +25,16 @@ Represent referenced external types separately from workspace components. Includ
 Assign deterministic identities and source locations to lambdas and anonymous functions. Preserve their enclosing callable and registration context. A HiveMQ `publishes` registration must not by itself imply an immediate call to `listener.onMessage`.
 
 Distinguish synchronous invocation, coroutine launch, suspension, callback registration and execution, stream emission and collection, and event publication and consumption. Only emit execution relationships supported by evidence. Test that a direct `repository.save` call remains distinguishable from the same call inside `scope.launch`.
+
+Since M12 an edge leads from the code that passes a function on to that function:
+
+| Execution | Edge | When the function runs | Examples |
+| --- | --- | --- | --- |
+| absent | `CALLS` | Before the call returns | `forEach`, `runBlocking`, `StateFlow.update` |
+| `suspending` | `CALLS` | Before the call returns, possibly after a suspension | Suspend functions, `withContext`, the code of a cold flow for its collector |
+| `launched` | `CALLS` | On its own, started by the call | `launch`, `async`, `thread`, `launchIn` on a cold flow |
+| `collected` | `REGISTERS` | For each value, whenever one arrives | `collect` on a `StateFlow` or a flow of unknown origin |
+| `deferred` | `REGISTERS` | If the result is used | `flow { }`, `map` on a flow, `lazy` |
+| `registered` | `REGISTERS` | Unknown | Callbacks of other libraries, functions kept in a property |
+
+Functions of the workspace count as what they do with their parameter, across any number of steps. `KotlinLibraries` lists what libraries do. Anything it does not know is `registered`, so a missing entry hides an execution but never invents one. Names decide if a library is missing from the classpath, together with the import.

@@ -36,7 +36,7 @@ import java.util.Set;
  */
 final class KotlinFlows {
     /** Follows a parameter's name if what counts is the result of calling it. */
-    private static final String CALLED = "()";
+    static final String CALLED = "()";
     /** Results settle after as many rounds as the longest chain of returns; more hardly adds anything. */
     private static final int MOST_ROUNDS = 12;
 
@@ -78,11 +78,16 @@ final class KotlinFlows {
     private static final List<String> STATE_LIBRARIES =
             List.of("java.util.", "kotlin.collections", "kotlinx.coroutines", "androidx.compose.runtime");
 
+    private static final Body NOTHING = new Body();
+
     private final SymbolRegistry registry;
     private final Map<Site, Body> bodies = new LinkedHashMap<>();
     private final Map<Site, Set<String>> returns = new HashMap<>();
     /** What a property's name stands for: itself if it is changed, and state it is only a view of. */
     private final Map<Site, Set<String>> state = new HashMap<>();
+
+    /** What properties start with, by the code that sets it. */
+    private final Map<Site, Map<Site, Set<Value>>> initial = new LinkedHashMap<>();
 
     private final Map<String, Site> stateByName = new HashMap<>();
     private final List<Access> accesses = new ArrayList<>();
@@ -95,9 +100,11 @@ final class KotlinFlows {
     private record Named(String module, SymbolKey key) {}
 
     /** What is known about the code of a function. */
-    private static final class Body {
+    static final class Body {
         final Map<Integer, Invocation> calls = new HashMap<>();
         final Map<Value, Set<Value>> sources = new LinkedHashMap<>();
+        /** Where each value goes. */
+        final Map<Value, Set<Value>> targets = new LinkedHashMap<>();
         /** Arguments and receiver of each call. */
         final Map<Integer, Set<Value>> given = new HashMap<>();
     }
@@ -126,13 +133,18 @@ final class KotlinFlows {
                 .toList();
         for (ModuleFacts facts : kotlin) {
             for (Invocation call : facts.invocations()) {
-                body(new Site(facts.module(), call.in())).calls.put(call.call(), call);
+                bodies.computeIfAbsent(new Site(facts.module(), call.in()), _ -> new Body())
+                        .calls
+                        .put(call.call(), call);
             }
             for (ValueFlow flow : facts.flows()) {
-                Body body = body(new Site(facts.module(), flow.in()));
+                Body body = bodies.computeIfAbsent(new Site(facts.module(), flow.in()), _ -> new Body());
                 body.sources
                         .computeIfAbsent(flow.to(), _ -> new LinkedHashSet<>())
                         .add(flow.from());
+                body.targets
+                        .computeIfAbsent(flow.from(), _ -> new LinkedHashSet<>())
+                        .add(flow.to());
                 if (flow.to().kind() == ValueKind.ARGUMENT || flow.to().kind() == ValueKind.RECEIVER) {
                     body.given
                             .computeIfAbsent(flow.to().call(), _ -> new LinkedHashSet<>())
@@ -149,8 +161,14 @@ final class KotlinFlows {
         reads(kotlin, changes);
     }
 
-    private Body body(Site site) {
-        return bodies.computeIfAbsent(site, _ -> new Body());
+    /** Returns what is known about the code of each function. */
+    Map<Site, Body> bodies() {
+        return bodies;
+    }
+
+    /** Returns what is known about a function, which may be nothing. */
+    Body body(Site site) {
+        return bodies.getOrDefault(site, NOTHING);
     }
 
     /** Lists the uses of state. */
@@ -282,19 +300,19 @@ final class KotlinFlows {
 
     /** Finds what functions return and which properties are views of state, each depending on the other. */
     private void settle() {
-        Map<Site, List<Map.Entry<Site, Set<Value>>>> initial = new LinkedHashMap<>();
         bodies.forEach((site, body) -> body.sources.forEach((to, from) -> {
             if (to.kind() == ValueKind.PROPERTY && constructs(site.key())) {
-                initial.computeIfAbsent(site(site.module(), to.symbol()), _ -> new ArrayList<>())
-                        .add(Map.entry(site, from));
+                initial.computeIfAbsent(site(site.module(), to.symbol()), _ -> new LinkedHashMap<>())
+                        .computeIfAbsent(site, _ -> new LinkedHashSet<>())
+                        .addAll(from);
             }
         }));
         boolean changed = true;
         for (int round = 0; changed && round < MOST_ROUNDS; round++) {
             changed = false;
             for (var entry : bodies.entrySet()) {
-                Set<Value> returned = entry.getValue().sources.get(Value.of(ValueKind.RETURN, 0));
-                if (returned == null) continue;
+                Set<Value> returned = returned(entry.getValue());
+                if (returned.isEmpty()) continue;
                 Set<String> names = new LinkedHashSet<>();
                 returned.forEach(value -> names.addAll(names(entry.getKey(), value)));
                 changed |= returns.computeIfAbsent(entry.getKey(), _ -> new LinkedHashSet<>())
@@ -304,10 +322,24 @@ final class KotlinFlows {
             }
             for (var entry : initial.entrySet()) {
                 Set<String> names = new LinkedHashSet<>();
-                entry.getValue().forEach(at -> at.getValue().forEach(value -> names.addAll(names(at.getKey(), value))));
+                entry.getValue().forEach((at, values) -> values.forEach(value -> names.addAll(names(at, value))));
                 changed |= view(entry.getKey(), names);
             }
         }
+    }
+
+    /** Lists what a function returns. The code of a flow hands on what it emits instead. */
+    private static Set<Value> returned(Body body) {
+        Set<Value> returned = new LinkedHashSet<>(body.sources.getOrDefault(Value.of(ValueKind.RETURN, 0), Set.of()));
+        body.sources.forEach((to, from) -> {
+            Invocation call = to.kind() == ValueKind.ARGUMENT ? body.calls.get(to.call()) : null;
+            if (call == null || !KotlinLibraries.emits(call)) return;
+            // Something kept elsewhere has collectors of its own.
+            boolean kept = body.sources.getOrDefault(Value.of(ValueKind.RECEIVER, to.call()), Set.of()).stream()
+                    .anyMatch(value -> value.kind() == ValueKind.PROPERTY);
+            if (!kept) returned.addAll(from);
+        });
+        return returned;
     }
 
     private boolean view(Site property, Set<String> names) {
@@ -329,6 +361,11 @@ final class KotlinFlows {
                                 accessor.key().receiver(),
                                 List.of()))
                 : null;
+    }
+
+    /** Returns what a property starts with, by the code that sets it. */
+    Map<Site, Set<Value>> initial(Site property) {
+        return initial.getOrDefault(property, Map.of());
     }
 
     /** Names what a value consists of within a function. */
@@ -391,7 +428,7 @@ final class KotlinFlows {
     /** Names what a function written here returns, as far as it took that over from here. */
     private Set<String> result(Site in, SymbolKey function, Set<Integer> open) {
         Set<String> names = new LinkedHashSet<>();
-        for (String name : returns.getOrDefault(new Site(in.module(), function), Set.of())) {
+        for (String name : returns.getOrDefault(site(in.module(), function), Set.of())) {
             if (name.contains("#")) {
                 names.add(name);
             } else {
@@ -422,14 +459,16 @@ final class KotlinFlows {
                 || !("kotlin.Unit".equals(declared.returnType()) || "kotlin.Boolean".equals(declared.returnType()));
     }
 
-    private Symbol declaration(String module, SymbolKey key) {
+    /** Finds the only declaration of a name, or {@code null}. */
+    Symbol declaration(String module, SymbolKey key) {
         Resolution resolution = registry.resolve(module, key);
         return resolution.status() == ResolutionStatus.RESOLVED
                 ? resolution.candidates().getFirst()
                 : null;
     }
 
-    private Site site(String module, SymbolKey key) {
+    /** Finds where a name is declared, as far as known. */
+    Site site(String module, SymbolKey key) {
         return sites.computeIfAbsent(new Named(module, key), _ -> {
             Symbol declared = declaration(module, key);
             return declared == null ? new Site(module, key) : new Site(declared.module(), declared.key());
@@ -479,17 +518,5 @@ final class KotlinFlows {
                 }
             }
         }
-    }
-
-    /** Lists the functions that run whenever a piece of code does, because it calls them directly. */
-    List<Map.Entry<Site, SymbolKey>> direct() {
-        List<Map.Entry<Site, SymbolKey>> direct = new ArrayList<>();
-        bodies.forEach((site, body) -> body.sources.forEach((to, from) -> {
-            if (to.kind() != ValueKind.INVOKED) return;
-            from.stream()
-                    .filter(value -> value.kind() == ValueKind.FUNCTION)
-                    .forEach(value -> direct.add(Map.entry(site, value.symbol())));
-        }));
-        return direct;
     }
 }
