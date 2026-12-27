@@ -1,5 +1,6 @@
 package dev.dominikbreu.archlens.kotlin.worker;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,21 +29,38 @@ final class TypeNames {
 
     private final KaSession session;
     private final Map<String, String> imports = new HashMap<>();
+    /** Packages imported as a whole. */
+    private final List<String> packages = new ArrayList<>();
 
     TypeNames(KaSession session, KtFile file) {
         this.session = session;
         for (KtImportDirective directive : file.getImportDirectives()) {
             FqName imported = directive.getImportedFqName();
-            if (directive.isAllUnder() || imported == null) continue;
+            if (imported == null) continue;
+            if (directive.isAllUnder()) {
+                packages.add(imported.asString());
+                continue;
+            }
             String name = imported.asString();
             String alias = directive.getAliasName();
             imports.put(alias != null ? alias : name.substring(name.lastIndexOf('.') + 1), name);
         }
     }
 
-    /** Returns the full name an import gives a simple name, or {@code null}. */
+    /**
+     * Returns the full name an import gives a name that the compiler could not resolve.
+     *
+     * @param name simple name
+     * @return the full name, or {@code null}; for an import of a whole package only if that is known to have it
+     */
     String imported(String name) {
-        return imports.get(name);
+        String written = imports.get(name);
+        return written != null ? written : KnownNames.find(name, packages);
+    }
+
+    /** Tells whether an import spells a name out. */
+    boolean isWritten(String name) {
+        return imports.containsKey(name);
     }
 
     /** Names a type that may be unknown. */
@@ -149,6 +167,7 @@ final class TypeNames {
             named = outer;
         }
         String first = named.getReferencedName();
-        return imports.getOrDefault(first, first) + nested;
+        String full = imported(first);
+        return (full == null ? first : full) + nested;
     }
 }

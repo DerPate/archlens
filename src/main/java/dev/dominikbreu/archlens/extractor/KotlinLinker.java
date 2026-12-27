@@ -75,13 +75,14 @@ final class KotlinLinker {
      * @param model model with all components
      * @param symbols declarations of the workspace
      * @param facts facts of all modules and languages
+     * @param run ends the work if it was cancelled
      */
-    KotlinLinker(ArchitectureModel model, WorkspaceSymbols symbols, Collection<ModuleFacts> facts) {
+    KotlinLinker(ArchitectureModel model, WorkspaceSymbols symbols, Collection<ModuleFacts> facts, IndexRun run) {
         this.model = model;
         this.symbols = symbols;
         this.registry = symbols.registry();
         this.facts = facts;
-        this.flows = new KotlinFlows(facts, symbols);
+        this.flows = new KotlinFlows(facts, symbols, run);
         model.components.forEach(component -> components.add(component.id));
         model.dependencies.forEach(dependency -> dependencies.put(dependency.id, dependency));
     }
@@ -122,6 +123,7 @@ final class KotlinLinker {
             }
         }
         for (Invocation invocation : facts.invocations()) {
+            flows.check();
             if (invocation.library()) continue;
             ComponentId from = component(facts.module(), typeOf(invocation.in()));
             ComponentId to = component(facts.module(), typeOf(invocation.callee()));

@@ -10,13 +10,24 @@ import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Turns records into bytes and back. It supports what the frontend contract is made of: records, enums,
- * strings, {@code int}, {@code boolean} and lists of these. Records, enums and strings may be null.
+ * strings, {@code int}, {@code boolean} and lists of these. Records, enums and strings may be null. A text
+ * that occurs again is replaced by its number, as facts repeat the same names over and over.
  */
 public final class RecordCodec {
+
+    /**
+     * What is being read.
+     *
+     * @param bytes remaining bytes
+     * @param texts texts read so far, by number
+     */
+    private record Input(ByteBuffer bytes, List<String> texts) {}
 
     private RecordCodec() {}
 
@@ -29,7 +40,7 @@ public final class RecordCodec {
     public static byte[] encode(Record value) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try {
-            write(value.getClass(), value, new DataOutputStream(bytes));
+            write(value.getClass(), value, new DataOutputStream(bytes), new HashMap<>());
         } catch (IOException impossible) {
             throw new IllegalStateException(impossible);
         }
@@ -46,20 +57,21 @@ public final class RecordCodec {
      * @throws ProtocolException if the bytes do not describe exactly one such record
      */
     public static <T extends Record> T decode(Class<T> type, byte[] bytes) throws ProtocolException {
-        ByteBuffer input = ByteBuffer.wrap(bytes);
+        Input input = new Input(ByteBuffer.wrap(bytes), new ArrayList<>());
         Object value;
         try {
             value = read(type, input);
         } catch (BufferUnderflowException _) {
             throw new ProtocolException("A " + type.getSimpleName() + " ends early");
         }
-        if (value == null || input.hasRemaining()) {
+        if (value == null || input.bytes().hasRemaining()) {
             throw new ProtocolException("The bytes are not one " + type.getSimpleName());
         }
         return type.cast(value);
     }
 
-    private static void write(Type type, Object value, DataOutputStream output) throws IOException {
+    private static void write(Type type, Object value, DataOutputStream output, Map<String, Integer> texts)
+            throws IOException {
         if (type == int.class) {
             output.writeInt((Integer) value);
         } else if (type == boolean.class) {
@@ -67,16 +79,20 @@ public final class RecordCodec {
         } else if (type instanceof ParameterizedType list && list.getRawType() == List.class) {
             List<?> elements = (List<?>) value;
             output.writeInt(elements.size());
-            for (Object element : elements) write(list.getActualTypeArguments()[0], element, output);
+            for (Object element : elements) write(list.getActualTypeArguments()[0], element, output, texts);
         } else {
             output.writeBoolean(value != null);
-            if (value != null) writePresent(type, value, output);
+            if (value != null) writePresent(type, value, output, texts);
         }
     }
 
-    private static void writePresent(Type type, Object value, DataOutputStream output) throws IOException {
+    private static void writePresent(Type type, Object value, DataOutputStream output, Map<String, Integer> texts)
+            throws IOException {
         switch (value) {
             case String text -> {
+                Integer known = texts.putIfAbsent(text, texts.size());
+                output.writeInt(known == null ? texts.size() - 1 : known);
+                if (known != null) return;
                 byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
                 output.writeInt(bytes.length);
                 output.write(bytes);
@@ -84,15 +100,15 @@ public final class RecordCodec {
             case Enum<?> constant -> output.writeInt(constant.ordinal());
             case Record item -> {
                 for (RecordComponent component : item.getClass().getRecordComponents()) {
-                    write(component.getGenericType(), get(component, item), output);
+                    write(component.getGenericType(), get(component, item), output, texts);
                 }
             }
             default -> throw new IllegalArgumentException("Unsupported type: " + type);
         }
     }
 
-    private static Object read(Type type, ByteBuffer input) throws ProtocolException {
-        if (type == int.class) return input.getInt();
+    private static Object read(Type type, Input input) throws ProtocolException {
+        if (type == int.class) return input.bytes().getInt();
         if (type == boolean.class) return flag(input);
         if (type instanceof ParameterizedType list && list.getRawType() == List.class) {
             // Every element takes at least one byte, so a false count cannot reserve much memory.
@@ -104,12 +120,17 @@ public final class RecordCodec {
         if (!(type instanceof Class<?> target)) throw new IllegalArgumentException("Unsupported type: " + type);
         if (!flag(input)) return null;
         if (target == String.class) {
-            byte[] bytes = new byte[size(input)];
-            input.get(bytes);
-            return new String(bytes, StandardCharsets.UTF_8);
+            int number = input.bytes().getInt();
+            if (number < 0 || number > input.texts().size()) throw new ProtocolException("Unknown text " + number);
+            if (number == input.texts().size()) {
+                byte[] text = new byte[size(input)];
+                input.bytes().get(text);
+                input.texts().add(new String(text, StandardCharsets.UTF_8));
+            }
+            return input.texts().get(number);
         }
         if (target.isEnum()) {
-            int ordinal = input.getInt();
+            int ordinal = input.bytes().getInt();
             Object[] constants = target.getEnumConstants();
             if (ordinal < 0 || ordinal >= constants.length) {
                 throw new ProtocolException("Unknown " + target.getSimpleName() + " " + ordinal);
@@ -119,7 +140,7 @@ public final class RecordCodec {
         return readRecord(target, input);
     }
 
-    private static Object readRecord(Class<?> type, ByteBuffer input) throws ProtocolException {
+    private static Object readRecord(Class<?> type, Input input) throws ProtocolException {
         RecordComponent[] components = type.getRecordComponents();
         if (components == null) throw new IllegalArgumentException("Unsupported type: " + type);
         Class<?>[] types = new Class<?>[components.length];
@@ -136,15 +157,15 @@ public final class RecordCodec {
         }
     }
 
-    private static boolean flag(ByteBuffer input) throws ProtocolException {
-        byte value = input.get();
+    private static boolean flag(Input input) throws ProtocolException {
+        byte value = input.bytes().get();
         if (value != 0 && value != 1) throw new ProtocolException("Invalid flag " + value);
         return value == 1;
     }
 
-    private static int size(ByteBuffer input) throws ProtocolException {
-        int size = input.getInt();
-        if (size < 0 || size > input.remaining()) throw new ProtocolException("Invalid size " + size);
+    private static int size(Input input) throws ProtocolException {
+        int size = input.bytes().getInt();
+        if (size < 0 || size > input.bytes().remaining()) throw new ProtocolException("Invalid size " + size);
         return size;
     }
 

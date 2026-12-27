@@ -86,7 +86,9 @@ public final class WorkerMain {
             try {
                 Job job = RecordCodec.decode(Job.class, body);
                 for (ModuleFacts facts : runtime.extract(job.modules(), () -> cancelled >= id)) {
-                    channel.write(new Frame(Frame.Type.FACTS, id, RecordCodec.encode(facts)));
+                    for (ModuleFacts part : facts.split()) {
+                        channel.write(new Frame(Frame.Type.FACTS, id, RecordCodec.encode(part)));
+                    }
                 }
                 end = new Frame(Frame.Type.DONE, id, EMPTY);
             } catch (CancellationException _) {

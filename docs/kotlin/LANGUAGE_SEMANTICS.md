@@ -35,9 +35,13 @@ Since M12 an edge leads from the code that passes a function on to that function
 | `composed` | `CALLS` | When Compose describes the screen, any number of times | Composable functions, content lambdas |
 | `launched` | `CALLS` | On its own, started by the call | `launch`, `async`, `thread`, `launchIn` on a cold flow, `LaunchedEffect` |
 | `collected` | `REGISTERS` | For each value, whenever one arrives | `collect` on a `StateFlow` or a flow of unknown origin |
-| `deferred` | `REGISTERS` | If the result is used | `flow { }`, `map` on a flow, `lazy` |
+| `deferred` | `REGISTERS` | If the result is used | `flow { }`, `map` on a flow, `lazy`, comparators, `launch(start = LAZY)` |
 | `registered` | `REGISTERS` | Unknown | Callbacks of other libraries, functions kept in a property |
 
 Functions of the workspace count as what they do with their parameter, across any number of steps. `KotlinLibraries` lists what libraries do. Anything it does not know is `registered`, so a missing entry hides an execution but never invents one. Names decide if a library is missing from the classpath, together with the import.
+
+Operations of a sequence or Java stream are `deferred` too, unless the same function goes on to an operation that needs the result, such as `toList` or `forEach`. Then they have run when that returns. A `for` loop over a sequence, or a caller that uses a returned one, is not recognized and leaves them `deferred`.
+
+If a file imports a missing library's package as a whole, `KnownNames` in the worker lists what coroutines, flows, Compose and HiveMQ have in it. Calls found that way are `inferred`. Other names stay unresolved, because they could as well be generated code. Java files may import Kotlin packages and static members as a whole; a name found in several of them is ambiguous.
 
 Frameworks are kept apart from these rules. `ComposeLibrary` and `HiveMqCalls` name a [Trigger](../../src/main/java/dev/dominikbreu/archlens/extractor/Trigger.java) for a function they are given. The trigger follows the function back to where it is written, through any wrapper, and makes that function an entrypoint. The registering code keeps only a `REGISTERS` edge. The rules of `ComposeLibrary` use plain names. Those of `HiveMqCalls` need the values of the surrounding code, so Java would need such values before it can share them.

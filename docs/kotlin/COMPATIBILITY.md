@@ -222,7 +222,21 @@ On 2026-12-27, one run of 100 jobs with the same project and machine as in M10, 
 | Three servers, slowest first job | 24.1–25.2 s | 24.5–25.0 s | 30 s |
 | Three servers, summed RSS | 3,350–3,478 MiB | 3,317–3,360 MiB | 4,100 MiB |
 
-Run alternately with the M10 build, a warm job took 2.8 s instead of 2.35 s, about 0.4 s more. That leaves only 0.1 s to the budget in a short run. The Java measurements stay within their limits: cold 9.53 s, warm 5.18 s, peak heap 360 MiB, peak RSS 782 MiB.
+Run alternately with the M10 build, a warm job took 2.8 s instead of 2.35 s, about 0.4 s more. That leaves only 0.1 s to the budget in a short run. The table shows the build before the fixes of the final review. Those cost no time: in alternating runs both builds took 2.8–2.9 s. A run of 100 jobs with them had 2.63 / 2.85 s, 1,666 MiB for both processes, 815 MiB for the worker after job 100 and 25.0 s for three servers. After ten idle seconds the worker held 701–736 MiB. Two earlier runs on a busy machine exceeded time budgets (three servers 35.1 s; first job 29.4 s, median 3.04 s), none of which recurred.
+
+The Java measurements stay within their limits: cold 9.53 s, warm 5.18 s, peak heap 360 MiB, peak RSS 782 MiB.
+
+### Large workspaces
+
+Generated Kotlin with dense bodies, first job including the worker start:
+
+| Input | Time | RSS, server / worker |
+| --- | ---: | ---: |
+| One module, 330 files, 46,500 lines | 33 s | 798 / 950 MiB |
+| One module, 900 files, 127,000 lines | 87 s, of which 25 s linking | 1,188 / 686 MiB |
+| 2,500 small modules | 21 s | 821 / 595 MiB |
+
+RSS was read after the job. These sizes are outside the budgets above.
 
 ### Notes on the M10 run
 

@@ -80,6 +80,7 @@ final class KotlinFlows {
 
     private static final Body NOTHING = new Body();
 
+    private final IndexRun run;
     private final SymbolRegistry registry;
     private final Map<Site, Body> bodies = new LinkedHashMap<>();
     private final Map<Site, Set<String>> returns = new HashMap<>();
@@ -125,8 +126,10 @@ final class KotlinFlows {
      *
      * @param modules facts of all modules; those of other languages are ignored
      * @param symbols declarations of the workspace
+     * @param run ends the work if it was cancelled
      */
-    KotlinFlows(Collection<ModuleFacts> modules, WorkspaceSymbols symbols) {
+    KotlinFlows(Collection<ModuleFacts> modules, WorkspaceSymbols symbols, IndexRun run) {
+        this.run = run;
         this.registry = symbols.registry();
         List<ModuleFacts> kotlin = modules.stream()
                 .filter(facts -> facts.language() == Language.KOTLIN)
@@ -156,6 +159,7 @@ final class KotlinFlows {
         settle();
         // What a value consists of is only known now.
         for (Access change : changes) {
+            run.check();
             for (Access named : named(change)) accesses.add(named);
         }
         reads(kotlin, changes);
@@ -164,6 +168,11 @@ final class KotlinFlows {
     /** Returns what is known about the code of each function. */
     Map<Site, Body> bodies() {
         return bodies;
+    }
+
+    /** Ends the work if it was cancelled. */
+    void check() {
+        run.check();
     }
 
     /** Returns what is known about a function, which may be nothing. */
@@ -311,6 +320,7 @@ final class KotlinFlows {
         for (int round = 0; changed && round < MOST_ROUNDS; round++) {
             changed = false;
             for (var entry : bodies.entrySet()) {
+                run.check();
                 Set<Value> returned = returned(entry.getValue());
                 if (returned.isEmpty()) continue;
                 Set<String> names = new LinkedHashSet<>();
@@ -373,11 +383,11 @@ final class KotlinFlows {
         return names(in, value, new HashSet<>());
     }
 
-    private Set<String> names(Site in, Value value, Set<Integer> open) {
+    private Set<String> names(Site in, Value value, Set<Integer> asked) {
         return switch (value.kind()) {
             case PARAMETER -> Set.of(value.name());
             case PROPERTY -> state.getOrDefault(site(in.module(), value.symbol()), Set.of());
-            case RESULT -> result(in, value.call(), open);
+            case RESULT -> result(in, value.call(), asked);
             default -> Set.of();
         };
     }
@@ -387,8 +397,9 @@ final class KotlinFlows {
         return value.kind() == ValueKind.FUNCTION ? result(in, value.symbol(), new HashSet<>()) : names(in, value);
     }
 
-    private Set<String> result(Site in, int call, Set<Integer> open) {
-        if (!open.add(call)) return Set.of();
+    /** Names what a call returns. Everything adds up, so a call already asked for has nothing more to add. */
+    private Set<String> result(Site in, int call, Set<Integer> asked) {
+        if (!asked.add(call)) return Set.of();
         Body body = body(in);
         Set<String> names = new LinkedHashSet<>();
         Invocation invocation = body.calls.get(call);
@@ -397,10 +408,10 @@ final class KotlinFlows {
                 invocation == null || invocation.library() ? null : declaration(in.module(), invocation.callee());
         if (callee == null || !hasBody(callee)) {
             if (callee != null && !carries(callee)) return names;
-            for (Value given : body.given.getOrDefault(call, Set.of())) names.addAll(given(in, given, open));
+            for (Value given : body.given.getOrDefault(call, Set.of())) names.addAll(given(in, given, asked));
             for (Value function : called) {
                 if (function.kind() == ValueKind.PARAMETER) names.add(function.name() + CALLED);
-                if (function.kind() == ValueKind.FUNCTION) names.addAll(result(in, function.symbol(), open));
+                if (function.kind() == ValueKind.FUNCTION) names.addAll(result(in, function.symbol(), asked));
             }
         } else {
             for (String name : returns.getOrDefault(new Site(callee.module(), callee.key()), Set.of())) {
@@ -410,23 +421,22 @@ final class KotlinFlows {
                     String parameter = name.substring(0, name.length() - CALLED.length());
                     for (Value function : argument(body, call, parameter)) {
                         if (function.kind() == ValueKind.PARAMETER) names.add(function.name() + CALLED);
-                        if (function.kind() == ValueKind.FUNCTION) names.addAll(result(in, function.symbol(), open));
+                        if (function.kind() == ValueKind.FUNCTION) names.addAll(result(in, function.symbol(), asked));
                     }
                 } else {
-                    for (Value given : argument(body, call, name)) names.addAll(names(in, given, open));
+                    for (Value given : argument(body, call, name)) names.addAll(names(in, given, asked));
                 }
             }
         }
-        open.remove(call);
         return names;
     }
 
-    private Set<String> given(Site in, Value given, Set<Integer> open) {
-        return given.kind() == ValueKind.FUNCTION ? result(in, given.symbol(), open) : names(in, given, open);
+    private Set<String> given(Site in, Value given, Set<Integer> asked) {
+        return given.kind() == ValueKind.FUNCTION ? result(in, given.symbol(), asked) : names(in, given, asked);
     }
 
     /** Names what a function written here returns, as far as it took that over from here. */
-    private Set<String> result(Site in, SymbolKey function, Set<Integer> open) {
+    private Set<String> result(Site in, SymbolKey function, Set<Integer> asked) {
         Set<String> names = new LinkedHashSet<>();
         for (String name : returns.getOrDefault(site(in.module(), function), Set.of())) {
             if (name.contains("#")) {
@@ -434,7 +444,7 @@ final class KotlinFlows {
             } else {
                 body(in).sources
                         .getOrDefault(new Value(ValueKind.CAPTURE, 0, function, name), Set.of())
-                        .forEach(value -> names.addAll(names(in, value, open)));
+                        .forEach(value -> names.addAll(names(in, value, asked)));
             }
         }
         return names;

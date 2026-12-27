@@ -117,8 +117,9 @@ final class SnapshotStore {
                         directory.resolve(".lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
                 FileLock _ = lock(channel)) {
             Manifest before = readForUpdate();
-            // Nobody else publishes now, so whatever the manifest does not name is left over.
-            removeAllBut(before);
+            // Nobody else publishes now, so whatever the manifest does not name is left over. Without a usable
+            // manifest that is only certain once there is a new one.
+            if (!Manifest.EMPTY.equals(before)) removeAllBut(before);
             Path staged = directory.resolve(STAGING_PREFIX + id);
             Path placed = file(id);
             boolean activated = false;
@@ -185,24 +186,33 @@ final class SnapshotStore {
             if (manifest != null && valid(manifest.complete()) && valid(manifest.partial())) return manifest;
         } catch (NoSuchFileException _) {
             if (hasOtherVersion()) {
-                throw new IOException("Workspace '" + directory.getFileName() + "' was indexed by another ArchLens"
+                throw new UnusableManifest("Workspace '" + directory.getFileName() + "' was indexed by another ArchLens"
                         + " version whose graph format is incompatible. Run index_workspace again.");
             }
             return Manifest.EMPTY;
         } catch (JacksonException _) {
             // Reported below.
         }
-        throw new IOException("The snapshot list " + file + " is damaged. Run index_workspace again.");
+        throw new UnusableManifest("The snapshot list " + file + " is damaged. Run index_workspace again.");
     }
 
     private static boolean valid(String id) {
         return id == null || SNAPSHOT_ID.matcher(id).matches();
     }
 
-    private Manifest readForUpdate() {
+    /** A manifest that will not become usable again, unlike one that cannot be read at the moment. */
+    private static final class UnusableManifest extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        private UnusableManifest(String message) {
+            super(message);
+        }
+    }
+
+    private Manifest readForUpdate() throws IOException {
         try {
             return manifest();
-        } catch (IOException replaced) {
+        } catch (UnusableManifest replaced) {
             LOG.info("Starting without earlier snapshots: {}", replaced.getMessage());
             return Manifest.EMPTY;
         }

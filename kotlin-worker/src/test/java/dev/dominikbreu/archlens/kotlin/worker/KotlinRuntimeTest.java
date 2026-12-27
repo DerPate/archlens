@@ -91,6 +91,24 @@ class KotlinRuntimeTest {
     }
 
     @Test
+    void aProjectThatCannotBeOpenedCostsNoOtherProject() throws Exception {
+        Files.writeString(root.resolve("A.kt"), "class A");
+        SourceFile source = new SourceFile(Language.KOTLIN, "A.kt", null);
+        FrontendModule good = new FrontendModule(
+                "good", root.toString(), List.of(source), List.of(), List.of(), FrontendSettings.UNKNOWN);
+        FrontendModule bad = new FrontendModule(
+                "bad", "/no\0where", List.of(source), List.of(), List.of(), FrontendSettings.UNKNOWN);
+
+        List<ModuleFacts> facts = runtime.extract(List.of(bad, good), () -> false);
+
+        assertThat(facts).extracting(ModuleFacts::module).containsExactly("bad", "good");
+        assertThat(facts.getFirst().failedSources()).containsExactly("A.kt");
+        assertThat(facts.getFirst().diagnostics()).hasSize(1);
+        assertThat(facts.getLast().types()).hasSize(1);
+        assertThat(facts.getLast().failedSources()).isEmpty();
+    }
+
+    @Test
     void functionsKeepTheirSourceIdentityAndTheirNameInJava() throws Exception {
         ModuleFacts facts = extract(Map.of("Text.kt", """
                 @file:JvmName("Texts")

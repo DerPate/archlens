@@ -300,7 +300,7 @@ public class ArchitectureExtractor {
             WorkspaceSymbols symbols = new WorkspaceSymbols(extraction.registry(), moduleByApp);
             pass2Enrichment(modules, model, symbols, run);
             run.check();
-            new KotlinLinker(model, symbols, extraction.facts()).link();
+            new KotlinLinker(model, symbols, extraction.facts(), run).link();
             return model;
         }));
         RunCoverage.describe(model.report, kotlinWorker);

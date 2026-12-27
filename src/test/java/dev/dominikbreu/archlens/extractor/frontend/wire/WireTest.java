@@ -28,7 +28,9 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -134,5 +136,58 @@ class WireTest {
 
     private static SourceLocation at(int line) {
         return new SourceLocation("src/T.kt", line);
+    }
+
+    @Test
+    void factsOfAnyModuleFitIntoFrames() throws Exception {
+        // Dense code gives about 1,500 facts per file; this is a module of several hundred files.
+        SymbolKey caller = SymbolKey.callable(
+                "com.example.application.orders.processing.OrderProcessingService", "processOrder", null, List.of("a"));
+        List<SymbolReference> references = new ArrayList<>();
+        for (int i = 0; i < 400_000; i++) {
+            references.add(new SymbolReference(
+                    caller, ReferenceKind.CALL, caller, ResolutionStatus.RESOLVED, false, "processOrder", at(i)));
+        }
+        ModuleFacts large = new ModuleFacts(
+                "shop",
+                Language.KOTLIN,
+                FACTS.types(),
+                FACTS.callables(),
+                FACTS.properties(),
+                references,
+                FACTS.counts(),
+                FACTS.mains(),
+                FACTS.failedSources(),
+                FACTS.diagnostics());
+
+        List<ModuleFacts> received = new ArrayList<>();
+        for (ModuleFacts part : large.split()) {
+            byte[] body = RecordCodec.encode(part);
+            assertThat(body.length).isLessThan(FrameChannel.MAX_BODY / 8);
+            received.add(RecordCodec.decode(ModuleFacts.class, body));
+        }
+
+        assertThat(received).hasSizeGreaterThan(1);
+        assertThat(ModuleFacts.join(received)).containsExactly(large);
+        assertThat(FACTS.split()).containsExactly(FACTS);
+    }
+
+    @Test
+    void repeatedTextsAreSentOnce() {
+        String text = "com.example.application.orders.processing.OrderProcessingService";
+        List<SymbolKey> keys = Collections.nCopies(1000, SymbolKey.type(text));
+        ModuleFacts facts = new ModuleFacts(
+                text,
+                Language.KOTLIN,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                ReferenceCounts.NONE,
+                keys,
+                List.of(),
+                List.of());
+
+        assertThat(RecordCodec.encode(facts).length).isLessThan(30_000);
     }
 }

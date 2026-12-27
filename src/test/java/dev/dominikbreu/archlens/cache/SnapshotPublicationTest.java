@@ -223,4 +223,20 @@ class SnapshotPublicationTest {
     private List<String> graphFiles() throws IOException {
         return files().stream().filter(name -> name.endsWith(".graphson")).toList();
     }
+
+    @Test
+    void anUnreadableSnapshotListCostsNoSnapshot() throws Exception {
+        String workspace = publish("One", true).workspaceId();
+        Path manifest = directory.resolve("workspaces").resolve(workspace).resolve("snapshots.v3.json");
+        String content = Files.readString(manifest);
+        Files.delete(manifest);
+        // Reading a directory fails like reading a file that is locked.
+        Files.createDirectory(manifest);
+
+        assertThatThrownBy(() -> publish("Two", true)).isInstanceOf(IOException.class);
+
+        Files.delete(manifest);
+        Files.writeString(manifest, content);
+        assertThat(active()).isEqualTo("One");
+    }
 }

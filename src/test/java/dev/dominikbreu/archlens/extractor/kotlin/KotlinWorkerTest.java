@@ -9,6 +9,7 @@ import dev.dominikbreu.archlens.extractor.frontend.ModuleFacts;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -175,5 +176,22 @@ class KotlinWorkerTest {
 
     private static FrontendModule module(String id) {
         return new FrontendModule(id, "/none", List.of(), List.of(), List.of(), FrontendSettings.UNKNOWN);
+    }
+
+    @Test
+    void aJobThatDoesNotFitIntoAFrameFailsAtOnce() throws Exception {
+        analyze("a");
+        long pid = worker.pid();
+        List<String> texts = new ArrayList<>();
+        for (int i = 0; i < 70; i++) texts.add(i + "x".repeat(1024 * 1024));
+        FrontendModule huge =
+                new FrontendModule("huge", "/none", List.of(), List.of(), texts, FrontendSettings.UNKNOWN);
+
+        assertThatThrownBy(() -> worker.analyze(List.of(huge)))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("too large");
+
+        assertThat(analyze("b")).hasSize(1);
+        assertThat(worker.pid()).isEqualTo(pid);
     }
 }

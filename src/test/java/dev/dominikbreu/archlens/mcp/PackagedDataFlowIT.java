@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
@@ -153,5 +154,34 @@ class PackagedDataFlowIT {
             if (found.isEmpty()) found.add(traced.path("structuredContent").toString());
         }
         return found.stream().sorted().toList();
+    }
+
+    @Test
+    @Timeout(60)
+    void longChainsOfConditionalStepsAreFollowedQuickly() throws Exception {
+        ShopProject shop = new ShopProject(temp.resolve("chain"));
+        StringBuilder steps = new StringBuilder();
+        for (int i = 0; i < 60; i++) {
+            steps.append("        q = if (note.length > %d) q.where(id) else q.isNull(note)%n".formatted(i));
+        }
+        shop.service("""
+                package app
+                import com.acme.Query
+                class OrderService(private val repo: OrderRepository) {
+                    fun place(id: String, note: String, unused: String) {
+                        var q = Query.create()
+                %s
+                        repo.save(q)
+                    }
+                }
+                """.formatted(steps));
+
+        try (PackagedServer server = new PackagedServer(temp.resolve("server"))) {
+            server.index(shop.root());
+            assertThat(shop.sinks(server))
+                    .containsExactly(
+                            "id -> persistence OrderRepository.save known",
+                            "note -> persistence OrderRepository.save known");
+        }
     }
 }

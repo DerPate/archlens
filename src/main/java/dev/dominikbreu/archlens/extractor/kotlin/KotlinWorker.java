@@ -280,7 +280,12 @@ public final class KotlinWorker implements AutoCloseable {
         private List<ModuleFacts> run(long id, List<FrontendModule> modules, Duration limit)
                 throws IOException, InterruptedException, JobFailure {
             long deadline = System.nanoTime() + limit.toNanos();
-            send(new Frame(Frame.Type.JOB, id, RecordCodec.encode(new Job(modules))));
+            byte[] job = RecordCodec.encode(new Job(modules));
+            if (job.length > FrameChannel.MAX_BODY) {
+                throw new JobFailure("The description of " + modules.size() + " modules is too large for the Kotlin"
+                        + " worker (" + job.length + " bytes); index parts of the workspace separately");
+            }
+            send(new Frame(Frame.Type.JOB, id, job));
             List<ModuleFacts> facts = new ArrayList<>();
             while (true) {
                 Frame frame = next(deadline);
@@ -291,7 +296,7 @@ public final class KotlinWorker implements AutoCloseable {
                 switch (frame.type()) {
                     case FACTS -> facts.add(RecordCodec.decode(ModuleFacts.class, frame.body()));
                     case DONE -> {
-                        return List.copyOf(facts);
+                        return ModuleFacts.join(facts);
                     }
                     case FAILED -> throw new JobFailure("Kotlin analysis failed: " + frame.text());
                     default -> throw new ProtocolException("Unexpected " + frame.type() + " frame");

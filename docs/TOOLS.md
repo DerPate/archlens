@@ -230,7 +230,8 @@ Compose content passed to `application`, `setContent` and similar functions is a
 Compose runs when the user does something are `UI_EVENT`, with the event as `path`, for example
 `Button.onClick` or `clickable`. A handler passed through composables of the workspace is found at its origin.
 Handlers that only change what is shown or call another handler are left out. Without Compose on the
-classpath, functions are recognized by import, argument name and whether they are written behind the call.
+classpath, functions are recognized by import, argument name and whether they are written behind the call. For
+`import androidx.compose.material3.*` and similar this works for common functions only.
 
 Spring Boot projects are detected from Maven/Gradle build metadata and Spring annotations.
 The extractor reports Spring REST controllers as `REST_ENDPOINT` entrypoints, scheduled

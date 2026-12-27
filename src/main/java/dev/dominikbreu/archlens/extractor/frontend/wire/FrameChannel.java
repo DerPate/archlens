@@ -11,7 +11,7 @@ import java.io.OutputStream;
 
 /** Sends and receives {@link Frame}s. One thread may read while others write. */
 public final class FrameChannel {
-    /** Largest accepted body, enough for the facts of any realistic module. */
+    /** Largest accepted body. Facts come in much smaller parts; a job has room for thousands of modules. */
     public static final int MAX_BODY = 64 * 1024 * 1024;
 
     private static final Frame.Type[] TYPES = Frame.Type.values();

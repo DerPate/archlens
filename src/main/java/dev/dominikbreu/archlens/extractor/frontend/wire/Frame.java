@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 public record Frame(Type type, long job, byte[] body) {
 
     /** Version the worker announces in {@link Type#READY}. */
-    public static final String VERSION = "archlens-kotlin/5";
+    public static final String VERSION = "archlens-kotlin/6";
 
     /** Kinds of messages. Their order is part of the protocol. */
     public enum Type {
@@ -24,7 +24,7 @@ public record Frame(Type type, long job, byte[] body) {
         CANCEL,
         /** Server: exit. */
         STOP,
-        /** Worker: results for one module, a {@code ModuleFacts}. */
+        /** Worker: a part of the results for one module, a {@code ModuleFacts}. */
         FACTS,
         /** Worker: all results were sent and the job's state is gone. */
         DONE,

@@ -14,9 +14,15 @@ import dev.dominikbreu.archlens.model.ids.ComponentId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import spoon.reflect.code.CtAbstractInvocation;
 import spoon.reflect.code.CtConstructorCall;
 import spoon.reflect.code.CtExpression;
@@ -41,7 +47,15 @@ final class KotlinCallees {
     private final WorkspaceSymbols symbols;
     private final String module;
     private final CtType<?> caller;
+    private static final Pattern IMPORT = Pattern.compile("import\\s+(static\\s+)?([\\w$.]+)\\.([\\w$]+|\\*)\\s*;?");
+
     private final Map<String, String> imports = new HashMap<>();
+    /** Packages imported as a whole. */
+    private final List<String> packages = new ArrayList<>();
+    /** Types whose static members are imported as a whole. */
+    private final List<String> staticTypes = new ArrayList<>();
+
+    private final Map<String, List<String>> staticMembers = new HashMap<>();
     private final Map<String, Optional<Receiver>> receivers = new HashMap<>();
 
     /**
@@ -79,8 +93,39 @@ final class KotlinCallees {
         for (CtImport imported : position.getCompilationUnit().getImports()) {
             if (imported.getReference() instanceof CtTypeReference<?> type) {
                 imports.put(type.getSimpleName(), type.getQualifiedName());
+            } else {
+                // Spoon only keeps the kind of import for what it knows, but always the text.
+                read(imported);
             }
         }
+    }
+
+    private void read(CtImport imported) {
+        Matcher text = IMPORT.matcher(imported.toString().strip());
+        if (!text.matches()) return;
+        boolean isStatic = text.group(1) != null;
+        String place = text.group(2);
+        String name = text.group(3);
+        if ("*".equals(name)) {
+            (isStatic ? staticTypes : packages).add(place);
+        } else if (isStatic) {
+            staticMembers.computeIfAbsent(name, _ -> new ArrayList<>()).add(place);
+        } else {
+            imports.put(name, place + "." + name);
+        }
+    }
+
+    /** Finds a function that the file imports by name or with all others of its type, or {@code null}. */
+    private Callee imported(String name, CtAbstractInvocation<?> call) {
+        List<String> types = new ArrayList<>(staticMembers.getOrDefault(name, List.of()));
+        if (types.isEmpty()) types.addAll(staticTypes);
+        for (String type : types) {
+            Receiver receiver = named(type);
+            if (receiver == null) continue;
+            Callee callee = callee(receiver, name, call);
+            if (callee.callable() != null || callee.ambiguous()) return callee;
+        }
+        return null;
     }
 
     /** Returns what a call reaches in Kotlin, or {@code null} if it does not. */
@@ -103,9 +148,9 @@ final class KotlinCallees {
         if (own && CONSTRUCTOR.equals(name) && !isSuperConstructor(invocation)) return null;
         CtTypeReference<?> superclass = caller.getSuperclass();
         Receiver inherited = superclass == null ? null : receiver(superclass);
-        if (inherited == null) return null;
+        if (inherited == null) return own && !CONSTRUCTOR.equals(name) ? imported(name, call) : null;
         Callee callee = callee(inherited, name, call);
-        return callee.callable() == null && !callee.ambiguous() && own ? null : callee;
+        return callee.callable() == null && !callee.ambiguous() && own ? imported(name, call) : callee;
     }
 
     private boolean isSuperConstructor(CtInvocation<?> call) {
@@ -181,28 +226,50 @@ final class KotlinCallees {
 
     private Optional<Receiver> find(String written) {
         String raw = written.replace('$', '.');
-        int dot = raw.indexOf('.');
-        String first = dot < 0 ? raw : raw.substring(0, dot);
-        String rest = dot < 0 ? "" : raw.substring(dot);
+        boolean named = caller.getPackage() != null && !caller.getPackage().isUnnamedPackage();
+        String own = named ? caller.getPackage().getQualifiedName() + "." : "";
+        // For an unknown name, Spoon guesses a place among those that an import could mean.
+        Set<String> names = new LinkedHashSet<>(List.of(raw));
+        Stream.concat(Stream.of(own), staticTypes.stream().map(type -> type + "."))
+                .filter(place -> !place.isEmpty() && raw.startsWith(place))
+                .forEach(place -> names.add(raw.substring(place.length())));
         List<String> readings = new ArrayList<>(List.of(raw));
-        if (imports.containsKey(first)) readings.add(imports.get(first).replace('$', '.') + rest);
-        if (caller.getPackage() != null && !caller.getPackage().isUnnamedPackage()) {
-            readings.add(caller.getPackage().getQualifiedName() + "." + raw);
+        for (String name : names) {
+            int dot = name.indexOf('.');
+            String imported = imports.get(dot < 0 ? name : name.substring(0, dot));
+            if (imported != null) readings.add(imported.replace('$', '.') + (dot < 0 ? "" : name.substring(dot)));
         }
+        readings.add(own + raw);
         for (String reading : readings) {
-            String[] parts = reading.split("\\.");
-            for (int nested = 0; nested < parts.length; nested++) {
-                int outer = parts.length - nested;
-                String name = String.join(".", Arrays.copyOf(parts, outer))
-                        + (nested == 0 ? "" : "$" + String.join("$", Arrays.copyOfRange(parts, outer, parts.length)));
-                Resolution resolution = symbols.registry().resolve(module, SymbolKey.type(name));
-                if (resolution.candidates().isEmpty()) continue;
-                Symbol type = resolution.candidates().getFirst();
-                if (type.language() != Language.KOTLIN || type.key().kind() != SymbolKind.TYPE) return Optional.empty();
-                return Optional.of(new Receiver(type, resolution.status() != ResolutionStatus.RESOLVED));
-            }
+            Receiver found = declared(reading);
+            if (found != null) return Optional.of(found).filter(type -> isKotlin(type.type()));
         }
-        return Optional.empty();
+        // A package imported as a whole only counts if nothing else explains the name.
+        List<Receiver> found = packages.stream()
+                .flatMap(place -> names.stream().map(name -> declared(place + "." + name)))
+                .filter(Objects::nonNull)
+                .toList();
+        if (found.isEmpty() || !isKotlin(found.getFirst().type())) return Optional.empty();
+        return Optional.of(
+                new Receiver(found.getFirst().type(), found.getFirst().ambiguous() || found.size() > 1));
+    }
+
+    private static boolean isKotlin(Symbol type) {
+        return type.language() == Language.KOTLIN && type.key().kind() == SymbolKind.TYPE;
+    }
+
+    /** Finds the type of a full name, whose last parts may be nested types, or {@code null}. */
+    private Receiver declared(String reading) {
+        String[] parts = reading.split("\\.");
+        for (int nested = 0; nested < parts.length; nested++) {
+            int outer = parts.length - nested;
+            String name = String.join(".", Arrays.copyOf(parts, outer))
+                    + (nested == 0 ? "" : "$" + String.join("$", Arrays.copyOfRange(parts, outer, parts.length)));
+            Resolution resolution = symbols.registry().resolve(module, SymbolKey.type(name));
+            if (resolution.candidates().isEmpty()) continue;
+            return new Receiver(resolution.candidates().getFirst(), resolution.status() != ResolutionStatus.RESOLVED);
+        }
+        return null;
     }
 
     private static TypeKind kind(Symbol type) {

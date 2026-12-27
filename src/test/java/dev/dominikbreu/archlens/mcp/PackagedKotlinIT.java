@@ -461,4 +461,54 @@ class PackagedKotlinIT {
         Files.createDirectories(file.getParent());
         Files.writeString(file, content);
     }
+
+    @Test
+    void javaImportsOfWholeKotlinPackagesTellTheSameAsSingleOnes() throws Exception {
+        ShopProject single =
+                javaCaller("single", "import k.Svc; import k.K; import k.UtilKt; import static k.UtilKt.free;");
+        ShopProject star = javaCaller("star", "import k.*; import static k.UtilKt.*;");
+
+        try (PackagedServer server = new PackagedServer(temp.resolve("imports"))) {
+            server.index(single.root());
+            List<String> expected = server.calls();
+            assertThat(expected)
+                    .contains(
+                            "Caller#go(String) -> Svc#go(String)",
+                            "Caller#go(String) -> Util.kt#free()",
+                            "Caller#go(String) -> Util.kt#other()")
+                    .anyMatch(call -> call.startsWith("Caller#go(String) -> K#top"))
+                    .anyMatch(call -> call.contains("Svc#over") && call.endsWith("inferred"));
+            server.index(star.root());
+            assertThat(server.calls()).isEqualTo(expected);
+        }
+    }
+
+    private ShopProject javaCaller(String name, String imports) throws Exception {
+        ShopProject project = new ShopProject(temp.resolve(name));
+        project.service("package app\nclass OrderService { fun place(id: String, note: String, unused: String) {} }");
+        project.write("kotlin/k/Util.kt", """
+                package k
+                object K { @JvmStatic fun top(q: String) = q }
+                class Svc { fun go(id: String) {}; fun over(x: String) {}; fun over(x: Int) {} }
+                fun free() {}
+                fun other() {}
+                """);
+        project.write("java/app/Caller.java", """
+                package app;
+                %s
+                @org.springframework.stereotype.Service
+                public class Caller {
+                    private final Svc svc;
+                    Caller(Svc svc) { this.svc = svc; }
+                    void go(String id) {
+                        svc.go(id);
+                        K.top("q");
+                        UtilKt.other();
+                        free();
+                        java.util.List.of(id).forEach(x -> svc.over(x));
+                    }
+                }
+                """.formatted(imports));
+        return project;
+    }
 }

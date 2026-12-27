@@ -30,6 +30,8 @@ final class KotlinExecutions {
     private static final int DEEPEST = 6;
     /** Name of a parameter that the code does not use. */
     private static final String IGNORED = "_";
+    /** What the worker reports for a coroutine that waits until its result is needed. */
+    private static final Value LAZY_START = Value.named(ValueKind.LITERAL, "LAZY");
 
     private final KotlinFlows flows;
     /** How each function runs those of its parameters that are functions. */
@@ -114,6 +116,7 @@ final class KotlinExecutions {
         this.messages = new HiveMqCalls(flows);
         settle();
         flows.bodies().forEach((in, body) -> {
+            flows.check();
             for (Value value : List.copyOf(body.targets.keySet())) {
                 if (value.kind() == ValueKind.FUNCTION) start(in, value);
             }
@@ -183,6 +186,7 @@ final class KotlinExecutions {
         for (int round = 0; changed && round < MOST_ROUNDS; round++) {
             changed = false;
             for (var entry : flows.bodies().entrySet()) {
+                flows.check();
                 for (Value value : List.copyOf(entry.getValue().targets.keySet())) {
                     if (value.kind() != ValueKind.PARAMETER) continue;
                     Set<Run> runs = uses(entry.getKey(), value, 0);
@@ -245,7 +249,7 @@ final class KotlinExecutions {
             }
             boolean message = trigger != null && trigger.type() == EntrypointType.MESSAGING_CONSUMER;
             runs.add(new Run(
-                    call.library() && !message ? KotlinLibraries.execution(call, to.name()) : Execution.REGISTERED,
+                    call.library() && !message ? execution(body, call, to, function) : Execution.REGISTERED,
                     Map.of(),
                     names(in, given),
                     trigger));
@@ -264,6 +268,20 @@ final class KotlinExecutions {
                 return names(in, body.sources.getOrDefault(place(to.call(), name), Set.of()));
             }));
         }
+    }
+
+    /** Tells when a library runs a function, given what else the calling code does with the call. */
+    private static Execution execution(Body body, Invocation call, Value to, Value function) {
+        Execution how = KotlinLibraries.execution(call, to.name());
+        if (how == Execution.LAUNCHED
+                && body.given.getOrDefault(call.call(), Set.of()).contains(LAZY_START)) return Execution.DEFERRED;
+        // The worker passes the function of a lazy operation on to those applied to its result.
+        boolean needed = how == Execution.DEFERRED
+                && body.targets.getOrDefault(function, Set.of()).stream()
+                        .filter(target -> target.kind() == ValueKind.RECEIVER)
+                        .map(target -> body.calls.get(target.call()))
+                        .anyMatch(later -> later != null && later.library() && KotlinLibraries.needsResult(later));
+        return needed ? null : how;
     }
 
     private static boolean isComposable(Symbol callee) {

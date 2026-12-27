@@ -281,7 +281,7 @@ class CrossLanguageCallsTest {
         new KotlinComponents(model).add(kotlin, app, null);
         new DependencyExtractor(symbols).extract(java, model);
         new CallGraphExtractor(null, null, symbols).extract(java, model);
-        new KotlinLinker(model, symbols, facts).link();
+        new KotlinLinker(model, symbols, facts, new IndexRun()).link();
     }
 
     private List<String> calls() {

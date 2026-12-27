@@ -88,7 +88,18 @@ final class KotlinRuntime implements AutoCloseable {
         for (List<FrontendModule> project : projects(modules)) {
             if (project.stream()
                     .anyMatch(module -> !module.pathsIn(Language.KOTLIN).isEmpty())) {
-                facts.addAll(extractProject(project, cancelled));
+                try {
+                    facts.addAll(extractProject(project, cancelled));
+                } catch (CancellationException cancellation) {
+                    throw cancellation;
+                } catch (RuntimeException | LinkageError | StackOverflowError failure) {
+                    // The other projects have nothing to do with it.
+                    failure.printStackTrace(System.err);
+                    project.stream()
+                            .filter(module -> !module.pathsIn(Language.KOTLIN).isEmpty())
+                            .map(module -> ModuleFacts.failed(module, Language.KOTLIN, "Analysis failed: " + failure))
+                            .forEach(facts::add);
+                }
             }
         }
         return facts;

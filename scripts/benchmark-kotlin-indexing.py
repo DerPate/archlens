@@ -124,7 +124,10 @@ class Server:
     def worker(self):
         children = Path(f"/proc/{self.process.pid}/task/{self.process.pid}/children").read_text().split()
         for task in Path(f"/proc/{self.process.pid}/task").iterdir():
-            children += (task / "children").read_text().split()
+            try:
+                children += (task / "children").read_text().split()
+            except FileNotFoundError:
+                pass  # The thread ended meanwhile.
         return int(children[0])
 
     def close(self):

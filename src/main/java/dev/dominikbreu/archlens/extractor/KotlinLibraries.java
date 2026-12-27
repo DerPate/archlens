@@ -47,8 +47,110 @@ final class KotlinLibraries {
             Set.of("first", "firstOrNull", "single", "fold", "reduce", "count", "toList", "last");
     private static final Set<String> BUILDS = Set.of("flow", "callbackFlow", "channelFlow");
     private static final Set<String> EMITS = Set.of("emit", "tryEmit", "send", "trySend", "yield");
-    private static final List<String> SYNCHRONOUS =
-            List.of("kotlin", "java.util", "java.lang.Iterable", "java.lang.ThreadLocal", "java.nio.file");
+    /** Libraries whose functions only describe work until an operation needs the result. */
+    private static final List<String> LAZY = List.of("kotlin.sequences", "java.util.stream");
+    /** Operations of these that need the result, apart from those that fill a given collection. */
+    private static final Set<String> TERMINAL = Set.of(
+            "all",
+            "allMatch",
+            "any",
+            "anyMatch",
+            "associate",
+            "associateBy",
+            "associateWith",
+            "average",
+            "collect",
+            "contains",
+            "count",
+            "elementAt",
+            "elementAtOrElse",
+            "elementAtOrNull",
+            "find",
+            "findAny",
+            "findFirst",
+            "findLast",
+            "first",
+            "firstNotNullOf",
+            "firstNotNullOfOrNull",
+            "firstOrNull",
+            "fold",
+            "foldIndexed",
+            "forEach",
+            "forEachIndexed",
+            "forEachOrdered",
+            "groupBy",
+            "indexOf",
+            "indexOfFirst",
+            "indexOfLast",
+            "joinToString",
+            "last",
+            "lastIndexOf",
+            "lastOrNull",
+            "max",
+            "maxBy",
+            "maxByOrNull",
+            "maxOf",
+            "maxOfOrNull",
+            "maxOrNull",
+            "maxWith",
+            "maxWithOrNull",
+            "min",
+            "minBy",
+            "minByOrNull",
+            "minOf",
+            "minOfOrNull",
+            "minOrNull",
+            "minWith",
+            "minWithOrNull",
+            "none",
+            "noneMatch",
+            "partition",
+            "reduce",
+            "reduceIndexed",
+            "reduceIndexedOrNull",
+            "reduceOrNull",
+            "single",
+            "singleOrNull",
+            "sum",
+            "sumBy",
+            "sumByDouble",
+            "sumOf",
+            "summaryStatistics",
+            "toArray",
+            "toCollection",
+            "toHashSet",
+            "toList",
+            "toMap",
+            "toMutableList",
+            "toMutableSet",
+            "toSet",
+            "unzip");
+    /** Functions of the standard library that keep what they are given, though most others run it. */
+    private static final Set<String> KEEPS =
+            Set.of("lazy", "groupingBy", "withDefault", "createCoroutine", "startCoroutine", "Continuation");
+    /** What of the Java library runs a function before it returns. */
+    private static final Set<String> JAVA_RUNS = Set.of(
+            "compute",
+            "computeIfAbsent",
+            "computeIfPresent",
+            "filter",
+            "flatMap",
+            "forEach",
+            "forEachRemaining",
+            "ifPresent",
+            "ifPresentOrElse",
+            "map",
+            "merge",
+            "or",
+            "orElseGet",
+            "orElseThrow",
+            "parallelSetAll",
+            "removeIf",
+            "replaceAll",
+            "requireNonNull",
+            "requireNonNullElseGet",
+            "setAll",
+            "sort");
 
     private KotlinLibraries() {}
 
@@ -85,11 +187,25 @@ final class KotlinLibraries {
         if (("java.lang.Thread".equals(owner) || owner.startsWith("javax.swing") || owner.startsWith("java.awt"))
                 && STARTS.contains(name)) return Execution.LAUNCHED;
         if (in(owner, "kotlin.properties")) return Execution.REGISTERED;
-        if ("kotlin".equals(owner) && "lazy".equals(name)) return Execution.DEFERRED;
-        if ("kotlin.sequences".equals(owner) && ("sequence".equals(name) || "iterator".equals(name))) {
-            return Execution.DEFERRED;
+        if (isLazy(owner)) return needsResult(call) ? null : Execution.DEFERRED;
+        if (in(owner, "kotlin.comparisons") || "java.util.Comparator".equals(owner)) {
+            return name.startsWith("maxOf") || name.startsWith("minOf") ? null : Execution.DEFERRED;
         }
-        return SYNCHRONOUS.stream().anyMatch(known -> in(owner, known)) ? null : Execution.REGISTERED;
+        if (in(owner, "java.util") || "java.lang.Iterable".equals(owner)) {
+            return JAVA_RUNS.contains(name) ? null : Execution.REGISTERED;
+        }
+        if (!in(owner, "kotlin") || "kotlin.io.FileTreeWalk".equals(owner)) return Execution.REGISTERED;
+        return KEEPS.contains(name) ? Execution.DEFERRED : null;
+    }
+
+    private static boolean isLazy(String owner) {
+        return LAZY.stream().anyMatch(place -> in(owner, place));
+    }
+
+    /** Tells whether a call makes the sequence or stream it is made on run. */
+    static boolean needsResult(Invocation call) {
+        String name = call.callee().name();
+        return isLazy(call.callee().owner()) && (TERMINAL.contains(name) || name.endsWith("To"));
     }
 
     private static boolean in(String owner, String place) {

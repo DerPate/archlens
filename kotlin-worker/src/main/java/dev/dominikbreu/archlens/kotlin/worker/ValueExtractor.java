@@ -94,6 +94,10 @@ import org.jetbrains.kotlin.psi.ValueArgumentName;
 final class ValueExtractor {
     /** More sources than this say little about where a value comes from. */
     private static final int MOST_SOURCES = 24;
+    /** The value of {@code CoroutineStart} that keeps a coroutine from running. */
+    private static final String LAZY = "LAZY";
+    /** Platform libraries whose operations only run once a later one needs their result. */
+    private static final List<String> LAZY_LIBRARIES = List.of("kotlin.sequences", "java.util.stream");
 
     private static final int DEEPEST_TYPE = 6;
     /** Functions of the standard library whose result is that of their lambda. */
@@ -392,7 +396,13 @@ final class ValueExtractor {
             KtExpression passed = argument.getArgumentExpression();
             String name = callee.key() == null ? "#" + position : parameter(callee, argument, passed);
             position++;
-            for (Value value : of(passed, in)) {
+            Set<Value> values = of(passed, in);
+            if (callee.origin() == Origin.LIBRARY
+                    && passed != null
+                    && passed.getText().endsWith(LAZY)) {
+                values = Set.of(Value.named(ValueKind.LITERAL, LAZY));
+            }
+            for (Value value : values) {
                 functions |= value.kind() == ValueKind.FUNCTION;
                 found.add(new ValueFlow(null, value, new Value(ValueKind.ARGUMENT, number, null, name), line(call)));
             }
@@ -400,7 +410,10 @@ final class ValueExtractor {
         boolean changes =
                 !receiver.isEmpty() && receiver.stream().allMatch(value -> value.kind() == ValueKind.PROPERTY);
         // What the standard library does with values is known; only what it may keep or run later counts.
-        if (callee.key() != null && callee.origin() == Origin.PLATFORM && !functions && !changes) return;
+        boolean needed = callee.key() != null
+                && LAZY_LIBRARIES.stream().anyMatch(callee.key().owner()::startsWith)
+                && receiver.stream().anyMatch(value -> value.kind() == ValueKind.FUNCTION);
+        if (callee.key() != null && callee.origin() == Origin.PLATFORM && !functions && !changes && !needed) return;
         for (Value value : receiver) {
             found.add(new ValueFlow(null, value, Value.of(ValueKind.RECEIVER, number), line(call)));
         }
@@ -698,7 +711,8 @@ final class ValueExtractor {
         if (imported != null && imported.indexOf('.') > 0) {
             owner = imported.substring(0, imported.lastIndexOf('.'));
             name = imported.substring(imported.lastIndexOf('.') + 1);
-            status = ResolutionStatus.RESOLVED;
+            status =
+                    names.isWritten(callee.getReferencedName()) ? ResolutionStatus.RESOLVED : ResolutionStatus.INFERRED;
         } else {
             String type = type(receiverOf(call), names, 0);
             if (type != null) {
