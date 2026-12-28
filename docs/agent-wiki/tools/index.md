@@ -1,6 +1,6 @@
 # MCP Tools
 
-The 24 tools ArchLens's [MCP server](../modules/mcp-server.md) exposes through `tools/list`/`tools/call`, grouped roughly by what they do. The same 24 tools are also reachable without an MCP client: run the built jar directly in an interactive terminal (no piped stdio) and [Main#main](../entrypoints/main.md) starts the standalone [Dashboard](../modules/dashboard.md) REPL over this identical registry — type a tool's name and `key=value` arguments instead of sending JSON-RPC.
+The 25 tools ArchLens's [MCP server](../modules/mcp-server.md) exposes through `tools/list`/`tools/call`, grouped roughly by what they do. The same 25 tools are also reachable without an MCP client: run the built jar directly in an interactive terminal (no piped stdio) and [Main#main](../entrypoints/main.md) starts the standalone [Dashboard](../modules/dashboard.md) REPL over this identical registry — type a tool's name and `key=value` arguments instead of sending JSON-RPC.
 
 ## Indexing
 - [index_workspace](index-workspace.md) - build the architecture model from Java sources

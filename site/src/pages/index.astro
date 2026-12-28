@@ -1,9 +1,13 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 
-const proofItems = ["Java 25", "Spoon", "MCP stdio", "TinkerGraph", "Mermaid", "LikeC4"];
+const proofItems = ["Java & Kotlin", "Spoon", "MCP stdio", "TinkerGraph", "Mermaid", "LikeC4"];
 
 const capabilities = [
+  {
+    title: "Java and Kotlin in one graph",
+    text: "Index mixed workspaces together and follow calls and values across both languages. Coroutines, collected flows and stored callbacks are kept apart from direct calls.",
+  },
   {
     title: "Entrypoint discovery",
     text: "Find REST endpoints, messaging consumers and producers, schedulers, EJB methods, event observers, EventBus consumers, WebSocket/SSE/gRPC methods, and main methods.",
@@ -39,8 +43,8 @@ const capabilities = [
 ];
 
 const steps = [
-  ["Java workspace", "Scan Maven, Gradle, Kotlin DSL, and plain Java roots with source-level framework evidence."],
-  ["Spoon extraction", "Build components, entrypoints, call edges, data-flow paths, source facts, and workflow links."],
+  ["JVM workspace", "Scan Maven, Gradle, Kotlin DSL, and plain Java or Kotlin roots with source-level framework evidence."],
+  ["Source extraction", "Read Java with Spoon and Kotlin with its own compiler. Build components, entrypoints, call edges, data-flow paths, source facts, and workflow links."],
   ["Architecture graph", "Project the indexed model into TinkerGraph so the graph becomes the runtime source of truth."],
   ["MCP tools", "Expose typed architecture queries, flow tracing, renderers, and export tools to MCP-capable clients."],
   ["Visual exports", "Generate Mermaid, LikeC4, Markdown docs, JSON graph data, and a standalone graph viewer."],
@@ -60,9 +64,9 @@ const questions = [
     <div class="container hero-grid">
       <div class="hero-copy">
         <img src="/wordmark.svg" alt="ArchLens" class="hero-wordmark" width="600" height="200" decoding="async" />
-        <h1>Architecture understanding for real Java systems.</h1>
+        <h1>Architecture understanding for real Java and Kotlin systems.</h1>
         <p class="hero-subtitle">
-          MCP architecture analysis built on Spoon. ArchLens indexes Java workspaces, projects architecture facts into a graph,
+          MCP architecture analysis built on Spoon. ArchLens indexes Java and Kotlin/JVM workspaces, projects architecture facts into a graph,
           and gives agents and engineers practical tools for tracing entrypoints, runtime paths, data movement, and impact.
         </p>
         <div class="hero-actions">
@@ -137,7 +141,7 @@ export_graph_viewer</code></pre>
     <div class="container">
       <div class="section-heading">
         <span class="section-kicker">How it works</span>
-        <h2 class="section-title">From Java source to a queryable architecture graph.</h2>
+        <h2 class="section-title">From Java and Kotlin source to a queryable architecture graph.</h2>
       </div>
       <div class="workflow-steps">
         {steps.map(([title, text], index) => (
@@ -155,7 +159,7 @@ export_graph_viewer</code></pre>
     <div class="container split-layout">
       <div>
         <span class="section-kicker">Use cases</span>
-        <h2 class="section-title">Questions large Java systems make expensive.</h2>
+        <h2 class="section-title">Questions large JVM systems make expensive.</h2>
       </div>
       <div class="question-list">
         {questions.map((question) => (
@@ -232,7 +236,12 @@ agents/
         <p class="section-copy">
           ArchLens runs as a stdio Model Context Protocol server. The usual first pass is to index a workspace,
           list applications, find entrypoints and components, then render or query focused architecture views.
-          Java 25 is required for ArchLens itself, not for the Java system being analyzed.
+          Java 25 is required for ArchLens itself, not for the system being analyzed.
+        </p>
+        <p class="section-copy">
+          Kotlin support covers Kotlin/JVM sources. Of the frameworks, only Compose UI is recognized in Kotlin code;
+          Spring, Quarkus, messaging and persistence are found in Java code. See
+          <a href="https://github.com/DerPate/archlens#kotlin-support" target="_blank" rel="noopener noreferrer">what Kotlin support includes</a>.
         </p>
         <p class="section-copy">
           <a href="https://github.com/DerPate/archlens/releases/latest" target="_blank" rel="noopener noreferrer">Download the latest release</a>
@@ -298,7 +307,7 @@ mvn clean package</code></pre>
     <div class="container">
       <div class="section-heading">
         <span class="section-kicker">Tools</span>
-        <h2 class="section-title">24 typed tools. One indexed graph.</h2>
+        <h2 class="section-title">25 typed tools. One indexed graph.</h2>
       </div>
 
       <div class="tool-groups">
@@ -308,7 +317,7 @@ mvn clean package</code></pre>
         <article class="tool-card tool-card--index tool-card--promoted">
           <span class="tool-card-phase">Index</span>
           <span class="tool-card-name">index_workspace</span>
-          <p class="tool-card-desc">Analyze Java project roots and build the architecture graph through six extraction passes.</p>
+          <p class="tool-card-desc">Analyze Java and Kotlin project roots and build the architecture graph through six extraction passes.</p>
           <a href="/tools/index-workspace" class="tool-card-link">Deep dive →</a>
         </article>
           </div>

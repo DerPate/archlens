@@ -4,7 +4,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 
 <BaseLayout
   title="index_workspace — ArchLens"
-  description="Analyze Java project roots and build the ArchLens architecture graph through six extraction passes."
+  description="Analyze Java and Kotlin project roots and build the ArchLens architecture graph through six extraction passes."
 >
   <section class="tool-page">
     <div class="container">
@@ -14,11 +14,16 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
       </div>
 
       <p class="tool-page-intro">
-        The entry point for every ArchLens session. Point it at one or more Java project
+        The entry point for every ArchLens session. Point it at one or more Java or Kotlin/JVM project
         roots and it runs six extraction passes — components, injection dependencies, call
         graph, data-flow tracing, container inference, and external system inference —
         then stores the result as a TinkerGraph. Every other tool reads from that graph.
         Re-run it any time sources change.
+      </p>
+      <p class="tool-page-intro">
+        Kotlin sources are analyzed by a second JVM that is part of the jar and starts only when a
+        workspace has them. The first Kotlin index of a session takes 15 to 50 seconds.
+        Java-only workspaces never start it.
       </p>
 
       <h2 class="tool-section-label">Arguments</h2>

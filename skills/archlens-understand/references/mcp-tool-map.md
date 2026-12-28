@@ -1,7 +1,7 @@
 # MCP Tool Map
 
 Reference for choosing ArchLens tools and their arguments. Verified against `tools/list` of the
-packaged server (24 tools).
+packaged server (25 tools).
 
 ## Index and Inventory
 
