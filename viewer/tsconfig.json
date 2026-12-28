@@ -9,5 +9,6 @@
     "strict": true,
     "target": "ES2022"
   },
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
   "include": ["src/**/*.ts", "src/**/*.svelte", "vite.config.ts"]
 }
