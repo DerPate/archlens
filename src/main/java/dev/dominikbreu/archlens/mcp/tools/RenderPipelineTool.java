@@ -110,6 +110,9 @@ public class RenderPipelineTool {
                     .append(" segments=")
                     .append(c.segments.size())
                     .append("\n");
+            if (whole.limited) {
+                out.append("%% limited: more pipelines start here than are listed; those listed show every handoff\n");
+            }
             if (c.segments.size() < whole.segments.size()) {
                 out.append("%% truncated: ")
                         .append(c.segments.size())
@@ -127,6 +130,7 @@ public class RenderPipelineTool {
     private static Chain firstSegments(Chain chain, int count) {
         if (chain.segments.size() <= count) return chain;
         Chain first = new Chain();
+        first.limited = chain.limited;
         first.segments.addAll(chain.segments.subList(0, count));
         return first;
     }

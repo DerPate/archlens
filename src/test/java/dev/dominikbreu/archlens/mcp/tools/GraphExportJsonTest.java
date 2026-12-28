@@ -131,7 +131,8 @@ class GraphExportJsonTest {
                                 "chain:1",
                                 2,
                                 "example.CustomerController#update:PUT:/customer/{id}",
-                                List.of("messaging")),
+                                List.of("messaging"),
+                                false),
                         new GraphQuery.DataFlowPathNode(
                                 GraphNodeId.of("customer#customer"),
                                 "customer#customer",

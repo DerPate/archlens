@@ -951,6 +951,7 @@ class GraphProjector {
             linkKinds.append(in != null && in.kind != null ? in.kind.value() : "");
         }
         set(vertex, "linkKinds", linkKinds.toString());
+        if (chain.limited) set(vertex, "limited", true);
     }
 
     /** Links a pipeline chain to each of its segments' data-flow paths via {@code HAS_SEGMENT} edges, carrying the incoming sink's link kind and field/channel. */

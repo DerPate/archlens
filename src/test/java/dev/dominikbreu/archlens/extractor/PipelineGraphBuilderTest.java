@@ -1,6 +1,7 @@
 package dev.dominikbreu.archlens.extractor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import dev.dominikbreu.archlens.extractor.PipelineGraphBuilder.Chain;
 import dev.dominikbreu.archlens.model.ArchitectureModel;
@@ -12,9 +13,16 @@ import dev.dominikbreu.archlens.model.EntrypointType;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import dev.dominikbreu.archlens.model.ids.DataFlowPathId;
 import dev.dominikbreu.archlens.model.ids.EntrypointId;
+import dev.dominikbreu.archlens.workflow.WorkflowGraph;
+import dev.dominikbreu.archlens.workflow.WorkflowGraphBuilder;
+import dev.dominikbreu.archlens.workflow.WorkflowLink;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class PipelineGraphBuilderTest {
@@ -68,36 +76,127 @@ class PipelineGraphBuilderTest {
         assertThat(chains).as("both parallel branches retained").hasSize(2);
     }
 
+    /** Compares with every combination of paths, of which those are dropped whose beginning a longer one shares. */
     @Test
-    void onlyChainsWhoseTrunkALongerChainSharesAreSuppressed() {
+    void chainsAreThoseOfAllCombinationsOfPaths() {
         Random random = new Random(1);
-        for (int round = 0; round < 200; round++) {
-            List<Chain> chains = new ArrayList<>();
-            for (int i = random.nextInt(30); i >= 0; i--) {
-                Chain chain = new Chain();
-                for (int k = random.nextInt(5); k >= 0; k--) {
-                    DataFlowPath path = new DataFlowPath();
-                    path.id = DataFlowPathId.of(EntrypointId.deserialize("p" + random.nextInt(3)), "");
-                    chain.segments.add(new PipelineGraphBuilder.Segment(path, null, null));
+        for (int round = 0; round < 300; round++) {
+            int entrypoints = 2 + random.nextInt(4);
+            List<DataFlowPath> paths = new ArrayList<>();
+            for (int e = 0; e < entrypoints; e++) {
+                for (int k = random.nextInt(3); k >= 0; k--) paths.add(path("E" + e + "#p" + k, "E" + e));
+            }
+            for (DataFlowPath from : paths) {
+                for (int k = random.nextInt(4); k > 0; k--) {
+                    DataFlowPath to = paths.get(random.nextInt(paths.size()));
+                    if (to != from) sink(from, to.id.serialize());
                 }
-                chains.add(chain);
             }
-            List<List<DataFlowPathId>> ids = chains.stream()
-                    .map(chain -> chain.segments.stream()
-                            .map(segment -> segment.path.id)
-                            .toList())
-                    .toList();
-            List<Chain> expected = new ArrayList<>();
-            for (int i = 0; i < chains.size(); i++) {
-                List<DataFlowPathId> own = ids.get(i);
-                List<DataFlowPathId> trunk = own.subList(0, own.size() - 1);
-                boolean shared = ids.stream()
-                        .anyMatch(other -> other.size() > own.size()
-                                && other.subList(0, trunk.size()).equals(trunk));
-                if (own.size() == 1 || !shared) expected.add(chains.get(i));
-            }
+            ArchitectureModel model = model(paths);
+            int maxDepth = 2 + random.nextInt(5);
 
-            assertThat(builder.removePrefixChains(chains)).isEqualTo(expected);
+            assertThat(entrypointsOf(builder.build(model, maxDepth)))
+                    .as("round %d", round)
+                    .doesNotHaveDuplicates()
+                    .containsExactlyInAnyOrderElementsOf(allCombinations(model, maxDepth));
+        }
+    }
+
+    @Test
+    void entrypointsWithManyParametersMakeOneChain() {
+        List<DataFlowPath> paths = new ArrayList<>();
+        for (int e = 0; e < 8; e++) {
+            for (int parameter = 0; parameter < 12; parameter++) {
+                DataFlowPath path = path("E" + e + "#p" + parameter, "E" + e);
+                for (int next = 0; e < 7 && next < 12; next++) sink(path, "E" + (e + 1) + "#p" + next);
+                paths.add(path);
+            }
+        }
+
+        List<Chain> chains = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> builder.build(model(paths), 32));
+
+        assertThat(entrypointsOf(chains))
+                .containsExactly(List.of("E0#", "E1#", "E2#", "E3#", "E4#", "E5#", "E6#", "E7#"));
+        assertThat(chains.getFirst().limited).isFalse();
+    }
+
+    @Test
+    void entrypointsThatAllLeadToEachOtherAreLimitedWithoutLosingAHandoff() {
+        int listeners = 12;
+        List<DataFlowPath> paths = new ArrayList<>();
+        DataFlowPath start = path("R", "R");
+        paths.add(start);
+        for (int from = 0; from < listeners; from++) {
+            DataFlowPath path = path("L" + from, "L" + from);
+            sink(start, "L" + from);
+            for (int to = 0; to < listeners; to++) if (to != from) sink(path, "L" + to);
+            paths.add(path);
+        }
+        DataFlowPath other = path("O", "O");
+        paths.add(other);
+        paths.add(path("P", "P"));
+        sink(other, "P");
+
+        List<Chain> chains = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> builder.build(model(paths), 32));
+
+        Set<String> handoffs = new HashSet<>();
+        for (List<String> chain : entrypointsOf(chains)) {
+            assertThat(chain).doesNotHaveDuplicates();
+            for (int i = 1; i < chain.size(); i++) handoffs.add(chain.get(i - 1) + ">" + chain.get(i));
+        }
+        assertThat(handoffs).hasSize(listeners + listeners * (listeners - 1) + 1);
+        assertThat(chains)
+                .hasSizeLessThan(200)
+                .allSatisfy(chain ->
+                        assertThat(chain.limited).isEqualTo(!"O#".equals(chain.segments.getFirst().entrypoint.name)));
+    }
+
+    private ArchitectureModel model(List<DataFlowPath> paths) {
+        ArchitectureModel model = new ArchitectureModel("test");
+        paths.stream()
+                .map(path -> path.entrypointId.serialize())
+                .distinct()
+                .forEach(id -> model.entrypoints.add(ep(id, EntrypointType.MESSAGING_CONSUMER)));
+        model.dataFlowPaths.addAll(paths);
+        return model;
+    }
+
+    private static List<List<String>> entrypointsOf(List<Chain> chains) {
+        return chains.stream()
+                .map(chain -> chain.segments.stream()
+                        .map(segment -> segment.path.entrypointId.serialize())
+                        .toList())
+                .toList();
+    }
+
+    private static Set<List<String>> allCombinations(ArchitectureModel model, int maxDepth) {
+        WorkflowGraph graph = new WorkflowGraphBuilder().build(model);
+        List<List<DataFlowPath>> all = new ArrayList<>();
+        for (DataFlowPath root : graph.rootPaths()) combine(List.of(root), graph, maxDepth, all);
+        Set<List<String>> result = new LinkedHashSet<>();
+        for (List<DataFlowPath> own : all) {
+            List<DataFlowPath> trunk = own.subList(0, own.size() - 1);
+            boolean shared = all.stream()
+                    .anyMatch(other -> other.size() > own.size()
+                            && other.subList(0, trunk.size()).equals(trunk));
+            if (own.size() > 1 && !shared) {
+                result.add(
+                        own.stream().map(path -> path.entrypointId.serialize()).toList());
+            }
+        }
+        return result;
+    }
+
+    private static void combine(
+            List<DataFlowPath> chain, WorkflowGraph graph, int maxDepth, List<List<DataFlowPath>> all) {
+        all.add(chain);
+        if (chain.size() == maxDepth) return;
+        for (WorkflowLink link : graph.linksFrom(chain.getLast().id.serialize())) {
+            DataFlowPath next = graph.pathById().get(link.toPathId());
+            if (chain.stream().anyMatch(path -> path.entrypointId.equals(next.entrypointId))) continue;
+            List<DataFlowPath> longer = new ArrayList<>(chain);
+            longer.add(next);
+            combine(longer, graph, maxDepth, all);
         }
     }
 

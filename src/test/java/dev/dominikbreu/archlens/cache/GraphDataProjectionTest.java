@@ -27,7 +27,8 @@ class GraphDataProjectionTest {
                                 "chain:12",
                                 2,
                                 "de.homeinstead.phoenix.controller.ServiceRequestController#update:PUT:/serviceRequest/{id}",
-                                List.of("messaging")),
+                                List.of("messaging"),
+                                false),
                         new GraphQuery.DataFlowPathNode(
                                 GraphNodeId.of("serviceRequest#serviceRequest"),
                                 "serviceRequest#serviceRequest",
@@ -136,7 +137,8 @@ class GraphDataProjectionTest {
                                 "chain:selected",
                                 2,
                                 "example.CustomerController#update:PUT:/customer/{id}",
-                                List.of("messaging")),
+                                List.of("messaging"),
+                                false),
                         path("customer#customer", "example.CustomerController#update:PUT:/customer/{id}", "customer"),
                         path(
                                 "address#event",

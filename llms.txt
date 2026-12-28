@@ -267,7 +267,8 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   `segmentCount`, `rootEntrypointId`, and `linkKinds` (comma-separated handoff
   kinds in traversal order); each `HAS_SEGMENT` edge carries `segmentIndex` and,
   for non-root segments, `linkKind` + `incomingSinkId` + the channel/field
-  property — giving graph-only clients parity with `render_pipeline`.
+  property — giving graph-only clients parity with `render_pipeline`. `limited=true` on a chain means that
+  its root starts more than the 100 recorded per root: the chains then show every handoff, not every order.
 - Property graph metadata should preserve extracted evidence, not just topology.
   Messaging entrypoints expose `channelName` / `broker` / `topic`, messaging and
   persistence sinks expose destination/entity/link evidence, external systems are

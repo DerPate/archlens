@@ -361,6 +361,50 @@ class RenderPipelineToolTest {
         return c;
     }
 
+    @Test
+    void execute_tellsThatNotEveryOrderOfAPipelineIsListed() throws Exception {
+        String partly = "%% limited: more pipelines start here than are listed; those listed show every handoff\n";
+        ArchitectureModel model = buildTwoChainModel(
+                "root1", EntrypointType.MESSAGING_CONSUMER, "root2", EntrypointType.MESSAGING_CONSUMER);
+        ToolResult complete = new RenderPipelineTool(stubbedCache(model)).execute(Map.of());
+
+        DataFlowPath root = model.dataFlowPaths.getFirst();
+        List<DataFlowPath> listeners = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            Entrypoint listener = new Entrypoint();
+            listener.id = EntrypointId.deserialize("listener" + i);
+            listener.name = "listener" + i;
+            listener.type = EntrypointType.MESSAGING_CONSUMER;
+            listener.componentId = ComponentId.of("ds");
+            model.entrypoints.add(listener);
+            DataFlowPath path = new DataFlowPath();
+            path.id = DataFlowPathId.of(listener.id, "x");
+            path.entrypointId = listener.id;
+            path.steps.add(new DataFlowStep(0, ComponentId.of("ds"), "Downstream", "handle", "x"));
+            listeners.add(path);
+        }
+        for (DataFlowPath from : listeners) {
+            DataFlowSink sink = new DataFlowSink();
+            sink.kind = DataFlowSink.Kind.MESSAGING;
+            sink.channel = "all";
+            listeners.stream().filter(to -> to != from).forEach(to -> sink.linkedPathIds.add(to.id));
+            from.sinks.add(sink);
+            root.sinks.getFirst().linkedPathIds.add(from.id);
+        }
+        model.dataFlowPaths.addAll(listeners);
+        ModelCache cache = stubbedCache(model);
+        ToolResult limited = new RenderPipelineTool(cache).execute(Map.of());
+
+        assertThat(complete.text()).doesNotContain("limited");
+        assertThat(limited.text().split("(?=%% chain )"))
+                .filteredOn(chain -> chain.contains(partly))
+                .hasSize(1)
+                .allMatch(chain -> chain.contains("root=root1"));
+        assertThat(cache.graph().findNodes("PipelineChain", null, Map.of(), 1000))
+                .anyMatch(node -> Boolean.TRUE.equals(node.properties().get("limited")))
+                .anyMatch(node -> !node.properties().containsKey("limited"));
+    }
+
     /** Creates a ModelCache with the given model projected in-memory, no disk I/O. */
     private ModelCache stubbedCache(ArchitectureModel model) {
         ModelCache cache = new ModelCache(null);

@@ -941,6 +941,7 @@ public class GraphQuery {
         if (segEdges.isEmpty()) return null;
         segEdges.sort(Comparator.comparingInt(e -> eInt(e, "segmentIndex")));
         Chain chain = new Chain();
+        chain.limited = vBool(chainV, "limited");
         Map<String, DataFlowSink> prevSinksByVertexId = null;
         for (Edge segEdge : segEdges) {
             Vertex pathV = segEdge.inVertex();
@@ -2163,7 +2164,8 @@ public class GraphQuery {
                         name,
                         vInt(vertex, "segmentCount"),
                         vStr(vertex, "rootEntrypointId"),
-                        vList(vertex, "linkKinds"));
+                        vList(vertex, "linkKinds"),
+                        vBool(vertex, "limited"));
             default -> new UnknownNode(nodeId, vertex.label(), name, properties(vertex));
         };
     }
@@ -4044,9 +4046,15 @@ public class GraphQuery {
      * @param segmentCount the number of segments in the chain
      * @param rootEntrypointId the entrypoint the chain starts from
      * @param linkKinds the kinds of workflow links joining the segments
+     * @param limited whether more chains start at the same entrypoint than are listed; those listed show every handoff
      */
     public record PipelineChainNode(
-            GraphNodeId id, String name, int segmentCount, String rootEntrypointId, List<String> linkKinds)
+            GraphNodeId id,
+            String name,
+            int segmentCount,
+            String rootEntrypointId,
+            List<String> linkKinds,
+            boolean limited)
             implements GraphNode {
         /** Vertex label: {@code "PipelineChain"}.
          *
@@ -4069,7 +4077,9 @@ public class GraphQuery {
                     "rootEntrypointId",
                     rootEntrypointId,
                     "linkKinds",
-                    linkKinds.isEmpty() ? null : String.join(",", linkKinds));
+                    linkKinds.isEmpty() ? null : String.join(",", linkKinds),
+                    "limited",
+                    limited ? true : null);
         }
 
         /** Matches by id or root entrypoint id.

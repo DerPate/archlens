@@ -846,6 +846,10 @@ Arguments:
 
 Requires `index_workspace` to have been called first. Chain quality depends on
 typed workflow links derived from `DataFlowSink.linkedPathIds` — i.e. channel
+Up to 100 chains are recorded per root entrypoint. Entrypoints that all hand off to each other, such as listeners
+using the same tables, can follow each other in far more orders. Then fewer chains are recorded, which together show
+every handoff that can be reached from the root on the shortest way. They are preceded by a `%% limited:` comment.
+
 names and field names must be resolvable from source. When a sink carries no
 `linkedPathIds` the diagram ends at that sink node and no forwarding arc is drawn;
 this is correct behaviour, not a rendering error. When no chains are found at all
@@ -1066,7 +1070,8 @@ Useful graph properties include:
 - PipelineChain nodes (label `PipelineChain`): one internal graph vertex per end-to-end pipeline
   produced by stitching typed workflow links forward across entrypoint
   boundaries. Properties: `segmentCount`, `rootEntrypointId`, `linkKinds`
-  (comma-separated handoff kinds in traversal order, e.g. `store,messaging`).
+  (comma-separated handoff kinds in traversal order, e.g. `store,messaging`) and `limited=true` if more chains
+  start at the root entrypoint than are recorded.
   These nodes are queryable through `query_architecture_graph`, but public graph
   exports move them into `projections.pipelines` rather than serializing them as
   ordinary `snapshot.nodes`.
