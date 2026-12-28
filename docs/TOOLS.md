@@ -1557,11 +1557,16 @@ Arguments:
 
 ## `export_graph_viewer`
 
-Write a single HTML file (its rendering libraries load from CDNs) for visually debugging the detected architecture
-graph. The viewer embeds the same graph export payload as `export_graph_data`: the
-raw snapshot plus any viewer-ready projections. It shows nodes, edges, labels,
-filters, search, and raw property inspection. For richer interaction, prefer
-`export_graph_data` and load the result in the standalone graph viewer app.
+Write a single HTML file for visually debugging the detected architecture graph. It is the viewer app from
+`viewer/` with the same payload as `export_graph_data` embedded: the raw snapshot plus any viewer-ready
+projections. The file contains everything it needs, so it works offline; that makes it about 0.7 MB larger
+than the graph itself.
+
+It has pipelines, quick views, filters, search, neighborhoods and raw property inspection. One line stands for
+all edges of the same kind between two nodes; hovering or clicking it lists them. A dashed line is uncertain
+(`ambiguous=true`, or a `resolution` other than `resolved`). An orange line is code that does not run as part of
+its caller (`execution` is `launched`, `registered`, `deferred` or `collected`). Edges from a node to itself are
+only drawn if they are dashed or orange.
 
 Arguments:
 

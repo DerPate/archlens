@@ -1,5 +1,10 @@
 # Update Log
 
+## 2026-12-28
+- **Update**: Rewrote [export_graph_viewer](tools/export-graph-viewer.md): the export is now the viewer
+  app from `viewer/` and works offline. It is back to `status: draft` and its earlier verifications are
+  history until reviewed again.
+
 ## 2026-11-22
 - **Verification**: `human:dominik` approved the two corrections to
   [render_pipeline](tools/render-pipeline.md), which is `stable` again.

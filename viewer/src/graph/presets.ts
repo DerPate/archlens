@@ -14,7 +14,7 @@ export const GRAPH_PRESETS: Preset[] = [
     id: 'calls',
     name: 'Calls',
     nodeLabels: ['Component', 'Entrypoint', 'Interface'],
-    edgeLabels: ['CALLS', 'EXPOSES', 'AT_COMPONENT', 'OWNS'],
+    edgeLabels: ['CALLS', 'REGISTERS', 'EXPOSES', 'AT_COMPONENT', 'OWNS'],
     visibleLimit: 1200
   },
   {
@@ -27,8 +27,8 @@ export const GRAPH_PRESETS: Preset[] = [
   {
     id: 'dependencies',
     name: 'Dependencies',
-    nodeLabels: ['Application', 'Component', 'Deployment', 'ExternalSystem'],
-    edgeLabels: ['DEPENDS_ON', 'DEPLOYS', 'OWNS'],
+    nodeLabels: ['Application', 'Component', 'Deployment', 'ExternalSystem', 'ExternalType'],
+    edgeLabels: ['DEPENDS_ON', 'USES_EXTERNAL_TYPE', 'DEPLOYS', 'OWNS'],
     visibleLimit: 1500
   }
 ];

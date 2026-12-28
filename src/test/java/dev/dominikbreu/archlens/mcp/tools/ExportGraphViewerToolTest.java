@@ -45,7 +45,7 @@ class ExportGraphViewerToolTest {
         assertThat(result).contains("Nodes: 1");
         assertThat(result).contains("Edges: 0");
         assertThat(Files.readString(output))
-                .contains("Architecture Graph Viewer")
+                .contains("ArchLens Graph Viewer")
                 .contains("\"projections\"")
                 .contains("\"pipelines\"")
                 .contains("PaymentService");

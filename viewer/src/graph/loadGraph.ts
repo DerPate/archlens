@@ -10,6 +10,12 @@ export async function loadGraphFromFile(file: File): Promise<GraphPayload> {
   return parseGraphPayload(JSON.parse(await file.text()));
 }
 
+/** The graph that `export_graph_viewer` wrote into this page, if any. */
+export function embeddedGraph(): GraphPayload | null {
+  const json = document.getElementById('archlens-graph')?.textContent?.trim();
+  return json ? parseGraphPayload(JSON.parse(json)) : null;
+}
+
 export function parseGraphPayload(value: unknown): GraphPayload {
   if (!isRecord(value)) throw new Error('Graph data must be a JSON object.');
   if (!isRecord(value.snapshot)) throw new Error('Graph data is missing snapshot.');

@@ -13,7 +13,7 @@ const INTERPRETED_VIEW_NODE_LABELS = new Set([
   'RuntimeFlow',
   'RuntimeFlowStep'
 ]);
-const COMPONENT_FLOW_EDGES = new Set(['CALLS', 'DEPENDS_ON']);
+const COMPONENT_FLOW_EDGES = new Set(['CALLS', 'REGISTERS', 'DEPENDS_ON']);
 
 export function createInitialFilterState(payload: GraphPayload): FilterState {
   return {

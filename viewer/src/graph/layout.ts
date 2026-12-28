@@ -9,7 +9,7 @@ cytoscape.use(fcose);
 
 export function buildElements(nodes: GraphNode[], edges: GraphEdge[], labels: string[]): cytoscape.ElementDefinition[] {
   const positions = groupedGridPositions(nodes);
-  const nodeIds = new Set(nodes.map((n) => n.id));
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
   return [
     ...nodes.map((node) => ({
       data: {
@@ -23,17 +23,17 @@ export function buildElements(nodes: GraphNode[], edges: GraphEdge[], labels: st
       },
       position: positions.get(node.id) ?? { x: 0, y: 0 }
     })),
-    ...deduplicateEdges(edges)
-      .filter((e) => nodeIds.has(e.fromId) && nodeIds.has(e.toId))
-      .map((edge) => ({
-        data: {
-          id: `${edge.fromId}->${edge.toId}:${edge.label}`,
-          source: edge.fromId,
-          target: edge.toId,
-          label: edge.label,
-          raw: edge
-        }
-      }))
+    ...groupEdges(edges.filter((e) => nodeById.has(e.fromId) && nodeById.has(e.toId))).map(({ id, classes, group }) => ({
+      classes,
+      data: {
+        id,
+        source: group[0].fromId,
+        target: group[0].toId,
+        label: group.length > 1 ? `${group[0].label} ×${group.length}` : group[0].label,
+        tooltip: edgeTooltip(group, nodeById),
+        raw: group
+      }
+    }))
   ];
 }
 
@@ -57,10 +57,16 @@ export function syncElements(cy: cytoscape.Core, elements: cytoscape.ElementDefi
       const existing = cy.getElementById(id);
       if (existing.nonempty()) {
         existing.data(element.data ?? {});
-        if (existing.isNode() && element.position) existing.position(element.position);
       } else {
         cy.add(element);
         topologyChanged = true;
+      }
+    }
+
+    // Without a change no layout follows, so the nodes have to stay where the last one put them.
+    if (topologyChanged) {
+      for (const element of elements) {
+        if (element.position) cy.getElementById(stringData(element, 'id')).position(element.position);
       }
     }
   });
@@ -116,6 +122,14 @@ export function cytoscapeStyle(edgeOpacity: number, showEdgeLabels: boolean, sho
         color: '#64748b',
         'text-rotation': 'autorotate'
       } as cytoscape.Css.Edge
+    },
+    {
+      selector: 'edge.uncertain',
+      style: { 'line-style': 'dashed' } as cytoscape.Css.Edge
+    },
+    {
+      selector: 'edge.later',
+      style: { 'line-color': '#d97706', 'target-arrow-color': '#d97706' } as cytoscape.Css.Edge
     },
     {
       selector: 'edge:selected',
@@ -208,15 +222,49 @@ function stringData(element: cytoscape.ElementDefinition, key: string): string {
   return typeof value === 'string' ? value : '';
 }
 
-function deduplicateEdges(edges: GraphEdge[]): GraphEdge[] {
-  const seen = new Set<string>();
-  return edges.filter((e) => {
-    if (e.fromId === e.toId) return false;
-    const key = `${e.fromId}->${e.toId}:${e.label}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
+interface EdgeGroup {
+  id: string;
+  classes: string;
+  group: GraphEdge[];
+}
+
+/** One line for all edges of the same kind between two nodes. */
+function groupEdges(edges: GraphEdge[]): EdgeGroup[] {
+  const groups = new Map<string, EdgeGroup>();
+  for (const edge of edges) {
+    const classes = edgeClasses(edge);
+    // Calls within a component say little, unless they are uncertain or run later.
+    if (edge.fromId === edge.toId && !classes) continue;
+    const id = [`${edge.fromId}->${edge.toId}:${edge.label}`, classes].filter(Boolean).join(':');
+    const existing = groups.get(id);
+    if (existing) existing.group.push(edge);
+    else groups.set(id, { id, classes, group: [edge] });
+  }
+  return [...groups.values()];
+}
+
+/** Values of `execution` for code that does not run as part of its caller. */
+const RUNS_LATER = new Set(['launched', 'registered', 'deferred', 'collected']);
+
+function edgeClasses(edge: GraphEdge): string {
+  const { ambiguous, execution, resolution } = edge.properties;
+  const uncertain = ambiguous === true || (typeof resolution === 'string' && resolution !== 'resolved');
+  return [uncertain ? 'uncertain' : '', RUNS_LATER.has(execution as string) ? 'later' : ''].filter(Boolean).join(' ');
+}
+
+const TOOLTIP_EDGES = 8;
+
+function edgeTooltip(group: GraphEdge[], nodeById: Map<string, GraphNode>): string {
+  const lines = group.slice(0, TOOLTIP_EDGES).map((edge) => {
+    const { ambiguous, execution, fromMethod, resolution, toMethod } = edge.properties;
+    const from = fromMethod || nodeById.get(edge.fromId)?.name || edge.fromId;
+    const to = toMethod || nodeById.get(edge.toId)?.name || edge.toId;
+    const certainty = resolution && resolution !== 'resolved' ? resolution : ambiguous === true ? 'ambiguous' : '';
+    const notes = [certainty, execution].filter(Boolean).join(', ');
+    return `${from} → ${to}${notes ? ` (${notes})` : ''}`;
   });
+  if (group.length > TOOLTIP_EDGES) lines.push(`… ${group.length - TOOLTIP_EDGES} more`);
+  return [`[${group[0].label}]`, ...lines].join('\n');
 }
 
 function labelColor(label: string, labels: string[]): string {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyPreset, createInitialFilterState, visibleGraph } from './filters';
-import { PIPELINE_PRESET } from './presets';
+import { GRAPH_PRESETS, PIPELINE_PRESET } from './presets';
 import type { GraphPayload } from './types';
 
 const payload: GraphPayload = {
@@ -151,5 +151,33 @@ describe('graph filters', () => {
 
     expect(graph.nodes.map((node) => node.id)).toEqual(['entry', 'controller', 'service']);
     expect(graph.edges.map((edge) => edge.label)).toEqual(['STARTS_AT', 'CALLS']);
+  });
+
+  it.each([
+    ['calls', 'REGISTERS', 'Component'],
+    ['dependencies', 'USES_EXTERNAL_TYPE', 'ExternalType']
+  ])('shows in the %s view also %s edges to %s nodes', (id, edgeLabel, nodeLabel) => {
+    const preset = GRAPH_PRESETS.find((candidate) => candidate.id === id);
+
+    expect(preset?.edgeLabels).toContain(edgeLabel);
+    expect(preset?.nodeLabels).toContain(nodeLabel);
+  });
+
+  it('expands entrypoint neighborhoods to the code its component registers', () => {
+    const registering: GraphPayload = {
+      snapshot: {
+        ...payload.snapshot,
+        edges: [
+          { fromId: 'entry', toId: 'controller', label: 'STARTS_AT', properties: {} },
+          { fromId: 'controller', toId: 'service', label: 'REGISTERS', properties: {} }
+        ]
+      }
+    };
+    const state = createInitialFilterState(registering);
+    state.mode = 'neighborhood';
+    state.selectedNodeId = 'entry';
+    state.edgeLabels = new Set(['STARTS_AT', 'REGISTERS']);
+
+    expect(visibleGraph(registering, state).nodes.map((node) => node.id)).toEqual(['entry', 'controller', 'service']);
   });
 });

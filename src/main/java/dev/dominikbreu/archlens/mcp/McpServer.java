@@ -492,7 +492,7 @@ public class McpServer {
         specs.add(toolSpec(
                 "export_graph_viewer",
                 "Export Graph Viewer",
-                "Write a single-file HTML viewer using the same graph export payload as export_graph_data. It loads its rendering libraries from public CDNs.",
+                "Write a single-file HTML viewer using the same graph export payload as export_graph_data. It works offline.",
                 schema().opt("outputPath", TYPE_STRING, "Output HTML path (default docs/GRAPH_VIEWER.html)")
                         .opt("limit", TYPE_INTEGER, "Maximum graph nodes to export (default 5000)"),
                 schema().opt("outputPath", TYPE_STRING, "Written file path")

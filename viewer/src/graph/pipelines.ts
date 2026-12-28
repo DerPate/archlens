@@ -10,6 +10,21 @@ export interface PipelineGraph {
 }
 
 export function pipelineSummaries(payload: GraphPayload): PipelineSummary[] {
+  return withDistinctTitles(collectPipelines(payload));
+}
+
+/** Pipelines that start at the same entrypoint also name where they continue. */
+function withDistinctTitles(pipelines: PipelineSummary[]): PipelineSummary[] {
+  const count = new Map<string, number>();
+  for (const { title } of pipelines) count.set(title, (count.get(title) ?? 0) + 1);
+  return pipelines.map((pipeline) => {
+    if (count.get(pipeline.title) === 1) return pipeline;
+    const next = pipeline.segments.slice(1).map((segment) => segment.title.replace(/ #\*$/, ''));
+    return { ...pipeline, title: [pipeline.title, ...next].join(' → ') };
+  });
+}
+
+function collectPipelines(payload: GraphPayload): PipelineSummary[] {
   if (payload.projections?.pipelines) {
     const nodeById = new Map(payload.snapshot.nodes.map((node) => [node.id, node]));
     return payload.projections.pipelines.map((pipeline) => ({

@@ -47,10 +47,10 @@ class ToolClaimsTest {
     }
 
     @Test
-    void theGraphViewerIsNotDescribedAsSelfContained() {
+    void theGraphViewerIsDescribedAsWorkingOffline() {
         assertThat(tool("export_graph_viewer").description())
-                .doesNotContain("self-contained")
-                .contains("CDN");
+                .contains("offline")
+                .doesNotContain("CDN");
     }
 
     @ParameterizedTest

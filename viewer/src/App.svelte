@@ -3,7 +3,7 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import { applyPreset, createInitialFilterState, visibleGraph } from './graph/filters';
   import { buildElements, cytoscapeStyle, forceLayout, pipelineLayout, syncElements } from './graph/layout';
-  import { loadGraphFromFile, loadGraphFromUrl } from './graph/loadGraph';
+  import { embeddedGraph, loadGraphFromFile, loadGraphFromUrl } from './graph/loadGraph';
   import { pipelineSummaries, selectedPipelineGraph } from './graph/pipelines';
   import { GRAPH_PRESETS } from './graph/presets';
   import type { PipelineSummary } from './graph/pipelines';
@@ -13,7 +13,7 @@
   let cy: cytoscape.Core | null = null;
   let payload: GraphPayload | null = null;
   let state: FilterState | null = null;
-  let selected: GraphNode | GraphEdge | null = null;
+  let selected: GraphNode | GraphEdge[] | null = null;
   let status = 'Load an exported graph JSON file.';
   let tooltip: { x: number; y: number; text: string } | null = null;
   let exploreClickedNode = false;
@@ -35,6 +35,16 @@
   );
 
   onMount(() => {
+    try {
+      const embedded = embeddedGraph();
+      if (embedded) {
+        setPayload(embedded);
+        return;
+      }
+    } catch (error) {
+      status = String(error);
+      return;
+    }
     const graphUrl = new URLSearchParams(location.search).get('graph') ?? '/phoenix-graph.json';
     void loadFromUrl(graphUrl, false);
   });
@@ -200,18 +210,18 @@
         }
       });
       cy.on('tap', 'edge', (event) => {
-        selected = event.target.data('raw') as GraphEdge;
+        selected = event.target.data('raw') as GraphEdge[];
       });
-      cy.on('mouseover', 'node', (event) => {
+      cy.on('mouseover', 'node, edge', (event) => {
         const orig = event.originalEvent as MouseEvent;
         tooltip = { x: orig.clientX + 14, y: orig.clientY + 14, text: event.target.data('tooltip') as string };
       });
-      cy.on('mousemove', 'node', (event) => {
+      cy.on('mousemove', 'node, edge', (event) => {
         if (!tooltip) return;
         const orig = event.originalEvent as MouseEvent;
         tooltip = { ...tooltip, x: orig.clientX + 14, y: orig.clientY + 14 };
       });
-      cy.on('mouseout', 'node', () => { tooltip = null; });
+      cy.on('mouseout', 'node, edge', () => { tooltip = null; });
     } else {
       cy.style(cytoscapeStyle(edgeOpacity, renderEdgeLabels, renderLabels));
       topologyChanged = syncElements(cy, elements);
@@ -326,7 +336,7 @@
       </label>
       <label>
         Neighborhood radius
-        <select value={state?.radius ?? 1} on:change={(event) => updateRadius(Number((event.target as HTMLSelectElement).value))}>
+        <select value={String(state?.radius ?? 1)} on:change={(event) => updateRadius(Number((event.target as HTMLSelectElement).value))}>
           <option value="1">1 hop</option>
           <option value="2">2 hops</option>
           <option value="3">3 hops</option>
@@ -384,7 +394,7 @@
     {#if selected && 'id' in selected}
       <button type="button" on:click={exploreSelectedNode}>Show neighborhood</button>
     {/if}
-    <pre>{selected ? JSON.stringify(selected, null, 2) : 'Click a node or edge.'}</pre>
+    <pre>{selected ? JSON.stringify(Array.isArray(selected) && selected.length === 1 ? selected[0] : selected, null, 2) : 'Click a node or edge.'}</pre>
   </aside>
 </div>
 

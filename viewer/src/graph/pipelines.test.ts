@@ -293,3 +293,34 @@ describe('entrypointTitle', () => {
     expect(entrypointTitle(id)).toBe(title);
   });
 });
+
+describe('titles of pipelines that start at the same entrypoint', () => {
+  const pipeline = (id: string, ...segments: string[]) => ({
+    id,
+    title: segments[0],
+    subtitle: 'store',
+    rootEntrypointId: 'root',
+    segments: segments.map((title, index) => ({ id: `${id}:${index}`, index, title: `${title} #*` })),
+    segmentIds: [],
+    nodeIds: [],
+    edgeKeys: []
+  });
+  const titles = (...pipelines: ReturnType<typeof pipeline>[]) =>
+    pipelineSummaries({ snapshot: { ...payload.snapshot, nodes: [], edges: [] }, projections: { pipelines } }).map(
+      (summary) => summary.title
+    );
+
+  it('names where each of them continues', () => {
+    expect(titles(pipeline('1', 'Button.onClick', 'main'), pipeline('2', 'Button.onClick', 'watch'))).toEqual([
+      'Button.onClick → main',
+      'Button.onClick → watch'
+    ]);
+  });
+
+  it('leaves a title alone that occurs once', () => {
+    expect(titles(pipeline('1', 'Button.onClick', 'main'), pipeline('2', 'start', 'main'))).toEqual([
+      'Button.onClick',
+      'start'
+    ]);
+  });
+});
