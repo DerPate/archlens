@@ -19,6 +19,8 @@ public class GraphViewerHtmlRenderer {
     private static String escapeScriptString(String json) {
         return json.replace("\\", "\\\\")
                 .replace("'", "\\'")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
                 .replace("<", "\\u003c")
                 .replace(">", "\\u003e")
                 .replace("&", "\\u0026")

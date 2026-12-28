@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pipelineSummaries, selectedPipelineGraph } from './pipelines';
+import { entrypointTitle, pipelineSummaries, selectedPipelineGraph } from './pipelines';
 import type { GraphPayload } from './types';
 
 const payload: GraphPayload = {
@@ -280,5 +280,16 @@ describe('pipeline explorer model', () => {
     ]);
     expect(graph.nodes.map((node) => node.label)).not.toContain('PipelineChain');
     expect(graph.edges.map((edge) => edge.label)).toEqual(['REACHES', 'AT_COMPONENT']);
+  });
+});
+
+describe('entrypointTitle', () => {
+  it.each([
+    ['shop.Main.kt#main', 'Main.kt.main'],
+    ['Main.kt#main', 'Main.kt.main'],
+    ['shop.Screen.kt#Screen:ui:Button.onClick', 'Screen.kt.Screen ui Button.onClick'],
+    ['shop.Main#main', 'Main.main']
+  ])('titles %s as %s', (id, title) => {
+    expect(entrypointTitle(id)).toBe(title);
   });
 });

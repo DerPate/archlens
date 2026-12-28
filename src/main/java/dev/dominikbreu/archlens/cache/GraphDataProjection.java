@@ -340,7 +340,7 @@ public final class GraphDataProjection {
         int methodSeparator = ownerAndMethod.lastIndexOf('#');
         String owner = methodSeparator >= 0 ? ownerAndMethod.substring(0, methodSeparator) : ownerAndMethod;
         String method = methodSeparator >= 0 ? ownerAndMethod.substring(methodSeparator + 1) : "";
-        String simpleOwner = owner.substring(owner.lastIndexOf('.') + 1);
+        String simpleOwner = simpleOwner(owner);
 
         if ("spring-listener".equals(firstDetail) && !secondDetail.isBlank()) {
             return simpleOwner + "." + method + " "
@@ -351,6 +351,12 @@ public final class GraphDataProjection {
         }
         if (!firstDetail.isBlank()) return simpleOwner + "." + method + " " + firstDetail;
         return method.isBlank() ? simpleOwner : simpleOwner + "." + method;
+    }
+
+    /** The owner without its package. A Kotlin file such as {@code shop.Main.kt} keeps its extension. */
+    private static String simpleOwner(String owner) {
+        int nameEnd = owner.endsWith(".kt") ? owner.length() - ".kt".length() : owner.length();
+        return owner.substring(owner.lastIndexOf('.', nameEnd - 1) + 1);
     }
 
     /**

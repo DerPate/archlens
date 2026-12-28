@@ -54,4 +54,14 @@ class GraphViewerHtmlRendererTest {
         assertThat(html).contains("\"pipelines\"");
         assertThat(html).contains("const GRAPH_DATA = JSON.parse(");
     }
+
+    @Test
+    void keepsPrettyPrintedJsonInOneScriptStringLiteral() {
+        String html = new GraphViewerHtmlRenderer().render("{\r\n  \"snapshot\" : {\n    \"nodes\" : [ ]\n  }\n}");
+
+        assertThat(html.lines().filter(line -> line.contains("JSON.parse(")))
+                .singleElement()
+                .asString()
+                .endsWith("JSON.parse('{\\r\\n  \"snapshot\" : {\\n    \"nodes\" : [ ]\\n  }\\n}');");
+    }
 }

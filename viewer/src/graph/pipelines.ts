@@ -131,7 +131,8 @@ export function entrypointTitle(entrypointId: string): string {
   const methodSeparator = ownerAndMethod.lastIndexOf('#');
   const owner = methodSeparator >= 0 ? ownerAndMethod.slice(0, methodSeparator) : ownerAndMethod;
   const method = methodSeparator >= 0 ? ownerAndMethod.slice(methodSeparator + 1) : '';
-  const simpleOwner = owner.split('.').at(-1) || owner;
+  // A Kotlin file such as shop.Main.kt keeps its extension.
+  const simpleOwner = owner.split('.').slice(owner.endsWith('.kt') ? -2 : -1).join('.') || owner;
 
   if (firstDetail === 'spring-listener' && secondDetail) {
     return `${simpleOwner}.${method} ${[secondDetail, thirdDetail].filter(Boolean).join(' ')}`;
