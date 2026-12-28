@@ -4,11 +4,11 @@ test("desktop page shows core ArchLens sections", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: "Architecture understanding for real Java systems." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Architecture understanding for real Java and Kotlin systems." })).toBeVisible();
   await expect(page.getByAltText("ArchLens")).toHaveAttribute("src", "/wordmark.svg");
   await expect(page.getByText("MCP architecture analysis built on Spoon.")).toBeVisible();
   await expect(page.getByText("Entrypoint discovery")).toBeVisible();
-  await expect(page.getByText("From Java source to a queryable architecture graph.")).toBeVisible();
+  await expect(page.getByText("From Java and Kotlin source to a queryable architecture graph.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Explore ArchLens without wiring an MCP client." })).toBeVisible();
   await expect(page.getByText("Build the server, then let your MCP client ask better questions.")).toBeVisible();
   await expect(page.locator("link[rel=\"icon\"][media=\"(prefers-color-scheme: light)\"]")).toHaveAttribute("href", "/favicon-light.svg");
@@ -23,9 +23,10 @@ test("tools are grouped into ordered phase sections", async ({ page }) => {
   await expect(groups).toHaveCount(4);
   await expect(groups.locator(".tool-group-heading")).toHaveText(["Index", "Query", "Render", "Export"]);
   await expect(groups.nth(0).locator(".tool-card-phase")).toHaveText(["Index"]);
-  await expect(groups.nth(1).locator(".tool-card-phase")).toHaveText(Array(11).fill("Query"));
+  await expect(groups.nth(1).locator(".tool-card-phase")).toHaveText(Array(12).fill("Query"));
   await expect(groups.nth(2).locator(".tool-card-phase")).toHaveText(Array(7).fill("Render"));
   await expect(groups.nth(3).locator(".tool-card-phase")).toHaveText(Array(5).fill("Export"));
+  await expect(page.locator("#tools .section-title")).toContainText(`${await groups.locator(".tool-card").count()} typed tools`);
 });
 
 test("mobile page keeps navigation and primary CTA visible", async ({ page }) => {
@@ -97,6 +98,16 @@ test("landing claims match the product", async ({ page }) => {
   await expect(main).toContainText("eleven question families");
   await expect(main).not.toContainText("Where is order data stored?");
   await expect(main).not.toContainText("self-contained");
+});
+
+test("Kotlin support is stated with its limits", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(page.getByRole("heading", { name: "Java and Kotlin in one graph" })).toBeVisible();
+  const install = page.locator("#install");
+  await expect(install).toContainText("only Compose UI is recognized in Kotlin code");
+  await expect(install.getByRole("link", { name: "what Kotlin support includes" }))
+    .toHaveAttribute("href", "https://github.com/DerPate/archlens#kotlin-support");
 });
 
 test("install offers the release and the migration guide", async ({ page }) => {

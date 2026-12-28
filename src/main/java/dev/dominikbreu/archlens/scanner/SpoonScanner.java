@@ -45,70 +45,35 @@ public class SpoonScanner {
         Launcher launcher = new Launcher();
         launcher.getEnvironment().setNoClasspath(true);
         launcher.getEnvironment().setAutoImports(true);
-        launcher.getEnvironment().setComplianceLevel(21);
+        launcher.getEnvironment().setComplianceLevel(25);
         launcher.getEnvironment().setShouldCompile(false);
 
         for (BuildModule module : modules) {
             addSourceRoots(launcher, module);
         }
 
+        if (modules.stream().allMatch(module -> module.javaSources().isEmpty())) return launcher.getModel();
         launcher.buildModel();
         return launcher.getModel();
     }
 
     /**
-     * Adds source roots for a project directory. For multi-module Maven projects
-     * (pom.xml with &lt;modules&gt;) each module's src/main/java is added recursively.
-     * For single-module projects, src/main/java (or the path itself as fallback) is added.
-     *
-     * @param launcher Spoon launcher to configure
-     * @param root project or module root directory
-     */
-    public void addSourceRoots(Launcher launcher, File root) {
-        if (!root.exists()) return;
-
-        List<String> modules = readMavenModules(root);
-        if (!modules.isEmpty()) {
-            for (String module : modules) {
-                File moduleDir = new File(root, module);
-                addSourceRoots(launcher, moduleDir); // recurse
-            }
-            return;
-        }
-
-        // Single module: prefer src/main/java
-        File srcMain = new File(root, "src/main/java");
-        if (srcMain.exists()) {
-            addInput(launcher, srcMain);
-        } else {
-            addInput(launcher, root);
-        }
-    }
-
-    /**
-     * Adds all source roots declared for a normalized module to the Spoon launcher.
+     * Adds a normalized module's production Java files to the Spoon launcher. Folders are walked in
+     * Spoon's usual order, but only as far as they lead to one of those files.
      *
      * @param launcher the Spoon launcher to configure
-     * @param module the build module whose source roots should be added
+     * @param module the build module whose Java files should be added
      */
     public void addSourceRoots(Launcher launcher, BuildModule module) {
-        if (module == null) return;
-        if (module.sourceRoots().isEmpty()) {
-            addInput(launcher, module.root());
-            return;
-        }
-        for (File sourceRoot : module.sourceRoots()) {
-            if (sourceRoot.exists()) addInput(launcher, sourceRoot);
-        }
-    }
-
-    /** Adds a source path, leaving out whatever lies outside the read boundary. */
-    private static void addInput(Launcher launcher, File source) {
-        if (!ReadBoundary.allows(source)) return;
-        if (source.isDirectory()) {
-            launcher.addInputResource(new ContainedFolder(source));
-        } else {
-            launcher.addInputResource(source.getAbsolutePath());
+        if (module == null || module.javaSources().isEmpty()) return;
+        ApprovedSources approved = ApprovedSources.of(module.javaSources());
+        List<File> roots = module.sourceRoots().isEmpty() ? List.of(module.root()) : module.sourceRoots();
+        for (File root : roots) {
+            if (root.isFile()) {
+                launcher.addInputResource(root.getAbsolutePath());
+            } else if (approved.leadsToSource(root)) {
+                launcher.addInputResource(new ContainedFolder(root, approved));
+            }
         }
     }
 

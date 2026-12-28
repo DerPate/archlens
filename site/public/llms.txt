@@ -1,14 +1,15 @@
 # ArchLens
 
-> MCP architecture analysis for real Java systems — indexes workspaces with Spoon, projects facts into a queryable architecture graph, and exposes typed MCP tools for tracing entrypoints, runtime paths, data flow, and change impact.
+> MCP architecture analysis for real Java and Kotlin/JVM systems — indexes workspaces from source, projects facts into a queryable architecture graph, and exposes typed MCP tools for tracing entrypoints, runtime paths, data flow, and change impact.
 
-Java 25, Spoon, MCP stdio, TinkerGraph, Mermaid, LikeC4
+Java 25, Kotlin/JVM, Spoon, MCP stdio, TinkerGraph, Mermaid, LikeC4
 
 ## Docs
 
 - [README](https://github.com/DerPate/archlens/blob/main/README.md): Project overview and quick start
 - [Install guide](https://github.com/DerPate/archlens/blob/main/docs/INSTALL.md): Client wiring for Claude Desktop, Claude Code, and generic stdio clients
 - [Tool reference](https://github.com/DerPate/archlens/blob/main/docs/TOOLS.md): MCP tool and prompt reference with arguments and examples
+- [Kotlin support](https://github.com/DerPate/archlens#kotlin-support): What is analyzed in Kotlin sources and what is not
 - [Architecture](https://github.com/DerPate/archlens/blob/main/docs/ARCHITECTURE.md): Package responsibilities and data flow
 - [Java API Reference](https://archlens.dominikbreu.dev/api/): Doxygen-generated internal Java API docs
 - [Releases](https://github.com/DerPate/archlens/releases/latest): Runnable jar downloads

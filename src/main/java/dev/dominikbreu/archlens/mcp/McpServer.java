@@ -2,9 +2,12 @@ package dev.dominikbreu.archlens.mcp;
 
 import dev.dominikbreu.archlens.cache.ModelCache;
 import dev.dominikbreu.archlens.extractor.ArchitectureExtractor;
+import dev.dominikbreu.archlens.extractor.IndexRun;
+import dev.dominikbreu.archlens.extractor.kotlin.KotlinWorker;
 import dev.dominikbreu.archlens.mcp.tools.*;
 import dev.dominikbreu.archlens.renderer.MermaidDialect;
 import io.modelcontextprotocol.json.McpJsonDefaults;
+import io.modelcontextprotocol.server.McpAsyncServerExchange;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.server.McpSyncServerExchange;
 import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
@@ -15,11 +18,16 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.SequencedMap;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.apache.maven.model.io.xpp3.MavenXpp3Reader;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
@@ -54,8 +62,11 @@ public class McpServer {
         return "unknown";
     }
 
+    private static final Logger LOG = LoggerFactory.getLogger(McpServer.class);
+
     private final ModelCache cache;
     private final IndexWorkspaceTool indexTool;
+    private final GetIndexDiagnosticsTool diagnosticsTool;
     private final ListAppsTool listAppsTool;
     private final FindEntrypointsTool entrypointsTool;
     private final FindComponentsTool componentsTool;
@@ -104,6 +115,15 @@ public class McpServer {
     /** Shared workspace-selector argument name. */
     private static final String WORKSPACE_ID = "workspaceId";
 
+    /** Shared snapshot-selector argument name. */
+    private static final String SNAPSHOT_ID = "snapshotId";
+
+    /** Shared language-filter argument name. */
+    private static final String LANGUAGE = "language";
+
+    /** The call being answered, for tools that report progress or can be cancelled. */
+    private static final ScopedValue<IndexRun> CURRENT_RUN = ScopedValue.newInstance();
+
     /** Shared traversal-depth argument name. */
     private static final String MAX_DEPTH = "maxDepth";
 
@@ -123,9 +143,10 @@ public class McpServer {
 
     McpServer(ModelCache cache) {
         this.cache = cache;
-        ArchitectureExtractor extractor = new ArchitectureExtractor();
+        ArchitectureExtractor extractor = new ArchitectureExtractor(KotlinWorker.embedded());
 
-        this.indexTool = new IndexWorkspaceTool(extractor, cache);
+        this.indexTool = new IndexWorkspaceTool(extractor, cache, SERVER_VERSION);
+        this.diagnosticsTool = new GetIndexDiagnosticsTool(cache);
         this.listAppsTool = new ListAppsTool(cache);
         this.entrypointsTool = new FindEntrypointsTool(cache);
         this.componentsTool = new FindComponentsTool(cache);
@@ -159,10 +180,13 @@ public class McpServer {
      *
      * <p>Tool calls run one at a time, in arrival order, so a query sent after {@code index_workspace}
      * sees its result and no two tools touch the cache or an output bundle at once. They run off the
-     * transport's reader thread, which keeps {@code ping} responsive during a long index.
+     * transport's reader thread, which keeps {@code ping} responsive during a long index and lets a client
+     * cancel it.
      */
     public void run() {
-        StdioServerTransportProvider transport = new StdioServerTransportProvider(McpJsonDefaults.getMapper());
+        ToolCalls calls = new ToolCalls();
+        StdioServerTransportProvider transport =
+                new StdioServerTransportProvider(McpJsonDefaults.getMapper(), calls.observe(System.in), System.out);
         // The SDK's sync server hands calls to a thread pool, which loses their order.
         Scheduler toolThread = Schedulers.newSingle("archlens-tools", true);
 
@@ -173,7 +197,7 @@ public class McpServer {
                         .tools(false)
                         .build())
                 .tools(buildToolSpecifications().stream()
-                        .map(spec -> runOn(toolThread, spec))
+                        .map(spec -> runOn(toolThread, calls, spec))
                         .toList())
                 .prompts(buildPromptSpecifications().stream()
                         .map(McpServer::immediate)
@@ -181,14 +205,30 @@ public class McpServer {
                 .build();
     }
 
-    /** Queues a tool's calls on the given single-threaded scheduler. */
+    /** Queues a tool's calls on the given single-threaded scheduler. A cancelled call gets no answer. */
     private static McpServerFeatures.AsyncToolSpecification runOn(
-            Scheduler scheduler, McpServerFeatures.SyncToolSpecification spec) {
+            Scheduler scheduler, ToolCalls calls, McpServerFeatures.SyncToolSpecification spec) {
         return new McpServerFeatures.AsyncToolSpecification(
                 spec.tool(),
-                (exchange, request) -> Mono.fromCallable(
-                                () -> spec.callHandler().apply(new McpSyncServerExchange(exchange), request))
+                (exchange, request) -> Mono.fromCallable(() -> {
+                            IndexRun run = new IndexRun(progress(exchange, request));
+                            calls.find(request.meta()).start(run);
+                            if (run.isCancelled()) return null;
+                            McpSchema.CallToolResult result = ScopedValue.where(CURRENT_RUN, run)
+                                    .call(() -> spec.callHandler().apply(new McpSyncServerExchange(exchange), request));
+                            return run.isCancelled() ? null : result;
+                        })
+                        .doFinally(_ -> calls.finish(request.meta()))
                         .subscribeOn(scheduler));
+    }
+
+    /** Sends progress if the client asked for it. Losing such a message must not disturb the call. */
+    private static IndexRun.Listener progress(McpAsyncServerExchange exchange, McpSchema.CallToolRequest request) {
+        Object token = request.meta() == null ? null : request.meta().get("progressToken");
+        if (token == null) return (_, _, _) -> {};
+        return (done, total, message) -> exchange.progressNotification(
+                        new McpSchema.ProgressNotification(token, done, total, message))
+                .subscribe(_ -> {}, failure -> LOG.debug("Progress was not sent", failure));
     }
 
     /** Serves a prompt directly; prompts only fill in a template. */
@@ -213,13 +253,68 @@ public class McpServer {
         specs.add(specification(
                 "index_workspace",
                 "Index Workspace",
-                "Analyze one or more Java project roots and build the internal architecture model.",
-                schema().reqArray("paths", TYPE_STRING, "Project root directory paths to analyze"),
+                "Analyze one or more Java or Kotlin/JVM project roots and build the internal architecture model.",
+                schema().reqArray("paths", TYPE_STRING, "Project root directory paths to analyze")
+                        .optArray(
+                                "classpath",
+                                TYPE_STRING,
+                                "Absolute paths of JARs or class directories to resolve Kotlin types against")
+                        .opt(
+                                "force",
+                                TYPE_BOOLEAN,
+                                "Index even if nothing has changed since the last complete result (default false)"),
                 schema().opt(WORKSPACE_ID, TYPE_STRING, "Id of the indexed workspace; pass it to query tools")
                         .opt("appCount", TYPE_INTEGER, "Indexed application count")
                         .opt("componentCount", TYPE_INTEGER, "Indexed component count")
-                        .opt("entrypointCount", TYPE_INTEGER, "Indexed entrypoint count"),
-                indexTool::execute));
+                        .opt("entrypointCount", TYPE_INTEGER, "Indexed entrypoint count")
+                        .opt(
+                                "status",
+                                TYPE_STRING,
+                                "complete | partial | failed — partial means that some source file has a problem")
+                        .opt(
+                                "reused",
+                                TYPE_BOOLEAN,
+                                "True if nothing has changed, so that the last result is still used")
+                        .opt(SNAPSHOT_ID, TYPE_STRING, "Id of the resulting snapshot; absent if the run failed")
+                        .opt("activeSnapshotId", TYPE_STRING, "Snapshot that queries use by default")
+                        .opt("activeStatus", TYPE_STRING, "complete | partial")
+                        .opt(
+                                "activePredatesRequest",
+                                TYPE_BOOLEAN,
+                                "True if queries keep using an earlier complete snapshot because this one is partial")
+                        .opt("startedAt", TYPE_STRING, "Start of the run")
+                        .opt("durationMillis", TYPE_INTEGER, "Duration of the run")
+                        .opt("stageMillis", "object", "Duration by stage, including storing the graph")
+                        .opt("versions", "object", "Versions of the server and the analyses that ran")
+                        .opt("classpathEntries", TYPE_INTEGER, "Number of supplied libraries")
+                        .optArraySchema("coverage", coverageItemSchema()),
+                args -> indexTool.execute(args, CURRENT_RUN.isBound() ? CURRENT_RUN.get() : new IndexRun())));
+
+        specs.add(toolSpec(
+                "get_index_diagnostics",
+                "Get Index Diagnostics",
+                "Report how complete the indexed graph is: status, files covered per module and language, versions, timings, problems, and known limitations.",
+                schema().opt("module", TYPE_STRING, "Only this module (exact name)")
+                        .opt(LANGUAGE, TYPE_STRING, "java | kotlin")
+                        .opt("severity", TYPE_STRING, "error | warning | info")
+                        .opt(
+                                "category",
+                                TYPE_STRING,
+                                "syntax | source-failure | frontend-failure | identity-collision | excluded-module | deployment-file | language-version")
+                        .opt("limit", TYPE_INTEGER, "Maximum diagnostics returned (default 200, at most 5000)"),
+                schema().opt(SNAPSHOT_ID, TYPE_STRING, "Snapshot the report describes")
+                        .opt("status", TYPE_STRING, "complete | partial")
+                        .opt("startedAt", TYPE_STRING, "Start of the run")
+                        .opt("durationMillis", TYPE_INTEGER, "Duration of the run until the graph was stored")
+                        .opt("stageMillis", "object", "Duration by stage")
+                        .opt("versions", "object", "Versions of the server and the analyses that ran")
+                        .opt("classpathEntries", TYPE_INTEGER, "Number of supplied libraries")
+                        .opt("snapshots", "array", "Retained snapshots with id and status; the first is the default")
+                        .optArraySchema("coverage", coverageItemSchema())
+                        .opt("diagnostics", "array", "Problems and notes matching the filters")
+                        .opt("diagnosticCount", TYPE_INTEGER, "Number of matches before the limit")
+                        .optArray("limitations", TYPE_STRING, "What the analysis does not do for these sources"),
+                diagnosticsTool::execute));
 
         specs.add(toolSpec(
                 "list_apps",
@@ -241,7 +336,7 @@ public class McpServer {
                         .opt(
                                 "type",
                                 TYPE_STRING,
-                                "REST_ENDPOINT | JMS_CONSUMER | MESSAGING_CONSUMER | MESSAGING_PRODUCER | CDI_EVENT_OBSERVER | SCHEDULER | EJB_BUSINESS_METHOD | RMI_ENDPOINT | MAIN_METHOD | EVENT_BUS_CONSUMER | WEBSOCKET_ENDPOINT | SSE_ENDPOINT | GRPC_METHOD | UNKNOWN")
+                                "REST_ENDPOINT | JMS_CONSUMER | MESSAGING_CONSUMER | MESSAGING_PRODUCER | CDI_EVENT_OBSERVER | SCHEDULER | EJB_BUSINESS_METHOD | RMI_ENDPOINT | MAIN_METHOD | STREAM_COLLECTOR | UI_ROOT | UI_EVENT | EVENT_BUS_CONSUMER | WEBSOCKET_ENDPOINT | SSE_ENDPOINT | GRPC_METHOD | UNKNOWN")
                         .opt(
                                 "httpMethod",
                                 TYPE_STRING,
@@ -249,7 +344,8 @@ public class McpServer {
                         .opt(
                                 "path",
                                 TYPE_STRING,
-                                "Filter by path prefix — returns all endpoints at or below this path (e.g. '/customer' returns /customer, /customer/{id}, /customer/{id}/address/{aid}, ...)"),
+                                "Filter by path prefix — returns all endpoints at or below this path (e.g. '/customer' returns /customer, /customer/{id}, /customer/{id}/address/{aid}, ...)")
+                        .opt(LANGUAGE, TYPE_STRING, "java | kotlin — language of the declaring component"),
                 "entrypoints",
                 nodeItemSchema(),
                 entrypointsTool::execute));
@@ -263,7 +359,8 @@ public class McpServer {
                                 "type",
                                 TYPE_STRING,
                                 "REST_RESOURCE | SERVICE | REPOSITORY | ENTITY | EJB_STATELESS | EJB_STATEFUL | EJB_SINGLETON | MESSAGE_DRIVEN_BEAN | SCHEDULER | HTTP_CLIENT | CDI_EVENT_CONSUMER | CDI_EVENT_PRODUCER | REMOTE_SERVICE | UTILITY | UNKNOWN")
-                        .opt("technology", TYPE_STRING, "quarkus | javaee | jpa"),
+                        .opt("technology", TYPE_STRING, "quarkus | javaee | jpa")
+                        .opt(LANGUAGE, TYPE_STRING, "java | kotlin"),
                 "components",
                 nodeItemSchema(),
                 componentsTool::execute));
@@ -278,7 +375,11 @@ public class McpServer {
                                 "Component ID — the fully-qualified class name, e.g. com.example.UserService")
                         .opt("name", TYPE_STRING, "Component simple name (partial match)")
                         .opt("depth", TYPE_INTEGER, "Traversal depth (default 1, max 5)")
-                        .opt("condensed", "boolean", "Remove UTILITY/UNKNOWN intermediaries (default true)"),
+                        .opt("condensed", "boolean", "Remove UTILITY/UNKNOWN intermediaries (default true)")
+                        .opt(
+                                "includeExternal",
+                                "boolean",
+                                "Also list types of supplied libraries that the components use (default true)"),
                 "dependencies",
                 edgeItemSchema(),
                 dependenciesTool::execute));
@@ -342,7 +443,11 @@ public class McpServer {
                 "Render a focused Mermaid dependency diagram for one component.",
                 schema().opt("componentId", TYPE_STRING, "Component ID")
                         .opt("name", TYPE_STRING, "Component simple name or partial qualified name")
-                        .opt("depth", TYPE_INTEGER, "Traversal depth (default 2)"),
+                        .opt("depth", TYPE_INTEGER, "Traversal depth (default 2)")
+                        .opt(
+                                "includeExternalTypes",
+                                "boolean",
+                                "Show types of supplied libraries that the components use (default false)"),
                 diagramOutput(),
                 dependencyDiagramTool::execute));
 
@@ -406,7 +511,7 @@ public class McpServer {
                         .opt(
                                 "label",
                                 TYPE_STRING,
-                                "Node label for find_nodes: Application | Component | Entrypoint | Interface | Container | Deployment | ExternalSystem | PersistenceUnit | DataSource | PersistenceOperation | TransactionBoundary | RuntimeFlow | RuntimeFlowStep | DataFlowPath | DataFlowSink | PipelineChain")
+                                "Node label for find_nodes: Application | Component | Entrypoint | Interface | Container | Deployment | ExternalSystem | ExternalType | PersistenceUnit | DataSource | PersistenceOperation | TransactionBoundary | RuntimeFlow | RuntimeFlowStep | DataFlowPath | DataFlowSink | PipelineChain")
                         .opt("query", TYPE_STRING, "Free-text node search")
                         .opt(
                                 "filters",
@@ -418,11 +523,16 @@ public class McpServer {
                         .opt("direction", TYPE_STRING, "in | out | both for neighborhood")
                         .opt(MAX_DEPTH, TYPE_INTEGER, "Traversal depth for paths or impacted_by")
                         .opt(
+                                "includeInferred",
+                                TYPE_BOOLEAN,
+                                "Whether paths and impacted_by also follow relationships whose resolution is inferred, ambiguous or unresolved. Default: false")
+                        .opt(
                                 "limit",
                                 TYPE_INTEGER,
                                 "Maximum returned rows, at most 50000. find_nodes is unlimited by default; other actions default to 256 and set truncated when they cut")
                         .opt("type", TYPE_STRING, "Shorthand filter: node or edge type property")
                         .opt("technology", TYPE_STRING, "Shorthand filter: technology property (e.g. quarkus, jpa)")
+                        .opt(LANGUAGE, TYPE_STRING, "Shorthand filter: java | kotlin — components only")
                         .opt("module", TYPE_STRING, "Shorthand filter: module/app ID property")
                         .opt("packageName", TYPE_STRING, "Shorthand filter: packageName property (partial match)")
                         .opt(
@@ -557,6 +667,7 @@ public class McpServer {
                                 "entrypointId", Map.of("type", "string"),
                                 "entrypoint", Map.of("type", "string"),
                                 "trackedParam", Map.of("type", "string"),
+                                "truncated", Map.of("type", "boolean"),
                                 "sinks", Map.of("type", "array"))),
                 traceDataFlowTool::execute));
 
@@ -636,7 +747,14 @@ public class McpServer {
                 "Render a projection-first architecture view from the indexed graph. Start with view=component for C4-style component views. Prioritizes workflow-relevant components over utility fan-in noise.",
                 schema().opt("app", TYPE_STRING, APP_NAME_OR_ID)
                         .opt("view", TYPE_STRING, "View kind: component")
-                        .opt(MAX_NODES, TYPE_INTEGER, "Maximum component nodes to include (default 18)"),
+                        .opt(
+                                MAX_NODES,
+                                TYPE_INTEGER,
+                                "Maximum component nodes to include (default 500; about 20 stays readable)")
+                        .opt(
+                                "includeExternalTypes",
+                                "boolean",
+                                "Show types of supplied libraries that the components use (default false)"),
                 diagramOutput(),
                 renderArchitectureViewTool::call));
 
@@ -723,7 +841,7 @@ public class McpServer {
                                 arg(MAX_NODES, "Maximum nodes", false)),
                         """
                         1. If no workspace has been indexed yet, call `index_workspace` first.
-                        2. Call `render_architecture_view` with `app: "{app}"`, `view: "{view}"`, and `maxNodes: {maxNodes}` (default 18).
+                        2. Call `render_architecture_view` with `app: "{app}"`, `view: "{view}"`, and `maxNodes: {maxNodes}` (about 20 stays readable).
                         3. If the output contains a %% Warnings section, report it to the user and suggest increasing maxNodes or re-indexing.
                         4. If the user asks for LikeC4, call `export_likec4_model` with the same arguments.
                         5. Explain that the output is a projection of source-derived graph facts — do not invent actors, components, or edges.
@@ -848,35 +966,55 @@ public class McpServer {
         });
     }
 
-    /** Declares the optional workspace selector every query tool accepts. */
+    /** Declares the optional selectors every query tool accepts. */
     private static SchemaBuilder selectable(SchemaBuilder inputSchema) {
-        return inputSchema.opt(
-                WORKSPACE_ID,
-                TYPE_STRING,
-                "Workspace to query, as returned by index_workspace (default: the last one indexed)");
+        return inputSchema
+                .opt(
+                        WORKSPACE_ID,
+                        TYPE_STRING,
+                        "Workspace to query, as returned by index_workspace (default: the last one indexed)")
+                .opt(
+                        SNAPSHOT_ID,
+                        TYPE_STRING,
+                        "Snapshot of that workspace to query, as returned by index_workspace (default: the latest complete one, or else the latest partial one)");
     }
 
     /**
-     * Runs a handler against the workspace its arguments select. The selector is removed first, so
-     * it cannot end up in results that echo or hash their request.
+     * Runs a handler against the workspace and snapshot its arguments select. The selectors are removed
+     * first, so they cannot end up in results that echo or hash their request.
      */
     private Function<Map<String, Object>, ToolResult> inRequestedWorkspace(
             Function<Map<String, Object>, ToolResult> handler) {
         return args -> {
-            Object requested = args.get(WORKSPACE_ID);
-            if (requested == null) {
-                return handler.apply(args);
-            }
+            String workspace = Objects.toString(args.get(WORKSPACE_ID), null);
+            String snapshot = Objects.toString(args.get(SNAPSHOT_ID), null);
             Map<String, Object> remaining = new LinkedHashMap<>(args);
             remaining.remove(WORKSPACE_ID);
+            remaining.remove(SNAPSHOT_ID);
             try {
-                return cache.inWorkspace(requested.toString(), () -> handler.apply(remaining))
-                        .orElseGet(() -> ToolResult.error("Unknown workspaceId '" + requested
-                                + "'. Call index_workspace and use the workspaceId it returns."));
+                Optional<ToolResult> result = cache.inWorkspace(workspace, snapshot, () -> handler.apply(remaining));
+                return result.isPresent() ? result.get() : unknownSelection(workspace, snapshot);
             } catch (IOException error) {
                 return ToolResult.error("Error loading workspace: " + error.getMessage());
             }
         };
+    }
+
+    /** Explains which part of a selection does not exist. */
+    private ToolResult unknownSelection(String workspace, String snapshot) throws IOException {
+        List<ModelCache.Snapshot> known = cache.snapshots(workspace);
+        if (snapshot == null || known.isEmpty()) {
+            return ToolResult.error(
+                    workspace == null
+                            ? "No workspace indexed yet. Call index_workspace first."
+                            : "Unknown workspaceId '" + workspace
+                                    + "'. Call index_workspace and use the workspaceId it returns.");
+        }
+        return ToolResult.error("Unknown snapshotId '" + snapshot + "'. A newer one may have replaced it. Retained: "
+                + known.stream()
+                        .map(one -> one.id() + (one.complete() ? " (complete)" : " (partial)"))
+                        .collect(Collectors.joining(", "))
+                + ".");
     }
 
     /** Builds the graph-query tool specification with its action-dependent output normalization. */
@@ -1023,6 +1161,22 @@ public class McpServer {
                         "evidence", evidenceSchema()));
     }
 
+    /** Shape of what one language's files in one module contributed. */
+    private static Map<String, Object> coverageItemSchema() {
+        return Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of(
+                        "module", Map.of("type", "string"),
+                        "language", Map.of("type", "string"),
+                        "languageVersion", Map.of("type", "string"),
+                        "discoveredFiles", Map.of("type", "integer"),
+                        "parsedFiles", Map.of("type", "integer"),
+                        "failedFiles", Map.of("type", "integer"),
+                        "references", countMapSchema()));
+    }
+
     /** Reusable item shape for tools returning {@code GraphQuery.GraphEdge}s. */
     private static Map<String, Object> edgeItemSchema() {
         return Map.of(
@@ -1080,9 +1234,19 @@ public class McpServer {
             return this;
         }
 
+        SchemaBuilder optArray(String name, String itemType, String description) {
+            props.put(name, Map.of("type", "array", "items", Map.of("type", itemType), "description", description));
+            return this;
+        }
+
         SchemaBuilder reqArraySchema(String name, Map<String, Object> itemSchema) {
             props.put(name, Map.of("type", "array", "items", itemSchema));
             required.add(name);
+            return this;
+        }
+
+        SchemaBuilder optArraySchema(String name, Map<String, Object> itemSchema) {
+            props.put(name, Map.of("type", "array", "items", itemSchema));
             return this;
         }
 

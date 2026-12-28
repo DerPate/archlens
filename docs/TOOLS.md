@@ -16,6 +16,21 @@ answered while a tool runs.
 Pass it whenever several agents or tasks share one server, and pass the same id to
 `answer_architecture_question` and `compile_architecture_question_to_okf`.
 
+Each run that finds something stores a snapshot. A workspace keeps its latest complete and its latest
+partial one, also across restarts. Every tool except `index_workspace` accepts `snapshotId`:
+
+- Omitted: the latest complete snapshot, or the latest partial one if there is no complete one.
+- Given: that snapshot, without changing the default. An id that a newer run has replaced is an error,
+  which names the retained ones.
+
+When several servers share a cache, each query checks the current workspace marker and snapshot
+list before using a graph from memory. The graph and list stay fixed for that call. A publication
+during the call becomes visible on the next query.
+
+A client can cancel a call with `notifications/cancelled`. A cancelled call is not answered, and a cancelled
+`index_workspace` changes nothing. `index_workspace` sends `notifications/progress` for each stage and module
+if the request's `_meta` has a `progressToken`.
+
 ## Response Shape
 
 Every `tools/call` response carries the same human-readable text shown in the "Sample output"
@@ -60,7 +75,7 @@ tell an agent which tools to combine for common architecture tasks.
 
 ## `index_workspace`
 
-Analyze one or more Java project roots and store the resulting architecture model in memory.
+Analyze one or more Java or Kotlin/JVM project roots and store the resulting architecture model in memory.
 
 The extraction pipeline runs six passes:
 
@@ -80,6 +95,10 @@ runtime flows, call edges, and data-flow paths.
 Arguments:
 
 - `paths` array of strings, **required**. Project root directories to analyze.
+- `classpath` array of strings, optional. Absolute paths of JARs or class directories that the Kotlin
+  analysis resolves types against. It applies to this call only. ArchLens never runs a build or
+  downloads dependencies. Without a library its types are known only as far as the source names them.
+- `force` boolean, optional (default `false`). Index even if nothing has changed.
 
 Example:
 
@@ -87,10 +106,88 @@ Example:
 { "paths": ["/path/to/java/project"] }
 ```
 
+If nothing has changed since the last complete result of the workspace, that result is used again: `reused` is
+true and `snapshotId` stays the same. This also works after a restart. ArchLens compares the content of all files
+below the given roots (files above 8 MiB by size and time), the supplied libraries, the Java runtime and its own
+build. Not compared are directories that indexing never reads: `.git` and other hidden directories,
+`node_modules`, and `target`, `build` and `bin` directly in a project directory. A project is always indexed anew
+if its last result was partial, a file changed during the run, or indexing looks outside the given roots, for
+example for a Maven module next to them. Pass that directory as another path to avoid this.
+
+Besides `workspaceId` and the application, component and entrypoint counts, `structuredContent` has:
+
+- `status`: `complete` if every production source file was processed, `partial` if some file has a problem,
+  such as a syntax error. What could be read in such a file is kept. References that stay unresolved do not
+  make a run partial. If no file gave a result, the call is an error with status `failed`.
+- `reused`, `snapshotId` of the result, and `activeSnapshotId` with `activeStatus` for what queries use by default.
+  `activePredatesRequest` is true if an earlier complete snapshot stays the default because this run is
+  partial.
+- `coverage` per module and language: `discoveredFiles`, `parsedFiles`, `failedFiles` and, for Kotlin,
+  `references` counted as `resolved`, `inferred`, `ambiguous` and `unresolved`.
+- `startedAt`, `durationMillis`, `stageMillis`, `versions` and `classpathEntries`. Only here `stageMillis` includes
+  `storage`, because the stored report is written before storing ends.
+
+A failed or cancelled run leaves all earlier results as they were. `get_index_diagnostics` has the reasons for
+a partial one.
+
 Indexing only reads inside the given roots and the Git checkout enclosing each of them (a checkout
 at or above your home directory does not count). Symbolic links, Maven modules and Gradle includes
 that resolve elsewhere are skipped with a warning on stderr. To include them, pass their directory
 as another path. A root that leaves its checkout through a symbolic link is rejected.
+
+Production Kotlin sources are analyzed by a separate JVM that is part of `archlens.jar`. It starts
+with the first workspace containing such sources, serves later calls and ends after ten idle minutes
+or with the server. Java-only workspaces never start it. If it fails, Java results are kept, the run is
+`partial` and the summary contains a line starting with `Warning:`.
+
+From Kotlin sources ArchLens extracts components, main functions, dependencies and calls, including
+calls between Kotlin and Java in both directions, and how values move through the code (see
+[`trace_data_flow`](#trace_data_flow)).
+Types of libraries are only recognized if `classpath` supplies them.
+
+A Kotlin component normally uses its qualified type or source file name as its ID. If a name is
+shared, the ID includes the owning app, such as `shop|Main.kt` and `billing|Main.kt`. Their main
+entrypoints are `shop|Main.kt#main` and `billing|Main.kt#main`. The `qualifiedName` property stays
+`Main.kt` in both apps. Use the IDs returned by `find_components` and `find_entrypoints` in follow-up
+calls. Adding or removing a project with a conflicting name can change these IDs.
+
+A call from Java to Kotlin is found wherever it appears: functions of a file, constructors, companions,
+objects, `@JvmName`, `@JvmStatic` and `@JvmOverloads`. If it is inside a Java lambda or anonymous
+class it is `inferred`. Between Java types, constructor calls, static calls and calls on a local
+variable of the same type still yield no edge.
+
+---
+
+## `get_index_diagnostics`
+
+Report how complete the indexed graph is and why something may be missing. Use it before concluding from a
+missing component or edge that it does not exist. None of this appears in graph queries.
+
+Arguments (all optional):
+
+- `module` string. Only this module, by exact name. Applies to coverage and diagnostics.
+- `language` string. `java` or `kotlin`. Applies to coverage and diagnostics.
+- `severity` string. `error`, `warning` or `info`.
+- `category` string:
+  - `syntax`: the file has a syntax error; what could be read is in the graph
+  - `source-failure`: a single file could not be read or analyzed
+  - `frontend-failure`: a language's analysis failed for the module, for example because the Kotlin worker ended
+  - `identity-collision` reports Kotlin declarations that still share a name or ID within one module
+  - `excluded-module`: left out because another module has the same name
+  - `deployment-file`: a Docker Compose or Ansible file could not be read
+  - `language-version`: analyzed as another Kotlin version than the build declares
+- `limit` integer. Maximum diagnostics, default 200, at most 5000.
+
+Source, frontend, syntax and identity errors make a usable result partial. `structuredContent` contains `snapshotId`, `status`, `startedAt`,
+`durationMillis`, `stageMillis`, `versions`, `classpathEntries`, `snapshots` (the retained ones, the default
+first), `coverage`, `diagnostics`, `diagnosticCount` and `limitations`. The limitations say what the analysis
+does not do for the languages found.
+
+Example, everything that went wrong in Kotlin files:
+
+```json
+{ "language": "kotlin", "severity": "error" }
+```
 
 ---
 
@@ -99,6 +196,9 @@ as another path. A root that leaves its checkout through a symbolic link is reje
 List recognized applications, modules, and packaging types from the indexed model.
 The summary includes total components, entrypoints, interfaces, dependencies, runtime flows,
 call edges, and data-flow paths.
+
+A module whose production sources are all Kotlin is listed with technology `kotlin`, unless its
+build names a framework.
 
 Arguments: none.
 
@@ -113,7 +213,7 @@ Arguments:
 - `appId` string, optional. Partial app ID filter.
 - `type` string, optional. One of `REST_ENDPOINT`, `JMS_CONSUMER`, `MESSAGING_CONSUMER`,
   `MESSAGING_PRODUCER`, `CDI_EVENT_OBSERVER`, `SCHEDULER`, `EJB_BUSINESS_METHOD`,
-  `RMI_ENDPOINT`, `MAIN_METHOD`, `EVENT_BUS_CONSUMER`, `WEBSOCKET_ENDPOINT`,
+  `RMI_ENDPOINT`, `MAIN_METHOD`, `STREAM_COLLECTOR`, `UI_ROOT`, `UI_EVENT`, `EVENT_BUS_CONSUMER`, `WEBSOCKET_ENDPOINT`,
   `SSE_ENDPOINT`, `GRPC_METHOD`, `UNKNOWN`.
 - `httpMethod` string, optional. Filter REST endpoints by HTTP verb: `GET`, `POST`, `PUT`,
   `DELETE`, `PATCH`, `HEAD`, or `OPTIONS`. Case-insensitive.
@@ -122,6 +222,11 @@ Arguments:
   `/customer/{id}`, `/customer/{id}/address/{aid}`, …; `/customer/{id}` returns
   `/customer/{id}`, `/customer/{id}/address/{aid}`, … but not the bare `/customer`
   collection endpoint.
+- `language` string, optional. `java` or `kotlin`, the language of the declaring component.
+
+`primary` is present and `true` on a `MAIN_METHOD` that the build names as the one it starts (Maven
+packaging plugins or `start-class`, Gradle `application`, Compose Desktop or Spring Boot). Other main
+methods are listed without it.
 
 Messaging entrypoints carry `channelName` (Reactive Messaging channel), `broker`
 (`KAFKA`, `MQTT`, `AMQP`, `RABBITMQ`, `PULSAR`, `IN_MEMORY`, or `UNKNOWN`), and `topic`
@@ -134,7 +239,24 @@ are referenced by both an `@Incoming` and an `@Outgoing` declaration in the same
 are tagged `IN_MEMORY` (SmallRye in-memory channel — internal handoff, no external broker,
 no external system created). The same fields are populated on `InterfaceEntry` records.
 
+Compose content passed to `application`, `setContent` and similar functions is a `UI_ROOT`. Functions that
+Compose runs when the user does something are `UI_EVENT`, with the event as `path`, for example
+`Button.onClick` or `clickable`. A handler passed through composables of the workspace is found at its origin.
+Handlers that only change what is shown or call another handler are left out. Without Compose on the
+classpath, functions are recognized by import, argument name and whether they are written behind the call. This needs
+single imports: names from `import androidx.compose.material3.*` are only known with the library on the classpath.
+
 Spring Boot projects are detected from Maven/Gradle build metadata and Spring annotations.
+Without `@Repository`, Java types in Spring modules are repositories by what they inherit, whatever their name:
+
+- Interfaces and `@Component` classes that inherit from a repository, for example `JpaRepository` or an interface with
+  `@Repository`. The bases in between may be in any indexed module. `derivedFrom` is `type-relation`.
+- Interfaces with an unknown library base, if several signs agree: the base is called `...Repository` and is given a
+  type of the project or the interface declares queries (`findAllByCity`, `@Query`), or it declares queries and its
+  base is given an entity. Interfaces that a class of the project implements are left out. `derivedFrom` is
+  `repository-signs` with confidence 0.7.
+
+Those with `@NoRepositoryBean` are only bases.
 The extractor reports Spring REST controllers as `REST_ENDPOINT` entrypoints, scheduled
 methods as `SCHEDULER`, Kafka and Rabbit listeners as `MESSAGING_CONSUMER`, and JMS
 listeners as `JMS_CONSUMER`. Feign, RestTemplate, WebClient, KafkaTemplate,
@@ -200,6 +322,8 @@ Arguments:
   `HTTP_CLIENT`, `CDI_EVENT_CONSUMER`, `CDI_EVENT_PRODUCER`, `REMOTE_SERVICE`, `UTILITY`,
   `UNKNOWN`.
 - `technology` string, optional. For example `spring`, `quarkus`, `javaee`, or `jpa`.
+- `language` string, optional. `java` or `kotlin`. It selects components only; follow-up calls such as
+  `call_flow` or `query_architecture_graph` with `paths` still cross languages.
 
 ---
 
@@ -209,11 +333,19 @@ Return relevant dependencies for a component.
 
 Arguments:
 
-- `componentId` string, optional. Component ID such as `com.example.UserService` (the
-  fully-qualified class name).
+- `componentId` string, optional. Component ID returned by `find_components`, such as
+  `com.example.UserService` or `shop|Main.kt`.
 - `name` string, optional. Partial component simple-name match.
 - `depth` integer, optional. Traversal depth, default `1`, maximum `5`.
 - `condensed` boolean, optional. Remove utility or unknown intermediaries, default `true`.
+- `includeExternal` boolean, optional. Also list the types of supplied libraries that the components
+  use, default `true`. Such entries are `USES_EXTERNAL_TYPE` edges to an `ExternalType` node, not to
+  a component. Only Kotlin sources indexed with a `classpath` have them.
+
+Each entry has `origins`, the ways in which the component uses the target: `property-type`,
+`constructor-parameter`, `parameter-type`, `return-type`, `supertype`, `type-use`, `construction`,
+`call`, `read`, `write` and `callable-reference`. Java reports the property, parameter and return
+types only. No origin but `call` and `construction` says that code of the target runs.
 
 Example:
 
@@ -529,6 +661,40 @@ them. Accessor chains that represent collection-state ownership, such as
 `store().cache().put(...)`, are represented separately as
 `receiverEvidence=accessor-state-owner` with medium confidence.
 
+**Inherited Java code:** a component runs the methods it inherits from base classes and default methods of its own
+module itself, so their calls, sinks and state accesses are attributed to the component. `fromCallable` names the
+base class that declares the code, and `super.x()` is a call within the component. For each subclass:
+
+- Calls on the object itself reach the subclass's overrides.
+- A field of a base class whose declared type names no component, such as `CrudRepository<T, ID>`, holds what the
+  subclass passes to `super(...)`, or else the component its type arguments select. These calls have
+  `receiverEvidence=inherited-field`. If several components are possible, there is no edge.
+- Only inherited methods that indexed Java code calls in the component are followed.
+- In inherited code, calls on a parameter or local variable with several possible targets are left out. They depend on
+  the caller, not on the subclass.
+
+Base classes in other modules are not followed. Messaging destinations and `EntityManager` operations in base classes
+that are no components are not reported either.
+
+**Kotlin:** values are followed exactly instead of by name. A sink is reported only if the code hands the
+tracked value to it, through local variables, scope functions, extension receivers, lambdas run in place,
+captured variables, properties, `lazy` and class delegates, or results of other functions. The following is
+assumed:
+
+- The result of a library call, and of a function whose code is unknown, depends on everything it is given.
+- An object consists of its constructor's arguments. Reading one of its properties therefore yields all of them.
+- A condition is not part of the value it decides about.
+- A call on an interface or an abstract method runs every implementation that is a component by the rules for Java:
+  a type with an annotation of the framework or, in a module without a known framework, any type. Up to 25 are
+  followed, more are marked `receiverExpansionCapped`.
+- Properties that code changes after construction, and collections or observable values they hold, are shared
+  state. Properties of data and value classes are not. Writes are `store` sinks, reads seed tracking as above.
+
+Entrypoints without parameters are tracked as `*`, which stands for the whole run: it reaches everything
+that is called. At most 5,000 Kotlin functions are entered per
+entrypoint. If there are more, the paths of the entrypoint have `truncated: true`, sinks may be missing, and
+`get_index_diagnostics` has a `data-flow-limit` warning.
+
 **Sink kinds:** `persistence`, `messaging`, `http-outbound`, `event-bus`, `store`,
 `file-outbound`, `object-storage`, `unknown`. Components carrying the stereotype
 `object-storage` or `file-outbound` are classified accordingly even when their
@@ -549,6 +715,14 @@ producing `text/event-stream` or with an `SseEventSink`/`Sse` parameter or retur
 and `GRPC_METHOD` (classes annotated `@GrpcService`, implementing `BindableService`, or
 extending a generated `*Grpc.*ImplBase` stub — every public non-`bindService` method
 becomes a `GRPC_METHOD` entrypoint).
+
+**Kotlin coroutines and streams:** values are followed into code that a call starts (`launch`, `async`),
+waits for (`withContext`) or collects from a cold flow built in the workspace, including what it emits.
+They are not followed into code that is only registered. The collector of a stream kept in a property, such as
+a `StateFlow`, or of a flow of unknown origin is a `STREAM_COLLECTOR` entrypoint with the stream's name as
+`path`. Setting the state ends the path in a `store` sink, which `WORKFLOW_LINK` connects with the collector.
+A `UI_ROOT` that reads the state is linked as well, but a `UI_EVENT` is not, because the user causes it. Both
+are tracked as `*` if they take no parameters, without a path for each state they read.
 
 **Cross-entrypoint linkage (`linkedPathIds` / `WORKFLOW_LINK`):** every `store` sink carries a
 `linkedPathIds` list pointing to the IDs of downstream `DataFlowPath`s whose entrypoint
@@ -691,6 +865,10 @@ Arguments:
 - `maxChains` integer, optional (default 5). Maximum number of distinct chains
   rendered in one response.
 
+Up to 100 chains are recorded per root entrypoint. Entrypoints that all hand off to each other, such as listeners
+using the same tables, can follow each other in far more orders. Then fewer chains are recorded, which together show
+every handoff that can be reached from the root on the shortest way. They are preceded by a `%% limited:` comment.
+
 Requires `index_workspace` to have been called first. Chain quality depends on
 typed workflow links derived from `DataFlowSink.linkedPathIds` — i.e. channel
 names and field names must be resolvable from source. When a sink carries no
@@ -757,6 +935,8 @@ Arguments:
 - `componentId` string, optional. Component ID.
 - `name` string, optional. Component simple name or partial qualified-name match.
 - `depth` integer, optional. Default `2`.
+- `includeExternalTypes` boolean, optional. Show the types of supplied libraries that the components
+  use. Default `false`.
 
 Example:
 
@@ -795,11 +975,14 @@ Arguments:
 - `toId` string, optional. Required for `paths`.
 - `direction` string, optional. One of `in`, `out`, or `both` for `neighborhood`.
 - `maxDepth` integer, optional. Traversal depth for `paths` or `impacted_by`.
+- `includeInferred` boolean, optional, default `false`. `paths` and `impacted_by` follow confirmed
+  relationships only. With `true` they also follow edges whose `resolution` is not `resolved`
+  and `REGISTERS` edges.
 - `limit` integer, optional, at most 50000. Maximum returned rows. For `find_nodes`, omitting
   `limit` returns all matching nodes; every other action defaults to 256. When a limit cuts the
   result, the text ends with a `Truncated:` line and `structuredContent` has `truncated: true`.
 - Common shorthand filters are also accepted as top-level args:
-  `type`, `technology`, `module`, `packageName`, `entrypointReachable`,
+  `type`, `technology`, `language` (components), `module`, `packageName`, `entrypointReachable`,
   `workflowRelevant`, `businessRelevant`, `infrastructureRole`, `primaryRole`,
   `supportRole`, `agentCategory`, `classificationEvidence`, `isCrossModule`,
   `isRuntimeRelevant`, and `isCondensable`.
@@ -838,7 +1021,7 @@ Useful graph properties include:
 - Entrypoint nodes: `entrypointType`, `protocol`, `httpMethod`, `path`,
   `channelName`, `broker`, `topic`, `triggerKind` (`CRON`/`FIXED_RATE`/`FIXED_DELAY`/`EVERY`,
   `SCHEDULER` entrypoints only), `triggerExpression` (the raw declared value), `parameters`,
-  and `componentId`.
+  `componentId`, and `primary` (`true` on the main method the build starts, otherwise absent).
 - Interface nodes: `interfaceType`, `path`, `module`, `technology`. Messaging interfaces
   additionally expose `broker` (incl. `IN_MEMORY`) and `topic`, so separate inbound
   and outbound channels remain queryable even when no pipeline link connects them.
@@ -852,6 +1035,9 @@ Useful graph properties include:
   `query_architecture_graph`, but public graph exports omit them from
   `snapshot.nodes` because they are synthetic grouping hints.
 - ExternalSystem nodes: `externalSystemKind`, `technology`.
+- ExternalType nodes (label `ExternalType`): types a supplied library declares, found by the Kotlin
+  analysis. Properties: `qualifiedName`, `packageName`. A name that no library proves never becomes
+  one.
 - ConfigProperty nodes (label `ConfigProperty`): non-secret configuration properties read from
   `application.properties`/`.yaml`/`.yml`. Properties: `key`, `value` (absent when the key looks
   secret-like — `password`, `username`, `credential`, `secret`, `token`, `apikey`, `api-key`,
@@ -877,7 +1063,7 @@ Useful graph properties include:
   `nativePolicy`, `readOnly`, `isolation`, `rollbackRules`, `declarationLevel`, `defaulted`,
   `programmatic`, and visible `limitations`.
 - DataFlowPath nodes (label `DataFlowPath`): `entrypointId`, `trackedParam`,
-  `stepCount`, `sinkCount`.
+  `stepCount`, `sinkCount`, and `truncated` if not all code could be followed.
 - DataFlowSink nodes (label `DataFlowSink`): `sinkKind` (`persistence`, `messaging`,
   `http-outbound`, `event-bus`, `store`, `file-outbound`, `object-storage`, `unknown`),
   `pathId`, `componentId`, `method` (callee method name for outbound sinks, e.g.
@@ -905,7 +1091,8 @@ Useful graph properties include:
 - PipelineChain nodes (label `PipelineChain`): one internal graph vertex per end-to-end pipeline
   produced by stitching typed workflow links forward across entrypoint
   boundaries. Properties: `segmentCount`, `rootEntrypointId`, `linkKinds`
-  (comma-separated handoff kinds in traversal order, e.g. `store,messaging`).
+  (comma-separated handoff kinds in traversal order, e.g. `store,messaging`) and `limited=true` if more chains
+  start at the root entrypoint than are recorded.
   These nodes are queryable through `query_architecture_graph`, but public graph
   exports move them into `projections.pipelines` rather than serializing them as
   ordinary `snapshot.nodes`.
@@ -943,18 +1130,51 @@ Edge labels:
 - `HAS_TRANSACTION_BOUNDARY` — Component → TransactionBoundary
 - `GOVERNS_OPERATION` — TransactionBoundary → PersistenceOperation for the same method signature
 - `USES_TRANSACTION_POLICY` — Entrypoint → effective TransactionBoundary
-- `DEPENDS_ON` — Component → Component (or Component → ExternalSystem)
+- `DEPENDS_ON` — Component → Component (or Component → ExternalSystem). `origins` lists how the
+  source uses the target; see `get_component_dependencies`. For Kotlin, `derivedFrom` is
+  `kotlin-analysis` if the compiler identified the target, `kotlin-inferred` if its only candidate
+  does not fit completely, and `name-match` if another indexed project merely has a component of the
+  imported name. `resolution` is present only if the target is uncertain: `inferred`, `ambiguous` or
+  `unresolved`.
+- `USES_EXTERNAL_TYPE` — Component → ExternalType, with `origins`
 - `CALLS` — Component → Component method-call evidence from source invocations.
   Properties include `fromMethod`, `toMethod`, `callKind`, `receiverEvidence`,
   `receiverLocalName`, `receiverConfidence`, `receiverExpansionCapped`,
   `paramMapping`, `resolvedLiteralArgs`, `syntheticParamMappings`, `assignedToVar`,
-  `returnsTracked`, and `killedTrackedNames`.
+  `returnsTracked`, `killedTrackedNames`, `resolution`, `dispatch` and `execution`.
+  `resolution` is `resolved` if the target is known, `inferred` if it is an assumption and `ambiguous`
+  if several overloads fit. The latter two carry `ambiguous=true`. Workflow, runtime-flow and
+  data-flow analysis never follow them; `paths` and `impacted_by` do with `includeInferred`.
+  `dispatch=interface` marks a call from Kotlin to an interface method. Edges with
+  `dispatch=implementation` lead from there, or from an abstract method, to the implementations. As in Java they are
+  `resolved` with `receiverEvidence=small-polymorphic-expansion` if the implementation is a component: annotated in
+  a module that uses Spring, Quarkus or Java EE, or any type in other modules. If none is, one to five
+  implementations are listed as `inferred` (one) or `ambiguous`, for review only. If the interface itself is no
+  component, the edges start at the caller. Not covered are overrides of an `open` method that has code itself.
+  Technical method names are `<init>` for constructors and initializers, `<get-x>` and `<set-x>` for
+  code that runs when a Kotlin property is used, and `name$lambda1` for a lambda that is kept for
+  later. Passing it on does not run it; see `execution`.
+  `execution` is only present if a Kotlin callee does not simply run in the caller's place:
+  `suspending` (the caller waits and may be suspended), `composed` (Compose runs it to describe the screen) or `launched` (it runs on its own, for example in
+  `scope.launch`). A direct call and a launched one between the same methods are two edges.
+  `fromCallable` and `toCallable` identify the exact methods, for example
+  `shop|com.example.Pricing#price(java.lang.String)`: module, owner, name and erased
+  parameter types. Filter by them to tell overloads apart, or by `toMethod` to find all
+  overloads of a name. `toCallable` is absent when the target is not declared in the
+  workspace or several overloads fit. One edge stands for all calls between two methods in
+  the same branch arm. `callSiteLines` lists their lines if there is more than one.
+  Entrypoint nodes carry the same identity as `callable`.
   Object-flow-derived receiver evidence is source-based where possible. The
   medium-confidence `accessor-state-owner` evidence records collection-state
   access such as `store().cache().put(...)`. The low-confidence
   `accessor-name-fallback` evidence records unresolved accessor chains that only
   matched by project method name; these edges carry `ambiguous=true`, are
   queryable for review, and are not followed by default workflow traversal.
+- `REGISTERS` — Component → Component. Kotlin code hands a function to something that may run it later
+  or never. Same properties as `CALLS`; `execution` is `registered` (kept by a library, by code outside the
+  workspace or in a property), `deferred` (runs if the result is used, such as `flow { }` or `lazy`) or
+  `collected` (runs for each value of a stream). It is not a call: no workflow, runtime flow, use case, data
+  flow or reachability follows it, and `paths` and `impacted_by` only do with `includeInferred`.
 - `WRITES_STATE` — Component → Component declaring the shared-state field
 - `READS_STATE` — Component → Component declaring the shared-state field
 - `STATE_HANDOFF` — writer Component → reader Component when a write and read touch
@@ -1363,7 +1583,10 @@ Arguments:
 
 - `app` string, optional. Application name or id.
 - `view` string, optional. View kind. Currently `component`.
-- `maxNodes` integer, optional. Maximum selected component nodes. Default `18`.
+- `maxNodes` integer, optional. Maximum selected component nodes. Default `500`.
+  About `20` gives a diagram that people can read; the most relevant components come first.
+- `includeExternalTypes` boolean, optional. Add the types of supplied libraries that the selected
+  components use. Default `false`.
 
 Use this before asking an agent to manually create C4-style diagrams. The view
 prioritizes `workflowRelevant`, `businessRelevant`, `workflowBridgeScore`,

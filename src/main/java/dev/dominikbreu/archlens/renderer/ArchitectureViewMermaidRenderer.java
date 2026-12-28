@@ -55,6 +55,7 @@ public final class ArchitectureViewMermaidRenderer {
             case "service" -> MermaidStyle.Role.SERVICE;
             case "repository" -> MermaidStyle.Role.REPOSITORY;
             case "entity" -> MermaidStyle.Role.ENTITY;
+            case "library" -> MermaidStyle.Role.EXTERNAL;
             case "container" -> MermaidStyle.Role.CONTAINER;
             case "rest_resource", "entrypoint" -> MermaidStyle.Role.ENTRYPOINT;
             default -> MermaidStyle.Role.COMPONENT;

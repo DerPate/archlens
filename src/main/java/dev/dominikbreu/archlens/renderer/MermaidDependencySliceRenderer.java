@@ -30,6 +30,19 @@ public class MermaidDependencySliceRenderer {
      * @return the Mermaid diagram source
      */
     public String render(GraphQuery graph, String ref, int depth) {
+        return render(graph, ref, depth, false);
+    }
+
+    /**
+     * Renders a Mermaid dependency slice around a focus node.
+     *
+     * @param graph the graph to render
+     * @param ref the focus component/node reference
+     * @param depth how many hops to include around the focus
+     * @param externalTypes whether to show the library types that the components use
+     * @return the Mermaid diagram source
+     */
+    public String render(GraphQuery graph, String ref, int depth, boolean externalTypes) {
         GraphNodeId rootId = graph.resolveComponent(ref).orElse(null);
         if (rootId == null) {
             MermaidStyle.Tracker tracker = new MermaidStyle.Tracker();
@@ -49,13 +62,19 @@ public class MermaidDependencySliceRenderer {
             outgoing.computeIfAbsent(dep.fromId(), k -> new ArrayList<>()).add(dep);
         }
 
+        if (externalTypes) {
+            for (GraphQuery.GraphEdge use : graph.externalTypeEdges(byId.keySet())) {
+                outgoing.computeIfAbsent(use.fromId(), k -> new ArrayList<>()).add(use);
+            }
+        }
+
         Set<GraphNodeId> visibleNodes = new LinkedHashSet<>();
         Set<GraphQuery.GraphEdge> visibleEdges = new LinkedHashSet<>();
         traverseSlice(rootId, outgoing, Math.max(1, depth), visibleNodes, visibleEdges);
 
         List<MermaidDocument.Statement> statements = new ArrayList<>();
         MermaidStyle.Tracker tracker = new MermaidStyle.Tracker();
-        appendSliceNodes(statements, visibleNodes, byId, tracker);
+        appendSliceNodes(statements, graph, visibleNodes, byId, tracker);
         appendSliceEdges(statements, visibleEdges);
         return MermaidTemplateAdapters.flowchart("LR", statements, tracker);
     }
@@ -93,11 +112,17 @@ public class MermaidDependencySliceRenderer {
 
     private void appendSliceNodes(
             List<MermaidDocument.Statement> statements,
+            GraphQuery graph,
             Set<GraphNodeId> visibleNodes,
             Map<GraphNodeId, GraphQuery.ComponentNode> byId,
             MermaidStyle.Tracker tracker) {
         for (GraphNodeId id : visibleNodes) {
             GraphQuery.ComponentNode c = byId.get(id);
+            if (c == null && graph.node(id) instanceof GraphQuery.ExternalTypeNode type) {
+                statements.add(MermaidDocument.Statement.node(tracker.node(
+                        "    ", nodeId(id.value()), type.name() + "\n«library»", MermaidStyle.Role.EXTERNAL)));
+                continue;
+            }
             MermaidStyle.Role role = c != null ? MermaidStyle.roleFor(c.type()) : MermaidStyle.Role.COMPONENT;
             String label = c != null
                     ? c.name() + "\n«" + (c.type() != null ? c.type().name().toLowerCase(Locale.ROOT) : "component")

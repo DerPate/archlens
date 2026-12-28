@@ -84,6 +84,7 @@ public class TraceDataFlowTool {
                     path.entrypointId() != null ? path.entrypointId().serialize() : null);
             entry.put("entrypoint", entrypointLabel(path, graph));
             entry.put("trackedParam", path.trackedParam());
+            if (path.truncated()) entry.put("truncated", true);
             entry.put(
                     "sinks",
                     graph.pathSinks(path.id()).stream()
@@ -250,6 +251,7 @@ public class TraceDataFlowTool {
                 .append(path.trackedParam())
                 .append("\n");
         sb.append("  id: ").append(path.id().serialize()).append("\n");
+        if (path.truncated()) sb.append("  incomplete: the entrypoint reaches too much code to follow all of it\n");
 
         List<DataFlowNodeNode> flowNodes = graph.pathFlowNodes(path.id());
         if (flowNodes.isEmpty()) {

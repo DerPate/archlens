@@ -77,13 +77,19 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
             <td>Traversal depth for <code>paths</code> (default 5) or <code>impacted_by</code> (default 3); at most 8.</td>
           </tr>
           <tr>
+            <td>includeInferred</td>
+            <td>boolean</td>
+            <td>—</td>
+            <td>Whether <code>paths</code> and <code>impacted_by</code> also follow relationships whose target is only assumed. Default: <code>false</code>.</td>
+          </tr>
+          <tr>
             <td>limit</td>
             <td>integer</td>
             <td>—</td>
             <td>Maximum results. Defaults: all for <code>find_nodes</code>, 256 for <code>find_edges</code>, <code>neighborhood</code>, <code>paths</code> and <code>impacted_by</code>; at most 50000. A cut result has <code>truncated: true</code>.</td>
           </tr>
           <tr>
-            <td>type / technology / module / packageName / entrypointReachable / workflowRelevant / businessRelevant / infrastructureRole / primaryRole / supportRole / agentCategory / classificationEvidence / isCrossModule / isRuntimeRelevant / isCondensable</td>
+            <td>type / technology / language / module / packageName / entrypointReachable / workflowRelevant / businessRelevant / infrastructureRole / primaryRole / supportRole / agentCategory / classificationEvidence / isCrossModule / isRuntimeRelevant / isCondensable</td>
             <td>string</td>
             <td>—</td>
             <td>Shorthand for the same key in <code>filters</code>.</td>
@@ -93,6 +99,12 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
             <td>string</td>
             <td>—</td>
             <td>Workspace to query, as returned by <code>index_workspace</code>. Default: the last one indexed.</td>
+          </tr>
+          <tr>
+            <td>snapshotId</td>
+            <td>string</td>
+            <td>—</td>
+            <td>Snapshot of that workspace to query. Default: the latest complete one, or else the latest partial one.</td>
           </tr>
         </tbody>
       </table>

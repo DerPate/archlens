@@ -69,7 +69,7 @@ The server is designed for consumption by LLM agents and MCP-capable clients
 
 ## Capabilities
 
-- Index one or more Java project roots with `index_workspace`. Indexing runs six passes:
+- Index one or more Java or Kotlin/JVM project roots with `index_workspace`. Indexing runs six passes:
   components + entrypoints, injection dependencies, call graph extraction (actual
   method invocations), data-flow tracing (parameter → sink paths), container inference,
   and external system inference.
@@ -104,7 +104,7 @@ The server is designed for consumption by LLM agents and MCP-capable clients
 
 ## MCP Tools
 
-`index_workspace`, `list_apps`, `find_entrypoints`, `find_components`,
+`index_workspace`, `get_index_diagnostics`, `list_apps`, `find_entrypoints`, `find_components`,
 `get_component_dependencies`, `infer_containers`, `render_mermaid_flowchart`,
 `call_flow`, `render_use_case_timeline`, `render_source_overview`,
 `render_dependency_map`, `render_component_dependency_diagram`,
@@ -167,6 +167,21 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   result: raise `limit` or narrow the query before concluding that nothing else is affected.
 - `index_workspace` reads only inside the given roots and their Git checkouts. If linked sources
   or `../` modules are missing from the result, pass their directories as additional paths.
+- Kotlin: every named type and every file with top-level functions or properties is a component
+  (technology `kotlin`; id `pkg.Outer$Inner`, or `pkg.File.kt` for a file). Main functions are
+  entrypoints. `DEPENDS_ON` edges carry `origins` (how the target is used); only `call` and
+  `construction` mean that it runs. Kotlin calls, also between Java and Kotlin, are `CALLS` edges.
+  Kotlin values are followed exactly in `trace_data_flow`; a call on an
+  interface runs every implementation that is a component, as in Java, and `truncated: true` on a path means that sinks may be missing. Component nodes have `language` (`java`/`kotlin`).
+- `index_workspace` returns `status`. `partial` means that some source files have problems: call
+  `get_index_diagnostics` for them, for coverage per module and language, and for known limitations.
+  Queries use the latest complete snapshot; `activePredatesRequest: true` means that it is older than the run
+  you just made. Pass `snapshotId` to query the new, partial one. Failed and cancelled runs change nothing.
+- `ExternalType` nodes, linked by `USES_EXTERNAL_TYPE`, are types of libraries passed as `classpath`.
+  They are not workspace components and appear in diagrams only with `includeExternalTypes: true`.
+- `primary: true` on a `MAIN_METHOD` entrypoint marks the one the build starts.
+- `index_workspace` returns the last complete result at once (`reused: true`) if no input has changed, so calling
+  it again is cheap. Pass `force: true` to index anyway.
 - `index_workspace` returns `workspaceId`; every query tool accepts it optionally (default: the
   workspace indexed last in this working directory). Pass it when tasks share a server.
 - Consume IDs and properties from `structuredContent` instead of parsing formatted text.
@@ -181,10 +196,12 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   `Component`, `DataFlowPath`, etc.) are extraction-only artifacts; they are never imported
   in `mcp/tools/` or `renderer/`. Only `model/ids/` value types are permitted as query
   parameters. `IndexWorkspaceTool` projects the model into the graph via `GraphProjector`
-  then persists it as GraphSON; no JSON model file is written.
-- `GraphQuery.GraphNode` is a sealed interface with 21 typed per-label records:
+  then persists it as GraphSON; no JSON model file is written. `SnapshotStore` writes and checks each graph
+  file before a manifest names it, so readers see either the previous or the next state. The run's report
+  (`GraphQuery.report()`, `diagnostics(...)`) is a header line of that file, not a vertex.
+- `GraphQuery.GraphNode` is a sealed interface with 22 typed per-label records:
   `ComponentNode`, `EntrypointNode`, `ApplicationNode`, `InterfaceNode`, `ContainerNode`,
-  `DeploymentNode`, `ExternalSystemNode`, `PersistenceUnitNode`, `DataSourceNode`,
+  `DeploymentNode`, `ExternalSystemNode`, `ExternalTypeNode`, `PersistenceUnitNode`, `DataSourceNode`,
   `PersistenceOperationNode`, `TransactionBoundaryNode`, `RuntimeFlowNode`, `RuntimeFlowStepNode`,
   `DataFlowPathNode`, `DataFlowSinkNode`, `DataFlowNodeNode`, `DataFlowBranchNode`,
   `DataFlowBranchArmNode`, `PipelineChainNode`, and `UnknownNode` (fallback).
@@ -250,12 +267,26 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   `segmentCount`, `rootEntrypointId`, and `linkKinds` (comma-separated handoff
   kinds in traversal order); each `HAS_SEGMENT` edge carries `segmentIndex` and,
   for non-root segments, `linkKind` + `incomingSinkId` + the channel/field
-  property — giving graph-only clients parity with `render_pipeline`.
+  property — giving graph-only clients parity with `render_pipeline`. `limited=true` on a chain means that
+  its root starts more than the 100 recorded per root: the chains then show every handoff, not every order.
 - Property graph metadata should preserve extracted evidence, not just topology.
   Messaging entrypoints expose `channelName` / `broker` / `topic`, messaging and
   persistence sinks expose destination/entity/link evidence, external systems are
   `ExternalSystem` nodes, and `CALLS` edges expose propagation/debug fields such as
   `paramMapping`, `resolvedLiteralArgs`, `assignedToVar`, and `killedTrackedNames`.
+  `fromCallable` / `toCallable` on `CALLS` and `callable` on entrypoints name the exact
+  overload (`module|owner#name(types)`); `toMethod` still matches all overloads.
+  `resolution` on `CALLS` is `resolved`, `inferred` or `ambiguous`; uncertain `DEPENDS_ON` edges have
+  it too. `paths` and `impacted_by` follow resolved edges only unless `includeInferred=true`.
+  `dispatch=interface` is a call to an interface; `dispatch=implementation` leads to the implementations that may
+  run. All of them are followed if they are components, otherwise they are `inferred` or `ambiguous` and for review.
+  Say so when an answer rests on them.
+  `execution=suspending|composed|launched` on `CALLS` tells that a Kotlin callee runs suspended, as Compose UI
+  or on its own.
+  `REGISTERS` edges (`execution=registered|deferred|collected`) only hand a function on: never present them
+  as calls or claim that the function runs. Collectors of `StateFlow` and other kept streams are
+  `STREAM_COLLECTOR` entrypoints, linked to writers of the state by `WORKFLOW_LINK`.
+  Compose content is `UI_ROOT` and user-event handlers are `UI_EVENT`. `WORKFLOW_LINK` never leads to a `UI_EVENT`.
 - Persistence topology is extracted from `persistence.xml`, `@PersistenceContext`, `@Resource`,
   `@DataSourceDefinition`, Spring datasource config, Java EE resource refs, and project-local
   WildFly descriptors. Query `PersistenceUnit` and `DataSource` nodes plus
@@ -322,6 +353,9 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   `ambiguous=true`; review it as possible evidence rather than default traversal truth.
   Polymorphic receiver expansion is capped at 25 implementation targets by default; if
   `receiverExpansionCapped=true`, report that the flow is conservative.
+- Java components run inherited code of their module themselves: `fromCallable` then names the base class, and
+  `receiverEvidence=inherited-field` marks calls on a base class field that the subclass fills through `super(...)` or
+  its type arguments. Inherited methods that no indexed Java code calls in a component have no edges.
 - Receiver evidence is not a black/white getter skip rule. Keep direct business getter
   calls such as `invoice.getId()` or `dto.getInvoiceNumber()` as normal calls on the
   receiver and use `receiverLocalName` to keep data-flow tied to the actual variable.
@@ -343,6 +377,9 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   external systems.
 - Gradle and Maven project shape is owned by `dev.dominikbreu.archlens.build`.
   Do not reintroduce build traversal in `SpoonScanner` or framework extractors.
+- Java types in Spring modules that inherit from a repository are `REPOSITORY` components without an annotation.
+  `derivedFrom=repository-signs` (confidence 0.7) marks interfaces with an unknown library base that were inferred from
+  base name, domain type and declared queries. Say so when an answer rests on them.
 - Spring Boot extraction lives in `SpringExtractor` and uses `SpringConfigResolver`
   for bounded `application.properties` / YAML evidence.
 - Gradle support is first-class at the metadata boundary. Literal parsing is the

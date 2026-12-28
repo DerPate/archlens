@@ -14,6 +14,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.io.xpp3.MavenXpp3Reader;
+import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /** {@link BuildProjectDetector} implementation that recognises Maven projects. */
@@ -23,6 +24,10 @@ public class MavenBuildProjectDetector implements BuildProjectDetector {
     public MavenBuildProjectDetector() {}
 
     private static final String POM_XML = "pom.xml";
+
+    /** Plugins that write the main class into the packaged application. */
+    private static final Set<String> PACKAGING_PLUGINS =
+            Set.of("spring-boot-maven-plugin", "maven-jar-plugin", "maven-shade-plugin", "maven-assembly-plugin");
 
     /**
      * Detects a Maven project by the presence of a {@code pom.xml}, recursively resolving declared
@@ -91,7 +96,7 @@ public class MavenBuildProjectDetector implements BuildProjectDetector {
                 }
             }
         }
-        File sourceRoot = new File(root, "src/main/java");
+        ProductionSources sources = ProductionSources.of(root, List.of());
         File resourceRoot = new File(root, "src/main/resources");
         return new BuildModule(
                 root.getName(),
@@ -99,14 +104,67 @@ public class MavenBuildProjectDetector implements BuildProjectDetector {
                 parentName,
                 StringUtils.isBlank(model.getPackaging()) ? "jar" : model.getPackaging(),
                 List.copyOf(plugins),
-                sourceRoot.isDirectory() ? List.of(sourceRoot) : List.of(),
+                sources.roots(),
                 resourceRoot.isDirectory() ? List.of(resourceRoot) : List.of(),
+                sources.java(),
+                sources.kotlin(),
+                mainClass(model),
+                kotlinVersion(model),
                 POM_XML);
+    }
+
+    /** Finds the main class of the packaged application; plugins that run something else do not count. */
+    private static String mainClass(Model model) {
+        Set<String> found = new LinkedHashSet<>();
+        String startClass = model.getProperties().getProperty("start-class");
+        if (startClass != null) found.add(resolve(startClass, model));
+        for (Plugin plugin : plugins(model)) {
+            if (PACKAGING_PLUGINS.contains(plugin.getArtifactId())) {
+                settings(plugin, "mainClass").forEach(value -> found.add(resolve(value, model)));
+            }
+        }
+        return found.size() == 1 ? found.iterator().next() : null;
+    }
+
+    private static String kotlinVersion(Model model) {
+        for (Plugin plugin : plugins(model)) {
+            if (!"kotlin-maven-plugin".equals(plugin.getArtifactId())) continue;
+            for (String value : settings(plugin, "languageVersion")) return resolve(value, model);
+        }
+        return resolve(model.getProperties().getProperty("kotlin.compiler.languageVersion"), model);
+    }
+
+    private static List<Plugin> plugins(Model model) {
+        return model.getBuild() == null ? List.of() : model.getBuild().getPlugins();
+    }
+
+    /** Collects a setting from a plugin's configuration and its executions, at any depth. */
+    private static List<String> settings(Plugin plugin, String name) {
+        List<String> values = new ArrayList<>();
+        collect(plugin.getConfiguration(), name, values);
+        plugin.getExecutions().forEach(execution -> collect(execution.getConfiguration(), name, values));
+        return values;
+    }
+
+    private static void collect(Object configuration, String name, List<String> values) {
+        if (!(configuration instanceof Xpp3Dom element)) return;
+        if (name.equals(element.getName()) && element.getValue() != null) {
+            values.add(element.getValue().strip());
+        }
+        for (Xpp3Dom child : element.getChildren()) collect(child, name, values);
+    }
+
+    /** Replaces a reference to a property of the same POM; {@code null} if it is defined elsewhere. */
+    private static String resolve(String value, Model model) {
+        if (value == null || !value.contains("${")) return value;
+        return value.startsWith("${") && value.endsWith("}")
+                ? model.getProperties().getProperty(value.substring(2, value.length() - 1))
+                : null;
     }
 
     private Optional<Model> readModel(File root) {
         File pom = new File(root, POM_XML);
-        if (!pom.isFile() || !ReadBoundary.allows(pom)) return Optional.empty();
+        if (!ReadBoundary.allows(pom) || !pom.isFile()) return Optional.empty();
         try (InputStreamReader reader = new InputStreamReader(new FileInputStream(pom), StandardCharsets.UTF_8)) {
             return Optional.of(new MavenXpp3Reader().read(reader));
         } catch (java.io.IOException | XmlPullParserException _) {

@@ -23,6 +23,11 @@ public class GradleBuildProjectDetector implements BuildProjectDetector {
     private static final Pattern GROOVY_PLUGIN = Pattern.compile("id\\s+[\"']([^\"']+)[\"']");
     private static final Pattern KOTLIN_PLUGIN = Pattern.compile("id\\([\"']([^\"']+)[\"']\\)");
 
+    private static final String KOTLIN_JVM = "org.jetbrains.kotlin.jvm";
+
+    /** {@code kotlin("jvm")} as a statement; as an argument it names a dependency. */
+    private static final Pattern KOTLIN_LANGUAGE_PLUGIN = Pattern.compile("(?m)(?:^|[{;])\\s*kotlin\\(\"([^\"]+)\"\\)");
+
     /**
      * Detects a Gradle project by the presence of a Groovy or Kotlin DSL settings/build script,
      * resolving its {@code include} declarations into per-module source/resource roots and plugin
@@ -46,13 +51,16 @@ public class GradleBuildProjectDetector implements BuildProjectDetector {
         }
         List<String> includes = readIncludes(root);
         List<BuildModule> modules = new ArrayList<>();
+        GradleVersionCatalog catalog = GradleVersionCatalog.read(root);
         if (includes.isEmpty()) {
-            modules.add(toModule(root, null));
+            modules.add(toModule(root, null, List.of(), catalog));
         } else {
-            for (String include : includes) {
-                File moduleRoot = new File(root, include.replace(':', File.separatorChar));
-                if (moduleRoot.exists() && !ReadBoundary.allows(moduleRoot)) continue;
-                modules.add(toModule(moduleRoot, root.getName()));
+            List<File> moduleRoots = includes.stream()
+                    .map(include -> new File(root, include.replace(':', File.separatorChar)))
+                    .toList();
+            for (File moduleRoot : moduleRoots) {
+                if (!ReadBoundary.allows(moduleRoot) && moduleRoot.exists()) continue;
+                modules.add(toModule(moduleRoot, root.getName(), moduleRoots, catalog));
             }
         }
         return Optional.of(new BuildProject(system, root, modules, "gradle-settings", 0.9));
@@ -71,13 +79,16 @@ public class GradleBuildProjectDetector implements BuildProjectDetector {
         return includes;
     }
 
-    private BuildModule toModule(File root, String parentName) {
+    private BuildModule toModule(File root, String parentName, List<File> moduleRoots, GradleVersionCatalog catalog) {
         Set<String> plugins = new LinkedHashSet<>();
         String build = readFirstExisting(root, "build.gradle", "build.gradle.kts");
         Matcher groovyMatcher = GROOVY_PLUGIN.matcher(build);
         while (groovyMatcher.find()) plugins.add(groovyMatcher.group(1));
         Matcher kotlinMatcher = KOTLIN_PLUGIN.matcher(build);
         while (kotlinMatcher.find()) plugins.add(kotlinMatcher.group(1));
+        Matcher languageMatcher = KOTLIN_LANGUAGE_PLUGIN.matcher(build);
+        while (languageMatcher.find()) plugins.add("org.jetbrains.kotlin." + languageMatcher.group(1));
+        plugins.addAll(catalog.appliedPlugins(build));
         if (build.contains(JAVA_LIBRARY)) plugins.add(JAVA_LIBRARY);
 
         // Kotlin DSL bare plugin shorthand: just "java" on its own line
@@ -87,7 +98,7 @@ public class GradleBuildProjectDetector implements BuildProjectDetector {
         }
 
         String packaging = classifyPackaging(plugins);
-        File sourceRoot = new File(root, "src/main/java");
+        ProductionSources sources = ProductionSources.of(root, moduleRoots);
         File resourceRoot = new File(root, "src/main/resources");
         return new BuildModule(
                 root.getName(),
@@ -95,15 +106,19 @@ public class GradleBuildProjectDetector implements BuildProjectDetector {
                 parentName,
                 packaging,
                 List.copyOf(plugins),
-                sourceRoot.isDirectory() ? List.of(sourceRoot) : List.of(),
+                sources.roots(),
                 resourceRoot.isDirectory() ? List.of(resourceRoot) : List.of(),
+                sources.java(),
+                sources.kotlin(),
+                GradleScript.mainClass(build),
+                GradleScript.kotlinVersion(build),
                 "gradle-build-script");
     }
 
     private String classifyPackaging(Set<String> plugins) {
         if (plugins.contains("war")) return "war";
         if (plugins.contains("org.springframework.boot")) return "boot-jar";
-        if (plugins.contains("java") || plugins.contains(JAVA_LIBRARY)) return "jar";
+        if (plugins.contains("java") || plugins.contains(JAVA_LIBRARY) || plugins.contains(KOTLIN_JVM)) return "jar";
         return "unknown";
     }
 

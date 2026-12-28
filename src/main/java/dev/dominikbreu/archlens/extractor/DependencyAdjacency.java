@@ -12,7 +12,7 @@ public final class DependencyAdjacency {
     private final Map<ComponentId, Map<ComponentId, String>> index;
 
     /**
-     * Builds a dependency adjacency index from a collection of dependencies.
+     * Builds a dependency adjacency index from the dependencies that may stand for a call.
      *
      * @param dependencies the dependencies to index
      * @return the populated adjacency index
@@ -20,6 +20,7 @@ public final class DependencyAdjacency {
     public static DependencyAdjacency build(Collection<Dependency> dependencies) {
         Map<ComponentId, Map<ComponentId, String>> index = new LinkedHashMap<>();
         for (Dependency dependency : dependencies) {
+            if (!dependency.mayExecute) continue;
             index.computeIfAbsent(dependency.fromId, ignored -> new LinkedHashMap<>())
                     .put(dependency.toId, dependency.kind);
         }

@@ -8,7 +8,7 @@ public class SourceInfo {
     public String file;
     /** One-based line number when known, or zero if unavailable. */
     public int line;
-    /** How this element was derived: annotation, type-relation, injection, wildfly-config, or swarm-config. */
+    /** How this element was derived: annotation, type-relation, repository-signs, injection, wildfly-config, or swarm-config. */
     public String derivedFrom;
     /** Evidence score in the range 0.0 to 1.0; this is not a statistical probability. */
     public double confidence;

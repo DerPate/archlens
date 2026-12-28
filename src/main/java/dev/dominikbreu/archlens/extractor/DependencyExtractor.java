@@ -1,6 +1,7 @@
 package dev.dominikbreu.archlens.extractor;
 
 import dev.dominikbreu.archlens.model.ArchitectureModel;
+import dev.dominikbreu.archlens.model.Component;
 import dev.dominikbreu.archlens.model.Dependency;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import java.util.*;
@@ -18,6 +19,7 @@ import spoon.reflect.reference.CtTypeReference;
  */
 public class DependencyExtractor {
 
+    private final WorkspaceSymbols symbols;
     private final DependencyEvidenceScorer evidenceScorer = new DependencyEvidenceScorer();
 
     private static final Set<String> INJECT_ANNOTATIONS = Set.of(
@@ -33,7 +35,25 @@ public class DependencyExtractor {
             Set.of("javax.persistence.PersistenceContext", "jakarta.persistence.PersistenceContext");
 
     /** Creates a dependency extractor using the default evidence scorer. */
-    public DependencyExtractor() {}
+    public DependencyExtractor() {
+        this(WorkspaceSymbols.none());
+    }
+
+    /**
+     * Creates a dependency extractor that recognizes types by the names other languages give them.
+     *
+     * @param symbols declarations of the workspace
+     */
+    DependencyExtractor(WorkspaceSymbols symbols) {
+        this.symbols = symbols;
+    }
+
+    /** Names the component a type reference means, or a component id nothing is registered under. */
+    private ComponentId target(Map<ComponentId, Component> componentsById, ComponentId fromId, String qualifiedName) {
+        ComponentId direct = ComponentId.of(qualifiedName);
+        ComponentId aliased = symbols.aliasedComponent(componentsById.get(fromId).module, qualifiedName);
+        return aliased != null ? aliased : direct;
+    }
 
     /**
      * Adds dependencies between known model components by inspecting field types and injection annotations.
@@ -42,7 +62,7 @@ public class DependencyExtractor {
      * @param model architecture model to update
      */
     public void extract(CtModel ctModel, ArchitectureModel model) {
-        Map<ComponentId, dev.dominikbreu.archlens.model.Component> componentsById = new HashMap<>();
+        Map<ComponentId, Component> componentsById = new HashMap<>();
         for (var c : model.components) componentsById.put(c.id, c);
 
         Map<String, List<ComponentId>> implementorsByInterface = buildImplementorIndex(ctModel, componentsById);
@@ -55,9 +75,9 @@ public class DependencyExtractor {
                 extractFieldDependency(model, componentsById, implementorsByInterface, fromId, field);
             }
             for (CtMethod<?> method : type.getMethods()) {
-                extractTypeRefDeps(model, componentsById, fromId, method.getType());
+                extractTypeRefDeps(model, componentsById, fromId, method.getType(), "return-type");
                 for (CtParameter<?> param : method.getParameters()) {
-                    extractTypeRefDeps(model, componentsById, fromId, param.getType());
+                    extractTypeRefDeps(model, componentsById, fromId, param.getType(), "parameter-type");
                 }
             }
         }
@@ -70,7 +90,7 @@ public class DependencyExtractor {
      * Used to resolve interface-typed injection fields to their concrete implementations.
      */
     private Map<String, List<ComponentId>> buildImplementorIndex(
-            CtModel ctModel, Map<ComponentId, dev.dominikbreu.archlens.model.Component> componentsById) {
+            CtModel ctModel, Map<ComponentId, Component> componentsById) {
         Map<String, List<ComponentId>> index = new HashMap<>();
         for (CtType<?> type : ctModel.getAllTypes()) {
             ComponentId id = ComponentId.of(type.getQualifiedName());
@@ -89,28 +109,29 @@ public class DependencyExtractor {
      */
     private void extractTypeRefDeps(
             ArchitectureModel model,
-            Map<ComponentId, dev.dominikbreu.archlens.model.Component> componentsById,
+            Map<ComponentId, Component> componentsById,
             ComponentId fromId,
-            CtTypeReference<?> typeRef) {
+            CtTypeReference<?> typeRef,
+            String origin) {
         if (typeRef == null) return;
-        ComponentId toId = ComponentId.of(typeRef.getQualifiedName());
+        ComponentId toId = target(componentsById, fromId, typeRef.getQualifiedName());
         if (componentsById.containsKey(toId) && !fromId.equals(toId)) {
-            addDep(model, fromId, toId, "type-usage", "method-signature", 0.5);
+            addDep(model, fromId, toId, "type-usage", "method-signature", 0.5, origin);
         }
         for (CtTypeReference<?> arg : typeRef.getActualTypeArguments()) {
-            extractTypeRefDeps(model, componentsById, fromId, arg);
+            extractTypeRefDeps(model, componentsById, fromId, arg, origin);
         }
     }
 
     private void extractFieldDependency(
             ArchitectureModel model,
-            Map<ComponentId, dev.dominikbreu.archlens.model.Component> componentsById,
+            Map<ComponentId, Component> componentsById,
             Map<String, List<ComponentId>> implementorsByInterface,
             ComponentId fromId,
             CtField<?> field) {
         boolean isInjected = hasAnn(field, INJECT_ANNOTATIONS) || hasAnn(field, PERSISTENCE_CONTEXT);
         String targetQN = field.getType().getQualifiedName();
-        ComponentId toId = ComponentId.of(targetQN);
+        ComponentId toId = target(componentsById, fromId, targetQN);
 
         if (!componentsById.containsKey(toId)) {
             // Field type is likely an interface — resolve to its single known implementor.
@@ -129,18 +150,27 @@ public class DependencyExtractor {
 
         double confidence = evidenceScorer.score(componentsById.get(fromId), componentsById.get(toId), isInjected);
         if (isInjected) {
-            addDep(model, fromId, toId, "injection", "annotation", confidence);
+            addDep(model, fromId, toId, "injection", "annotation", confidence, "property-type");
         } else {
-            addDep(model, fromId, toId, "field-reference", "type-relation", confidence);
+            addDep(model, fromId, toId, "field-reference", "type-relation", confidence, "property-type");
         }
     }
 
     private void addDep(
-            ArchitectureModel model, ComponentId from, ComponentId to, String kind, String derived, double conf) {
+            ArchitectureModel model,
+            ComponentId from,
+            ComponentId to,
+            String kind,
+            String derived,
+            double conf,
+            String origin) {
         dev.dominikbreu.archlens.model.ids.DependencyId id =
                 dev.dominikbreu.archlens.model.ids.DependencyId.of(from, to);
         for (Dependency d : model.dependencies) {
-            if (id.equals(d.id)) return;
+            if (id.equals(d.id)) {
+                d.origins.add(origin);
+                return;
+            }
         }
         Dependency dep = new Dependency();
         dep.id = id;
@@ -149,6 +179,7 @@ public class DependencyExtractor {
         dep.kind = kind;
         dep.derivedFrom = derived;
         dep.confidence = conf;
+        dep.origins.add(origin);
         model.dependencies.add(dep);
     }
 

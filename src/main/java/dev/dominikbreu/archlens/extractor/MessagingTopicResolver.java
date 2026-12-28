@@ -1,11 +1,14 @@
 package dev.dominikbreu.archlens.extractor;
 
 import dev.dominikbreu.archlens.model.*;
+import dev.dominikbreu.archlens.model.ids.AppId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import spoon.reflect.CtModel;
 import spoon.reflect.code.CtExpression;
@@ -72,12 +75,15 @@ public class MessagingTopicResolver {
                 .subList(fromIndex, model.outboundSinkSites.size())
                 .clear();
 
+        Map<ComponentId, AppId> modules = new HashMap<>();
+        model.components.forEach(component -> modules.putIfAbsent(component.id, component.module));
         for (OutboundSinkSite site : toProcess) {
             if (site.topicArgKind == TopicArgKind.LITERAL || site.topic != null) {
                 model.outboundSinkSites.add(site);
                 continue;
             }
 
+            AppId module = modules.get(site.componentId);
             CtType<?> containingType = findType(spoonModel, site.componentId.qualifiedName());
             if (containingType == null) {
                 model.outboundSinkSites.add(site);
@@ -104,7 +110,7 @@ public class MessagingTopicResolver {
                 // matches call sites of ALL overloads by simple name and would re-union every
                 // caller's topic onto every chain reaching the wrapper.
                 List<OutboundSinkSite> perCaller =
-                        expandPerCallSite(site, containingType, containingMethod, topicParam, spoonModel);
+                        expandPerCallSite(site, containingType, containingMethod, topicParam, spoonModel, module);
                 if (perCaller.isEmpty()) {
                     model.outboundSinkSites.add(site); // keep with null topic
                 } else {
@@ -175,7 +181,8 @@ public class MessagingTopicResolver {
             CtType<?> wrapperType,
             CtMethod<?> wrapperMethod,
             TopicParam topicParam,
-            CtModel spoonModel) {
+            CtModel spoonModel,
+            AppId module) {
 
         int paramIndex = topicParam.paramIndex();
         String topicAccessor = topicParam.accessor();
@@ -210,6 +217,7 @@ public class MessagingTopicResolver {
                 OutboundSinkSite copy = site.withTopic(topic);
                 copy.restrictedCallerComponentId = ComponentId.of(callerType.getQualifiedName());
                 copy.restrictedCallerMethod = callerMethod.getSimpleName();
+                copy.restrictedCallerCallable = JavaCallables.id(callerMethod, module);
                 if (topicAccessor != null) {
                     copy.linkEvidence =
                             site.linkEvidence == null ? "topic-expansion" : site.linkEvidence + "+topic-expansion";

@@ -9,14 +9,17 @@ import dev.dominikbreu.archlens.model.DataFlowSink;
 import dev.dominikbreu.archlens.model.DataFlowStep;
 import dev.dominikbreu.archlens.model.Entrypoint;
 import dev.dominikbreu.archlens.model.EntrypointType;
+import dev.dominikbreu.archlens.model.IndexReport;
 import dev.dominikbreu.archlens.model.MessagingBroker;
 import dev.dominikbreu.archlens.model.SourceInfo;
 import dev.dominikbreu.archlens.model.ids.AppId;
+import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import dev.dominikbreu.archlens.model.ids.DataFlowPathId;
 import dev.dominikbreu.archlens.model.ids.EntrypointId;
 import dev.dominikbreu.archlens.model.ids.GraphNodeId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -29,15 +32,19 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.locks.ReentrantLock;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
 import org.apache.tinkerpop.gremlin.process.traversal.PBiPredicate;
 import org.apache.tinkerpop.gremlin.process.traversal.Path;
+import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
 import org.apache.tinkerpop.gremlin.structure.Direction;
 import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Read-only query API over the architecture graph.
@@ -83,7 +90,15 @@ public class GraphQuery {
     /** Guards all reads of {@link #store} against concurrent re-indexing. */
     private final ReentrantLock lock = new ReentrantLock();
 
+    /** Lists the snapshots of the graph's workspace; there are none if it was never stored. */
+    private final List<ModelCache.Snapshot> snapshots;
+
     GraphQuery(GraphStore store) {
+        this(store, List.of());
+    }
+
+    GraphQuery(GraphStore store, List<ModelCache.Snapshot> snapshots) {
+        this.snapshots = snapshots;
         this.store = store;
     }
 
@@ -347,6 +362,31 @@ public class GraphQuery {
     }
 
     /**
+     * Lists the uses of library types by some components. Library types are not part of the workspace
+     * and never appear among {@link #dependencyEdges}.
+     *
+     * @param components ids of the components
+     * @return {@code USES_EXTERNAL_TYPE} edges in a stable order
+     */
+    public List<GraphEdge> externalTypeEdges(Set<GraphNodeId> components) {
+        lock.lock();
+        try {
+            return components.stream()
+                    .flatMap(component -> vertex(component).stream())
+                    .flatMap(vertex -> {
+                        List<GraphEdge> edges = new ArrayList<>();
+                        inOrder(vertex.edges(Direction.OUT, "USES_EXTERNAL_TYPE"))
+                                .forEachRemaining(edge -> edges.add(toEdge(edge)));
+                        return edges.stream();
+                    })
+                    .sorted(EDGE_ORDER)
+                    .toList();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
      * Returns all dependency edges.
      *
      * @return list of DEPENDS_ON edges
@@ -392,7 +432,7 @@ public class GraphQuery {
             Vertex appV = store.verticesById.get(appNodeId);
             if (appV == null) return List.of();
             List<GraphNodeId> result = new ArrayList<>();
-            Iterator<Edge> it = appV.edges(Direction.OUT, "OWNS");
+            Iterator<Edge> it = inOrder(appV.edges(Direction.OUT, "OWNS"));
             while (it.hasNext()) result.add(nid(it.next().inVertex()));
             return result;
         } finally {
@@ -412,7 +452,7 @@ public class GraphQuery {
             Vertex cv = store.verticesById.get(containerNodeId);
             if (cv == null) return List.of();
             List<GraphNodeId> result = new ArrayList<>();
-            Iterator<Edge> it = cv.edges(Direction.OUT, "CONTAINS");
+            Iterator<Edge> it = inOrder(cv.edges(Direction.OUT, "CONTAINS"));
             while (it.hasNext()) result.add(nid(it.next().inVertex()));
             return result;
         } finally {
@@ -538,7 +578,7 @@ public class GraphQuery {
             Vertex flowVertex = store.verticesById.get(flowId);
             if (flowVertex == null) return List.of();
             List<RuntimeFlowStepNode> steps = new ArrayList<>();
-            Iterator<Edge> it = flowVertex.edges(Direction.OUT, "HAS_STEP");
+            Iterator<Edge> it = inOrder(flowVertex.edges(Direction.OUT, "HAS_STEP"));
             while (it.hasNext()) {
                 GraphNode n = toNode(it.next().inVertex());
                 if (n instanceof RuntimeFlowStepNode rsn) steps.add(rsn);
@@ -563,10 +603,10 @@ public class GraphQuery {
             Vertex flowVertex = store.verticesById.get(flowId);
             if (flowVertex == null) return List.of();
             List<GraphEdge> result = new ArrayList<>();
-            Iterator<Edge> stepIt = flowVertex.edges(Direction.OUT, "HAS_STEP");
+            Iterator<Edge> stepIt = inOrder(flowVertex.edges(Direction.OUT, "HAS_STEP"));
             while (stepIt.hasNext()) {
                 Vertex stepV = stepIt.next().inVertex();
-                Iterator<Edge> callIt = stepV.edges(Direction.OUT, "FLOW_CALLS");
+                Iterator<Edge> callIt = inOrder(stepV.edges(Direction.OUT, "FLOW_CALLS"));
                 while (callIt.hasNext()) result.add(toEdge(callIt.next()));
             }
             return result;
@@ -649,7 +689,7 @@ public class GraphQuery {
             Vertex pathVertex = store.verticesById.get(pathId);
             if (pathVertex == null) return List.of();
             List<DataFlowSinkNode> result = new ArrayList<>();
-            Iterator<Edge> it = pathVertex.edges(Direction.OUT, "REACHES");
+            Iterator<Edge> it = inOrder(pathVertex.edges(Direction.OUT, "REACHES"));
             while (it.hasNext()) {
                 GraphNode n = toNode(it.next().inVertex());
                 if (n instanceof DataFlowSinkNode sn) result.add(sn);
@@ -673,7 +713,7 @@ public class GraphQuery {
             Vertex pathVertex = store.verticesById.get(pathId);
             if (pathVertex == null) return List.of();
             List<DataFlowStepNode> result = new ArrayList<>();
-            Iterator<Edge> it = pathVertex.edges(Direction.OUT, "HAS_DATA_STEP");
+            Iterator<Edge> it = inOrder(pathVertex.edges(Direction.OUT, "HAS_DATA_STEP"));
             while (it.hasNext()) {
                 GraphNode n = toNode(it.next().inVertex());
                 if (n instanceof DataFlowStepNode sn) result.add(sn);
@@ -698,7 +738,7 @@ public class GraphQuery {
             Vertex pathVertex = store.verticesById.get(pathId);
             if (pathVertex == null) return List.of();
             List<DataFlowNodeNode> result = new ArrayList<>();
-            Iterator<Edge> it = pathVertex.edges(Direction.OUT, "HAS_FLOW_NODE");
+            Iterator<Edge> it = inOrder(pathVertex.edges(Direction.OUT, "HAS_FLOW_NODE"));
             while (it.hasNext()) {
                 GraphNode n = toNode(it.next().inVertex());
                 if (n instanceof DataFlowNodeNode dn) result.add(dn);
@@ -723,7 +763,7 @@ public class GraphQuery {
             Vertex pathVertex = store.verticesById.get(pathId);
             if (pathVertex == null) return List.of();
             List<DataFlowBranchNode> result = new ArrayList<>();
-            Iterator<Edge> it = pathVertex.edges(Direction.OUT, "HAS_BRANCH");
+            Iterator<Edge> it = inOrder(pathVertex.edges(Direction.OUT, "HAS_BRANCH"));
             while (it.hasNext()) {
                 GraphNode n = toNode(it.next().inVertex());
                 if (n instanceof DataFlowBranchNode bn) result.add(bn);
@@ -747,7 +787,7 @@ public class GraphQuery {
             Vertex branchVertex = store.verticesById.get(branchId);
             if (branchVertex == null) return List.of();
             List<DataFlowBranchArmNode> result = new ArrayList<>();
-            Iterator<Edge> it = branchVertex.edges(Direction.OUT, "HAS_BRANCH_ARM");
+            Iterator<Edge> it = inOrder(branchVertex.edges(Direction.OUT, "HAS_BRANCH_ARM"));
             while (it.hasNext()) {
                 GraphNode n = toNode(it.next().inVertex());
                 if (n instanceof DataFlowBranchArmNode an) result.add(an);
@@ -771,10 +811,10 @@ public class GraphQuery {
             Vertex pathVertex = store.verticesById.get(pathId);
             if (pathVertex == null) return List.of();
             List<GraphEdge> result = new ArrayList<>();
-            Iterator<Edge> nodeIt = pathVertex.edges(Direction.OUT, "HAS_FLOW_NODE");
+            Iterator<Edge> nodeIt = inOrder(pathVertex.edges(Direction.OUT, "HAS_FLOW_NODE"));
             while (nodeIt.hasNext()) {
                 Vertex nodeV = nodeIt.next().inVertex();
-                Iterator<Edge> edgeIt = nodeV.edges(Direction.OUT, "FLOW_EDGE");
+                Iterator<Edge> edgeIt = inOrder(nodeV.edges(Direction.OUT, "FLOW_EDGE"));
                 while (edgeIt.hasNext()) result.add(toEdge(edgeIt.next()));
             }
             return result;
@@ -823,7 +863,7 @@ public class GraphQuery {
                 if ("DataFlowPath".equals(v.label())) {
                     totalPaths++;
                     boolean pathLinked = false;
-                    Iterator<Edge> reachesIt = v.edges(Direction.OUT, "REACHES");
+                    Iterator<Edge> reachesIt = inOrder(v.edges(Direction.OUT, "REACHES"));
                     while (reachesIt.hasNext()) {
                         Vertex sinkV = reachesIt.next().inVertex();
                         pathLinked |= sinkV.edges(Direction.OUT, "LINKS_TO").hasNext();
@@ -896,10 +936,11 @@ public class GraphQuery {
      */
     private Chain reconstructChain(Vertex chainV) {
         List<Edge> segEdges = new ArrayList<>();
-        chainV.edges(Direction.OUT, "HAS_SEGMENT").forEachRemaining(segEdges::add);
+        inOrder(chainV.edges(Direction.OUT, "HAS_SEGMENT")).forEachRemaining(segEdges::add);
         if (segEdges.isEmpty()) return null;
         segEdges.sort(Comparator.comparingInt(e -> eInt(e, "segmentIndex")));
         Chain chain = new Chain();
+        chain.limited = vBool(chainV, "limited");
         Map<String, DataFlowSink> prevSinksByVertexId = null;
         for (Edge segEdge : segEdges) {
             Vertex pathV = segEdge.inVertex();
@@ -930,11 +971,11 @@ public class GraphQuery {
         String epIdStr = vStr(pathV, "entrypointId");
         if (epIdStr != null && !epIdStr.isEmpty()) path.entrypointId = EntrypointId.deserialize(epIdStr);
         List<Edge> stepEdges = new ArrayList<>();
-        pathV.edges(Direction.OUT, "HAS_DATA_STEP").forEachRemaining(stepEdges::add);
+        inOrder(pathV.edges(Direction.OUT, "HAS_DATA_STEP")).forEachRemaining(stepEdges::add);
         stepEdges.sort(Comparator.comparingInt(e -> eInt(e, "stepIndex")));
         for (Edge e : stepEdges) path.steps.add(reconstructStep(e.inVertex()));
         List<Edge> reachesEdges = new ArrayList<>();
-        pathV.edges(Direction.OUT, "REACHES").forEachRemaining(reachesEdges::add);
+        inOrder(pathV.edges(Direction.OUT, "REACHES")).forEachRemaining(reachesEdges::add);
         reachesEdges.sort(Comparator.comparingInt(
                 e -> sinkIndexFromVertexId(e.inVertex().id().toString())));
         for (Edge e : reachesEdges) path.sinks.add(reconstructSink(e.inVertex()));
@@ -1032,7 +1073,172 @@ public class GraphQuery {
         }
     }
 
+    /**
+     * How the graph came about. This is not part of the graph itself.
+     *
+     * @param snapshotId id of the snapshot, or {@code null} if it was never stored
+     * @param status {@code complete}, {@code partial} or {@code failed}
+     * @param startedAt when the run started, in ISO format, or {@code null}
+     * @param durationMillis time until publication
+     * @param stageMillis time per stage
+     * @param versions versions of the server and of the analyses
+     * @param classpathEntries number of supplied libraries
+     * @param coverage results per module and language
+     * @param diagnostics problems and notes
+     * @param limitations what the analysis does not do for the languages found
+     */
+    public record SnapshotReport(
+            String snapshotId,
+            String status,
+            String startedAt,
+            long durationMillis,
+            Map<String, Long> stageMillis,
+            Map<String, String> versions,
+            int classpathEntries,
+            List<Coverage> coverage,
+            List<Diagnostic> diagnostics,
+            List<String> limitations) {
+        private static final JsonMapper JSON = JsonMapper.builder().build();
+
+        /** Copies the collections. */
+        public SnapshotReport {
+            stageMillis = Collections.unmodifiableMap(new TreeMap<>(stageMillis));
+            versions = Collections.unmodifiableMap(new TreeMap<>(versions));
+            coverage = List.copyOf(coverage);
+            diagnostics = List.copyOf(diagnostics);
+            limitations = List.copyOf(limitations);
+        }
+
+        static SnapshotReport of(ArchitectureModel model) {
+            IndexReport report = model.report;
+            return new SnapshotReport(
+                    report.snapshotId,
+                    report.status(!model.components.isEmpty()).name().toLowerCase(Locale.ROOT),
+                    report.startedAt,
+                    report.durationMillis,
+                    report.stageMillis,
+                    report.versions,
+                    report.classpathEntries,
+                    report.coverage.stream().map(Coverage::of).toList(),
+                    report.diagnostics.stream().map(Diagnostic::of).toList(),
+                    report.limitations);
+        }
+
+        String toJson() {
+            return JSON.writeValueAsString(this);
+        }
+
+        static SnapshotReport fromJson(String json) {
+            return JSON.readValue(json, SnapshotReport.class);
+        }
+    }
+
+    /**
+     * What one language's files in one module contributed.
+     *
+     * @param module name of the module
+     * @param language language in lower case
+     * @param languageVersion version the build declares, or {@code null}
+     * @param discovered intended files
+     * @param parsed files that were processed completely
+     * @param failed files with a problem
+     * @param references uses by outcome ({@code resolved}, {@code inferred}, {@code ambiguous},
+     *     {@code unresolved}); empty if they are not counted for this language
+     */
+    public record Coverage(
+            String module,
+            String language,
+            String languageVersion,
+            int discovered,
+            int parsed,
+            int failed,
+            Map<String, Integer> references) {
+        /** Copies the counts. */
+        public Coverage {
+            references = Collections.unmodifiableMap(new LinkedHashMap<>(references));
+        }
+
+        private static Coverage of(IndexReport.Coverage from) {
+            Map<String, Integer> references = new LinkedHashMap<>();
+            if (from.references() != null) {
+                references.put("resolved", from.references().resolved());
+                references.put("inferred", from.references().inferred());
+                references.put("ambiguous", from.references().ambiguous());
+                references.put("unresolved", from.references().unresolved());
+            }
+            return new Coverage(
+                    from.module(),
+                    from.language(),
+                    from.languageVersion(),
+                    from.discovered(),
+                    from.parsed(),
+                    from.failed(),
+                    references);
+        }
+    }
+
+    /**
+     * Something worth knowing about the analysis.
+     *
+     * @param module name of the module, or {@code null} for the run as a whole
+     * @param language language in lower case, or {@code null}
+     * @param severity {@code error}, {@code warning} or {@code info}
+     * @param category short machine-readable category
+     * @param message explanation for people
+     * @param file affected file relative to its module, or {@code null}
+     * @param line affected line, or 0
+     */
+    public record Diagnostic(
+            String module, String language, String severity, String category, String message, String file, int line) {
+        private static Diagnostic of(IndexReport.Diagnostic from) {
+            return new Diagnostic(
+                    from.module(),
+                    from.language(),
+                    from.severity(),
+                    from.category(),
+                    from.message(),
+                    from.file(),
+                    from.line());
+        }
+    }
+
     // --- query methods ---
+
+    /**
+     * Returns how the graph came about.
+     *
+     * @return the report, or empty when nothing is indexed
+     */
+    public Optional<SnapshotReport> report() {
+        return Optional.ofNullable(store.report).map(SnapshotReport::fromJson);
+    }
+
+    /**
+     * Lists the snapshots retained when this graph was selected.
+     *
+     * @return at most one complete and one partial snapshot; queries get the first by default
+     */
+    public List<ModelCache.Snapshot> retainedSnapshots() {
+        return List.copyOf(snapshots);
+    }
+
+    /**
+     * Finds diagnostics of the indexing run.
+     *
+     * @param module exact module name, or {@code null} for any
+     * @param language language, or {@code null} for any
+     * @param severity {@code error}, {@code warning} or {@code info}, or {@code null} for any
+     * @param category exact category, or {@code null} for any
+     * @return matching diagnostics in the order they were found
+     */
+    public List<Diagnostic> diagnostics(String module, String language, String severity, String category) {
+        return report().map(SnapshotReport::diagnostics).orElse(List.of()).stream()
+                .filter(found -> module == null || module.equals(found.module()))
+                .filter(found -> language == null || language.equalsIgnoreCase(found.language()))
+                .filter(found -> severity == null || severity.equalsIgnoreCase(found.severity()))
+                .filter(found -> category == null || category.equalsIgnoreCase(found.category()))
+                .toList();
+    }
 
     /**
      * Returns per-label node and edge counts for the whole graph.
@@ -1203,7 +1409,7 @@ public class GraphQuery {
             Vertex appV = store.verticesById.get(GraphNodeId.of(appId.serialize()));
             if (appV == null) return List.of();
             List<GraphNode> nodes = new ArrayList<>();
-            Iterator<Edge> it = appV.edges(Direction.OUT, "OWNS");
+            Iterator<Edge> it = inOrder(appV.edges(Direction.OUT, "OWNS"));
             while (it.hasNext()) {
                 Vertex target = it.next().inVertex();
                 if (target != null) nodes.add(toNode(target));
@@ -1265,7 +1471,7 @@ public class GraphQuery {
                     };
 
             List<GraphEdge> edges = new ArrayList<>();
-            Iterator<Edge> iterator = vertex.edges(graphDirection);
+            Iterator<Edge> iterator = inOrder(vertex.edges(graphDirection));
             while (iterator.hasNext()) {
                 edges.add(toEdge(iterator.next()));
             }
@@ -1273,6 +1479,66 @@ public class GraphQuery {
         } finally {
             lock.unlock();
         }
+    }
+
+    /**
+     * Returns the calls of one method, constructor or function. Calls whose overload is unknown are
+     * not included; {@link #findEdges} finds those by method name.
+     *
+     * @param target identity of the called declaration
+     * @return CALLS edges in a stable order
+     */
+    public List<GraphEdge> callersOf(CallableId target) {
+        return callEdges("toCallable", target);
+    }
+
+    /**
+     * Returns the calls one method, constructor or function makes.
+     *
+     * @param source identity of the calling declaration
+     * @return CALLS edges in a stable order
+     */
+    public List<GraphEdge> calleesOf(CallableId source) {
+        return callEdges("fromCallable", source);
+    }
+
+    private List<GraphEdge> callEdges(String property, CallableId callable) {
+        lock.lock();
+        try {
+            var traversal = store.g.E().hasLabel("CALLS").has(property, callable.serialize());
+            TraversalRecorder.capture(traversal);
+            return traversal.toList().stream()
+                    .map(this::toEdge)
+                    .sorted(EDGE_ORDER.thenComparing(edge -> String.valueOf(edge.properties())))
+                    .toList();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Lists the known identities behind a readable method name, one per overload that takes part in a call.
+     *
+     * @param component component declaring or receiving the method
+     * @param method simple method name
+     * @return distinct identities in a stable order
+     */
+    public List<CallableId> callables(ComponentId component, String method) {
+        Set<String> found = new TreeSet<>();
+        for (GraphEdge edge : allCallEdges()) {
+            Map<String, Object> properties = edge.properties();
+            if (component.serialize().equals(edge.fromId().serialize())
+                    && method.equals(properties.get("fromMethod"))
+                    && properties.get("fromCallable") instanceof String callable) {
+                found.add(callable);
+            }
+            if (component.serialize().equals(edge.toId().serialize())
+                    && method.equals(properties.get("toMethod"))
+                    && properties.get("toCallable") instanceof String callable) {
+                found.add(callable);
+            }
+        }
+        return found.stream().map(CallableId::deserialize).toList();
     }
 
     /**
@@ -1348,6 +1614,22 @@ public class GraphQuery {
      * @return the matching paths
      */
     public List<GraphPath> paths(GraphNodeId fromId, GraphNodeId toId, int maxDepth, int limit) {
+        return paths(fromId, toId, maxDepth, limit, false);
+    }
+
+    /**
+     * Returns paths like {@link #paths(GraphNodeId, GraphNodeId, int, int)}, also along relationships
+     * whose target is only assumed if asked to.
+     *
+     * @param fromId the start node
+     * @param toId the target node
+     * @param maxDepth maximum hops (clamped to [1, 8], default 5)
+     * @param limit maximum number of paths
+     * @param includeInferred whether to follow edges whose {@code resolution} is not {@code resolved}
+     * @return the matching paths
+     */
+    public List<GraphPath> paths(
+            GraphNodeId fromId, GraphNodeId toId, int maxDepth, int limit, boolean includeInferred) {
         lock.lock();
         try {
             if (!store.verticesById.containsKey(fromId) || !store.verticesById.containsKey(toId)) {
@@ -1362,7 +1644,7 @@ public class GraphQuery {
                     .V(fromId.value())
                     // Follow only steps from which the target is still within reach. Without this,
                     // every walk of up to eight hops is enumerated just to find that none arrives.
-                    .repeat(__.outE().inV().simplePath().filter(step -> {
+                    .repeat(outgoing(includeInferred).inV().simplePath().filter(step -> {
                         Integer remaining = hopsToTarget.get(step.get().id());
                         // loops() counts the completed iterations, so this step is one more.
                         return remaining != null && step.loops() + 1 + remaining <= depthLimit;
@@ -1376,6 +1658,11 @@ public class GraphQuery {
         } finally {
             lock.unlock();
         }
+    }
+
+    private static GraphTraversal<Vertex, Edge> outgoing(boolean includeInferred) {
+        GraphTraversal<Vertex, Edge> edges = __.<Vertex>start().outE();
+        return includeInferred ? edges : edges.not(GraphStore.uncertain());
     }
 
     /**
@@ -1414,6 +1701,20 @@ public class GraphQuery {
      * @return the impacted nodes
      */
     public List<GraphNode> impactedBy(GraphNodeId targetId, int maxDepth, int limit) {
+        return impactedBy(targetId, maxDepth, limit, false);
+    }
+
+    /**
+     * Returns dependents like {@link #impactedBy(GraphNodeId, int, int)}, also along relationships whose
+     * target is only assumed if asked to.
+     *
+     * @param targetId the node whose dependents to find
+     * @param maxDepth maximum hops (clamped to [1, 8], default 3)
+     * @param limit maximum number of results
+     * @param includeInferred whether to follow edges whose {@code resolution} is not {@code resolved}
+     * @return the impacted nodes
+     */
+    public List<GraphNode> impactedBy(GraphNodeId targetId, int maxDepth, int limit, boolean includeInferred) {
         lock.lock();
         try {
             if (!store.verticesById.containsKey(targetId)) {
@@ -1424,7 +1725,10 @@ public class GraphQuery {
 
             var traversal = store.g
                     .V(targetId.value())
-                    .repeat(__.in())
+                    .repeat(
+                            includeInferred
+                                    ? __.in()
+                                    : __.inE().not(GraphStore.uncertain()).outV())
                     .emit()
                     .times(depthLimit)
                     .dedup()
@@ -1487,6 +1791,8 @@ public class GraphQuery {
             if (directVertex != null && "Component".equals(directVertex.label())) {
                 return Optional.of(direct);
             }
+            // A part of one name must not win over the full name of another component.
+            GraphNodeId partial = null;
             for (Map.Entry<GraphNodeId, Vertex> entry : store.verticesById.entrySet()) {
                 Vertex v = entry.getValue();
                 if (!"Component".equals(v.label())) continue;
@@ -1497,9 +1803,11 @@ public class GraphQuery {
                         ? (String) v.properties("qualifiedName").next().value()
                         : null;
                 if (nameOrId.equals(simpleName)) return Optional.of(entry.getKey());
-                if (qualifiedName != null && qualifiedName.contains(nameOrId)) return Optional.of(entry.getKey());
+                if (partial == null && qualifiedName != null && qualifiedName.contains(nameOrId)) {
+                    partial = entry.getKey();
+                }
             }
-            return Optional.empty();
+            return Optional.ofNullable(partial);
         } finally {
             lock.unlock();
         }
@@ -1616,6 +1924,7 @@ public class GraphQuery {
                         vStr(vertex, "packageName"),
                         AppId.of(vStr(vertex, "module")),
                         vStr(vertex, TECHNOLOGY),
+                        vStr(vertex, "language"),
                         vList(vertex, "stereotypes"),
                         vSource(vertex),
                         vInt(vertex, "fanIn"),
@@ -1648,7 +1957,9 @@ public class GraphQuery {
                         vList(vertex, "parameters"),
                         vStr(vertex, "protocol"),
                         vComponentId(vertex, COMPONENT_ID),
-                        vSource(vertex));
+                        vSource(vertex),
+                        CallableId.deserialize(vStr(vertex, "callable")),
+                        vBool(vertex, "primary"));
             case "Interface" ->
                 new InterfaceNode(
                         nodeId,
@@ -1681,6 +1992,8 @@ public class GraphQuery {
             case "ExternalSystem" ->
                 new ExternalSystemNode(
                         nodeId, name, vStr(vertex, "externalSystemKind"), vStr(vertex, TECHNOLOGY), vSource(vertex));
+            case "ExternalType" ->
+                new ExternalTypeNode(nodeId, name, vStr(vertex, "qualifiedName"), vStr(vertex, "packageName"));
             case "ConfigProperty" ->
                 new ConfigPropertyNode(
                         nodeId,
@@ -1780,7 +2093,8 @@ public class GraphQuery {
                         EntrypointId.deserialize(vStr(vertex, "entrypointId")),
                         vStr(vertex, "trackedParam"),
                         vInt(vertex, "stepCount"),
-                        vInt(vertex, "sinkCount"));
+                        vInt(vertex, "sinkCount"),
+                        Boolean.TRUE.equals(vertex.property("truncated").orElse(false)));
             case "DataFlowSink" ->
                 new DataFlowSinkNode(
                         nodeId,
@@ -1848,7 +2162,8 @@ public class GraphQuery {
                         name,
                         vInt(vertex, "segmentCount"),
                         vStr(vertex, "rootEntrypointId"),
-                        vList(vertex, "linkKinds"));
+                        vList(vertex, "linkKinds"),
+                        vBool(vertex, "limited"));
             default -> new UnknownNode(nodeId, vertex.label(), name, properties(vertex));
         };
     }
@@ -1927,6 +2242,17 @@ public class GraphQuery {
         String file = vStr(v, SOURCE_FILE);
         if (file == null) return null;
         return new SourceInfo(file, vInt(v, SOURCE_LINE), vStr(v, DERIVED_FROM), vDouble(v, CONFIDENCE));
+    }
+
+    /**
+     * Yields edges as they were added. The graph itself keeps them in hash order, which would let any
+     * unrelated change reorder answers.
+     */
+    private static Iterator<Edge> inOrder(Iterator<Edge> edges) {
+        List<Edge> ordered = new ArrayList<>();
+        edges.forEachRemaining(ordered::add);
+        ordered.sort(Comparator.comparingLong(edge -> ((Number) edge.id()).longValue()));
+        return ordered.iterator();
     }
 
     /** Merges {@code source}'s normalized evidence fields into an outgoing properties map. */
@@ -2083,6 +2409,7 @@ public class GraphQuery {
                     ContainerNode,
                     DeploymentNode,
                     ExternalSystemNode,
+                    ExternalTypeNode,
                     ConfigPropertyNode,
                     PersistenceUnitNode,
                     DataSourceNode,
@@ -2228,6 +2555,7 @@ public class GraphQuery {
      * @param packageName the package name
      * @param module the owning application/module id
      * @param technology the detected technology/framework
+     * @param language source language, {@code java} or {@code kotlin}
      * @param stereotypes annotation- or convention-derived stereotypes
      * @param source the source location
      * @param fanIn number of incoming dependency edges
@@ -2254,6 +2582,7 @@ public class GraphQuery {
             String packageName,
             AppId module,
             String technology,
+            String language,
             List<String> stereotypes,
             SourceInfo source,
             int fanIn,
@@ -2297,6 +2626,7 @@ public class GraphQuery {
             m.put("simpleName", name);
             if (module != null) m.put("module", module.serialize());
             m.put("technology", technology);
+            m.put("language", language);
             if (!stereotypes.isEmpty()) m.put("stereotypes", String.join(",", stereotypes));
             putEvidenceProperties(m, source);
             m.put("fanIn", fanIn);
@@ -2356,6 +2686,8 @@ public class GraphQuery {
      * @param protocol the transport protocol, or {@code null}
      * @param componentId the owning component id
      * @param source the source location
+     * @param callable identity of the entry method, or {@code null} if unknown
+     * @param primary whether the build names this main method as the one it starts
      */
     public record EntrypointNode(
             GraphNodeId id,
@@ -2371,7 +2703,9 @@ public class GraphQuery {
             List<String> parameters,
             String protocol,
             ComponentId componentId,
-            SourceInfo source)
+            SourceInfo source,
+            CallableId callable,
+            boolean primary)
             implements GraphNode {
         /** Vertex label: {@code "Entrypoint"}.
          *
@@ -2403,6 +2737,8 @@ public class GraphQuery {
             m.put("triggerKind", triggerKind);
             m.put("triggerExpression", triggerExpression);
             if (componentId != null) m.put("componentId", componentId.serialize());
+            if (callable != null) m.put("callable", callable.serialize());
+            if (primary) m.put("primary", true);
             putEvidenceProperties(m, source);
             m.entrySet().removeIf(e -> e.getValue() == null);
             return m;
@@ -2655,6 +2991,47 @@ public class GraphQuery {
                     || GraphNode.q(query, name)
                     || GraphNode.q(query, kind)
                     || GraphNode.q(query, technology);
+        }
+    }
+
+    /**
+     * Graph node for a type of a supplied library, which is not part of the workspace (vertex label
+     * {@code ExternalType}).
+     *
+     * @param id the node id
+     * @param name the simple type name
+     * @param qualifiedName the fully-qualified type name
+     * @param packageName the package name
+     */
+    public record ExternalTypeNode(GraphNodeId id, String name, String qualifiedName, String packageName)
+            implements GraphNode {
+        /** Vertex label: {@code "ExternalType"}.
+         *
+         * @return the vertex label, {@code "ExternalType"}
+         */
+        @Override
+        public String label() {
+            return "ExternalType";
+        }
+
+        /** Exposes the type's names.
+         *
+         * @return the type's names
+         */
+        @Override
+        public Map<String, Object> properties() {
+            return GraphNode.propsOf(
+                    "kind", "externalType", "qualifiedName", qualifiedName, "packageName", packageName);
+        }
+
+        /** Matches by qualified name.
+         *
+         * @param query the free-text search query
+         * @return whether the qualified name contains {@code query}
+         */
+        @Override
+        public boolean matches(String query) {
+            return GraphNode.q(query, qualifiedName);
         }
     }
 
@@ -3238,9 +3615,16 @@ public class GraphQuery {
      * @param trackedParam the traced parameter name
      * @param stepCount the number of steps along the path
      * @param sinkCount the number of sinks the path reaches
+     * @param truncated whether the entrypoint reaches too much code to follow all of it, so that sinks may be missing
      */
     public record DataFlowPathNode(
-            GraphNodeId id, String name, EntrypointId entrypointId, String trackedParam, int stepCount, int sinkCount)
+            GraphNodeId id,
+            String name,
+            EntrypointId entrypointId,
+            String trackedParam,
+            int stepCount,
+            int sinkCount,
+            boolean truncated)
             implements GraphNode {
         /** Vertex label: {@code "DataFlowPath"}.
          *
@@ -3265,7 +3649,9 @@ public class GraphQuery {
                     "stepCount",
                     stepCount,
                     "sinkCount",
-                    sinkCount);
+                    sinkCount,
+                    "truncated",
+                    truncated ? true : null);
         }
 
         /** Matches by id or tracked parameter name.
@@ -3658,9 +4044,15 @@ public class GraphQuery {
      * @param segmentCount the number of segments in the chain
      * @param rootEntrypointId the entrypoint the chain starts from
      * @param linkKinds the kinds of workflow links joining the segments
+     * @param limited whether more chains start at the same entrypoint than are listed; those listed show every handoff
      */
     public record PipelineChainNode(
-            GraphNodeId id, String name, int segmentCount, String rootEntrypointId, List<String> linkKinds)
+            GraphNodeId id,
+            String name,
+            int segmentCount,
+            String rootEntrypointId,
+            List<String> linkKinds,
+            boolean limited)
             implements GraphNode {
         /** Vertex label: {@code "PipelineChain"}.
          *
@@ -3683,7 +4075,9 @@ public class GraphQuery {
                     "rootEntrypointId",
                     rootEntrypointId,
                     "linkKinds",
-                    linkKinds.isEmpty() ? null : String.join(",", linkKinds));
+                    linkKinds.isEmpty() ? null : String.join(",", linkKinds),
+                    "limited",
+                    limited ? true : null);
         }
 
         /** Matches by id or root entrypoint id.

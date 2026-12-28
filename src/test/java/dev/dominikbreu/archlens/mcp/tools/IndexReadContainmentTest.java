@@ -87,6 +87,18 @@ class IndexReadContainmentTest {
                     write(target, "java/p/" + MARKER + "Service.java", JAVA);
                     link(project.resolve("src/main/java"), target.resolve("java"));
                 }),
+                layout("java file in a kotlin root", (project, target) -> {
+                    write(project, "pom.xml", POM.formatted(""));
+                    write(project, "src/main/kotlin/p/Main.kt", "package p");
+                    link(
+                            project.resolve("src/main/kotlin/p/" + MARKER + "Service.java"),
+                            write(target, MARKER + "Service.java", JAVA));
+                }),
+                layout("kotlin source root", (project, target) -> {
+                    write(project, "pom.xml", POM.formatted(""));
+                    write(target, "kotlin/p/" + MARKER + "Service.java", JAVA);
+                    link(project.resolve("src/main/kotlin"), target.resolve("kotlin"));
+                }),
                 layout("java without a build file", (project, target) -> {
                     write(target, "p/" + MARKER + "Service.java", JAVA);
                     link(project.resolve("code"), target.resolve("p"));

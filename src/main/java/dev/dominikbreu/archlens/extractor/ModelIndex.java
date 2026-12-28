@@ -43,6 +43,18 @@ public final class ModelIndex {
                 persistenceOperationsByMethod(model.persistenceOperations));
     }
 
+    /**
+     * Returns the persistence operations of one method, leaving out those known to belong to an overload.
+     *
+     * @param method the method, with its identity if known
+     * @return the matching operations, or an empty list if none
+     */
+    public List<PersistenceOperation> persistenceOperations(MethodRef method) {
+        return persistenceOperations.getOrDefault(method.byName(), List.of()).stream()
+                .filter(operation -> method.mayBe(operation.callable))
+                .toList();
+    }
+
     private ModelIndex(
             ComponentIndex components,
             CallAdjacency callAdj,

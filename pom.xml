@@ -33,6 +33,10 @@
         <tamboui.version>0.7.0</tamboui.version>
         <reactor.version>3.9.0</reactor.version>
         <jstachio.version>1.3.7</jstachio.version>
+        <surefire.version>3.6.1</surefire.version>
+        <skipTests>false</skipTests>
+        <!-- verify includes the worker's own format and bug checks. -->
+        <kotlin.worker.goal>verify</kotlin.worker.goal>
     </properties>
 
     <dependencyManagement>
@@ -189,7 +193,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.6.1</version>
+                <version>${surefire.version}</version>
                 <configuration>
                     <environmentVariables>
                         <!-- Keep tests out of the developer's real cache. -->
@@ -222,6 +226,8 @@
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>3.5.1</version>
                 <configuration>
+                    <!-- An up-to-date JAR would be the shaded one, which must not be shaded again. -->
+                    <forceCreation>true</forceCreation>
                     <archive>
                         <manifest>
                             <mainClass>dev.dominikbreu.archlens.Main</mainClass>
@@ -231,6 +237,50 @@
                         </manifestEntries>
                     </archive>
                 </configuration>
+            </plugin>
+            <plugin>
+                <!-- Builds the Kotlin worker as a project of its own; its compiler must stay off this classpath. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-invoker-plugin</artifactId>
+                <version>3.10.1</version>
+                <executions>
+                    <execution>
+                        <id>kotlin-worker</id>
+                        <phase>prepare-package</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <pom>${project.basedir}/kotlin-worker/pom.xml</pom>
+                            <goals>
+                                <goal>${kotlin.worker.goal}</goal>
+                            </goals>
+                            <mavenHome>${maven.home}</mavenHome>
+                            <localRepositoryPath>${settings.localRepository}</localRepositoryPath>
+                            <properties>
+                                <skipTests>${skipTests}</skipTests>
+                            </properties>
+                            <streamLogs>true</streamLogs>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <!-- Tests that need the packaged server. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>${surefire.version}</version>
+                <configuration>
+                    <systemPropertyVariables>
+                        <archlens.jar>${project.build.directory}/${project.build.finalName}.jar</archlens.jar>
+                    </systemPropertyVariables>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -250,6 +300,10 @@
                                     </manifestEntries>
                                 </transformer>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.IncludeResourceTransformer">
+                                    <resource>worker/archlens-kotlin-worker.jar</resource>
+                                    <file>${project.basedir}/kotlin-worker/target/archlens-kotlin-worker.jar</file>
+                                </transformer>
                             </transformers>
                             <filters>
                                 <filter>

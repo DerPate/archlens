@@ -102,8 +102,8 @@ parsing. Doing the same from `content[0].text` means finding the line starting w
 `Component:` and trimming it, which is more tokens spent reasoning about *how* to extract the
 value rather than *using* it, and is one format change away from breaking silently.
 
-`index_workspace` shows the same pattern at a smaller scale — its `structuredContent` is just
-`{"appCount": 1, "componentCount": 503, "entrypointCount": 287}`, so a follow-up step that
+`index_workspace` shows the same pattern at a smaller scale — its `structuredContent` has
+`"appCount": 1, "componentCount": 503, "entrypointCount": 287` and the `status` of the run, so a follow-up step that
 needs to branch on "did this project have any entrypoints at all" doesn't need to scan the
 summary paragraph to find out.
 

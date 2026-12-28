@@ -2,6 +2,7 @@ package dev.dominikbreu.archlens.merger;
 
 import dev.dominikbreu.archlens.io.ReadBoundary;
 import dev.dominikbreu.archlens.model.ArchitectureModel;
+import dev.dominikbreu.archlens.model.IndexReport;
 import java.io.File;
 import java.util.List;
 
@@ -46,5 +47,24 @@ public class DeploymentMerger {
                 ansibleMerger.merge(candidate, model);
             }
         }
+    }
+
+    /**
+     * Reports a deployment file that was left out, once even if several formats were tried. Its content may
+     * be secret, so the parser's message, which quotes it, is not passed on.
+     *
+     * @param file the file
+     * @param model model whose report is extended
+     */
+    static void reportUnreadable(File file, ArchitectureModel model) {
+        IndexReport.Diagnostic unreadable = new IndexReport.Diagnostic(
+                null,
+                null,
+                "warning",
+                "deployment-file",
+                "The deployment file could not be read, so what it declares is missing",
+                file.getAbsolutePath(),
+                0);
+        if (!model.report.diagnostics.contains(unreadable)) model.report.diagnostics.add(unreadable);
     }
 }

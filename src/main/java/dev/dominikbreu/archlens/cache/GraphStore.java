@@ -1,12 +1,19 @@
 package dev.dominikbreu.archlens.cache;
 
 import dev.dominikbreu.archlens.model.ids.GraphNodeId;
-import java.io.ByteArrayInputStream;
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.apache.tinkerpop.gremlin.process.traversal.P;
+import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSource;
+import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
+import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Graph;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
 import org.apache.tinkerpop.gremlin.structure.io.graphson.GraphSONIo;
@@ -21,11 +28,26 @@ import org.apache.tinkerpop.gremlin.tinkergraph.structure.TinkerGraph;
  * Nothing outside the {@code cache} package touches TinkerGraph directly.</p>
  */
 class GraphStore {
+    /** Edge property telling how certain a target is; edges without it are certain. */
+    static final String RESOLUTION = "resolution";
+
+    /** Label of the edges from code to functions that it hands to something else to run later. */
+    static final String REGISTERS = "REGISTERS";
+
+    /** Matches edges whose target is only assumed, or that only arrange for it to run at some time. */
+    static GraphTraversal<Edge, Edge> uncertain() {
+        return __.<Edge>start().or(__.has(RESOLUTION, P.neq("resolved")), __.hasLabel(REGISTERS));
+    }
 
     Graph graph = TinkerGraph.open();
     GraphTraversalSource g = graph.traversal();
     final Map<GraphNodeId, Vertex> verticesById = new LinkedHashMap<>();
     boolean projected = false;
+
+    /** Starts the line before the graph that holds {@link #report}. */
+    private static final char REPORT_MARK = '#';
+    /** How the graph came about, as JSON in one line, or {@code null}. No query can mistake it for a node. */
+    String report;
 
     boolean isEmpty() {
         return verticesById.isEmpty();
@@ -53,30 +75,32 @@ class GraphStore {
         g = graph.traversal();
         verticesById.clear();
         projected = false;
+        report = null;
     }
 
-    String serializeGraphSON() throws Exception {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
+    /** Writes the report and the graph. The stream stays open. */
+    void writeTo(OutputStream out) throws IOException {
+        if (report != null) out.write((REPORT_MARK + report + "\n").getBytes(StandardCharsets.UTF_8));
         graph.io(GraphSONIo.build(GraphSONVersion.V3_0)).writer().create().writeGraph(out, graph);
-        return out.toString(StandardCharsets.UTF_8);
     }
 
-    void loadFrom(String graphSON) throws Exception {
+    /** Replaces the content with what {@link #writeTo} wrote. */
+    void readFrom(InputStream source) throws IOException {
         clear();
-        ByteArrayInputStream in = new ByteArrayInputStream(graphSON.getBytes(StandardCharsets.UTF_8));
+        InputStream in = new BufferedInputStream(source, 1 << 16);
+        in.mark(1);
+        if (in.read() == REPORT_MARK) {
+            ByteArrayOutputStream line = new ByteArrayOutputStream();
+            for (int next; (next = in.read()) != '\n'; line.write(next)) {
+                if (next < 0) throw new IOException("the file ends inside the report");
+            }
+            report = line.toString(StandardCharsets.UTF_8);
+        } else {
+            in.reset();
+        }
         graph.io(GraphSONIo.build(GraphSONVersion.V3_0)).reader().create().readGraph(in, graph);
         g = graph.traversal();
         graph.vertices().forEachRemaining(v -> verticesById.put(GraphNodeId.of(v.id().toString()), v));
         projected = true;
-    }
-
-    static GraphStore deserializeGraphSON(String json) throws Exception {
-        GraphStore store = new GraphStore();
-        ByteArrayInputStream in = new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
-        store.graph.io(GraphSONIo.build(GraphSONVersion.V3_0)).reader().create().readGraph(in, store.graph);
-        store.g = store.graph.traversal();
-        store.graph.vertices().forEachRemaining(v -> store.verticesById.put(GraphNodeId.of(v.id().toString()), v));
-        store.projected = true;
-        return store;
     }
 }

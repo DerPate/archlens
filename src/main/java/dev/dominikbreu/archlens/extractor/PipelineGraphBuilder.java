@@ -9,9 +9,15 @@ import dev.dominikbreu.archlens.workflow.WorkflowGraph;
 import dev.dominikbreu.archlens.workflow.WorkflowGraphBuilder;
 import dev.dominikbreu.archlens.workflow.WorkflowLink;
 import io.opentelemetry.api.trace.Span;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Builds ordered pipeline chains by traversing {@link DataFlowSink#linkedPathIds} forward
@@ -22,6 +28,12 @@ import java.util.List;
  * one (null for the root), and the resolved {@link Entrypoint}.
  */
 public class PipelineGraphBuilder {
+
+    /** Most chains listed for one entrypoint in every order; if there are more, only their handoffs are shown. */
+    private static final int MAX_CHAINS = 100;
+
+    /** Most beginnings of chains tried for one entrypoint, which also limits those that are left out. */
+    private static final int MAX_VISITED = 100 * MAX_CHAINS;
 
     /** Creates a builder. */
     public PipelineGraphBuilder() {}
@@ -69,13 +81,18 @@ public class PipelineGraphBuilder {
         /** Segments in traversal order; first element is always the root. */
         public final List<Segment> segments = new ArrayList<>();
 
+        /** Whether more chains start at the same entrypoint than are listed. Every handoff they consist of is. */
+        public boolean limited;
+
         /** Creates an empty chain. */
         public Chain() {}
     }
 
     /**
-     * Builds all chains reachable in the model. Each root path yields one or more chains
-     * (one per fan-out branch). Cycles are broken when a path repeats in the current path stack.
+     * Builds the chains reachable in the model: one for each order in which entrypoints follow each other. An
+     * entrypoint is part of a chain at most once. If more than {@value #MAX_CHAINS} start at an entrypoint, as with
+     * listeners that all use the same tables, they are replaced by fewer chains that show every handoff between two
+     * entrypoints reached from there. These are marked {@link Chain#limited}.
      *
      * @param model     architecture model whose {@code dataFlowPaths} carry {@code linkedPathIds}
      * @param maxDepth  hard cap on segments per chain
@@ -93,161 +110,197 @@ public class PipelineGraphBuilder {
                 return wf;
             });
 
-            List<Chain> chains = Spans.traced("pipeline.dfs", () -> {
-                List<Chain> raw = new ArrayList<>();
-                PipelineWalk walk = new PipelineWalk(workflowGraph, raw, maxDepth);
-                for (DataFlowPath p : workflowGraph.rootPaths()) {
-                    extend(new ArrayList<>(), p, null, null, walk, new LinkedHashSet<>(), new LinkedHashSet<>());
+            return Spans.traced("pipeline.chains", () -> {
+                Map<String, Map<String, Step>> starts = new LinkedHashMap<>();
+                for (DataFlowPath root : workflowGraph.rootPaths()) {
+                    starts.computeIfAbsent(entrypointKey(root), _ -> new LinkedHashMap<>())
+                            .put(root.id.serialize(), new Step(segment(root, null, null, workflowGraph), null));
                 }
-                Span.current().setAttribute("raw-chains", raw.size());
-                return raw;
-            });
-
-            return Spans.traced("pipeline.dedup", () -> {
-                List<Chain> result = removeDuplicateChains(removePrefixChains(chains));
-                Span.current().setAttribute("final-chains", result.size());
+                List<Chain> result = new ArrayList<>();
+                for (Map.Entry<String, Map<String, Step>> start : starts.entrySet()) {
+                    Walk walk = new Walk(workflowGraph, maxDepth);
+                    walk.follow(start.getValue(), new HashSet<>(Set.of(start.getKey())));
+                    result.addAll(
+                            walk.exceeded ? handoffChains(start.getValue(), workflowGraph, maxDepth) : walk.found);
+                }
+                Span.current().setAttribute("chains", result.size());
                 return result;
             });
         });
     }
 
+    /** A segment and how it was reached. Chains with the same beginning share it. */
+    private record Step(Segment segment, Step previous) {
+        int length() {
+            return previous == null ? 1 : previous.length() + 1;
+        }
+
+        boolean passes(String entrypoint) {
+            for (Step at = this; at != null; at = at.previous) {
+                if (entrypointKey(at.segment.path).equals(entrypoint)) return true;
+            }
+            return false;
+        }
+
+        Chain chain() {
+            Chain chain = new Chain();
+            for (Step at = this; at != null; at = at.previous) chain.segments.addFirst(at.segment);
+            return chain;
+        }
+    }
+
     /**
-     * Suppresses early-terminating fan-out branches. When a path fans out to branch A (terminal)
-     * and branch B→C (deeper), the builder emits both (root,...,A) and (root,...,B,C). The
-     * (root,...,A) chain is removed because its trunk (all segments except its own terminal) is
-     * a leading subsequence of the longer chain, making it a redundant truncation.
+     * Finds the chains from one entrypoint. An entrypoint has a path for each of its parameters. All paths by which
+     * the same entrypoints follow each other are followed together, because they make the same chain.
      *
-     * <p>Uses {@code prefixLen = size - 1} rather than {@code size}: at the fan-out point, branch
-     * A and branch B diverge by definition, so a full-length prefix match would never fire. Only
-     * the shared trunk (everything before the terminal) needs to match.
+     * <p>A chain ends where nothing follows or an entrypoint would repeat. It is left out if another path leads
+     * further from the segment before its last: of (R, B, A) and (R, B, C, D) only the second remains.
      */
-    private List<Chain> removePrefixChains(List<Chain> chains) {
-        int n = chains.size();
-        List<List<String>> allIds = new ArrayList<>(n);
-        for (Chain c : chains) allIds.add(segmentPathIds(c));
+    private static final class Walk {
+        private final WorkflowGraph graph;
+        private final int maxDepth;
+        private final List<Chain> found = new ArrayList<>();
+        private int visited;
+        /** Whether there are too many chains to list, in which case {@link #found} is of no use. */
+        private boolean exceeded;
 
-        List<Chain> result = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) {
-            List<String> idsI = allIds.get(i);
-            if (idsI.size() == 1 || !isStrictPrefixOfAny(idsI, allIds, i)) {
-                result.add(chains.get(i));
+        private Walk(WorkflowGraph graph, int maxDepth) {
+            this.graph = graph;
+            this.maxDepth = maxDepth;
+        }
+
+        /**
+         * Follows all paths of the entrypoint reached last.
+         *
+         * @param at steps to these paths by path id
+         * @param passed entrypoints of the chain so far
+         * @return number of segments that can still follow each path
+         */
+        private Map<String, Integer> follow(Map<String, Step> at, Set<String> passed) {
+            Map<String, Integer> remaining = new HashMap<>();
+            at.keySet().forEach(path -> remaining.put(path, 0));
+            if (++visited > MAX_VISITED) exceeded = true;
+            if (exceeded || passed.size() >= maxDepth) return remaining;
+
+            Map<String, Map<String, Step>> next = new LinkedHashMap<>();
+            at.forEach((id, step) -> {
+                for (WorkflowLink link : graph.linksFrom(id)) {
+                    String entrypoint = entrypointKey(graph.pathById().get(link.toPathId()));
+                    if (passed.contains(entrypoint)) continue;
+                    next.computeIfAbsent(entrypoint, _ -> new LinkedHashMap<>())
+                            .computeIfAbsent(link.toPathId(), _ -> next(step, link, graph));
+                }
+            });
+            Map<String, Integer> following = new HashMap<>();
+            for (Map.Entry<String, Map<String, Step>> entry : next.entrySet()) {
+                passed.add(entry.getKey());
+                following.putAll(follow(entry.getValue(), passed));
+                passed.remove(entry.getKey());
+                if (exceeded) return remaining;
+            }
+            for (String id : at.keySet()) {
+                for (WorkflowLink link : graph.linksFrom(id)) {
+                    Integer after = following.get(link.toPathId());
+                    if (after != null) remaining.merge(id, after + 1, Math::max);
+                }
+            }
+            next.values().forEach(paths -> addEnding(at, paths.keySet(), remaining, following));
+            return remaining;
+        }
+
+        /** Adds the chain that ends with one of the given paths of an entrypoint, if there is one. */
+        private void addEnding(
+                Map<String, Step> at,
+                Set<String> ends,
+                Map<String, Integer> remaining,
+                Map<String, Integer> following) {
+            for (Map.Entry<String, Step> step : at.entrySet()) {
+                if (remaining.get(step.getKey()) != 1) continue;
+                for (WorkflowLink link : graph.linksFrom(step.getKey())) {
+                    if (!ends.contains(link.toPathId()) || following.get(link.toPathId()) != 0) continue;
+                    found.add(next(step.getValue(), link, graph).chain());
+                    if (found.size() > MAX_CHAINS) exceeded = true;
+                    return;
+                }
             }
         }
-        return result;
     }
 
-    private static boolean isStrictPrefixOfAny(List<String> idsI, List<List<String>> allIds, int self) {
-        int prefixLen = idsI.size() - 1;
-        for (int j = 0; j < allIds.size(); j++) {
-            if (j == self) continue;
-            List<String> idsJ = allIds.get(j);
-            if (idsJ.size() > idsI.size() && isPrefix(idsI, idsJ, prefixLen)) return true;
-        }
-        return false;
-    }
-
-    private static boolean isPrefix(List<String> idsI, List<String> idsJ, int prefixLen) {
-        for (int k = 0; k < prefixLen; k++) {
-            if (!idsI.get(k).equals(idsJ.get(k))) return false;
-        }
-        return true;
-    }
-
-    private List<Chain> removeDuplicateChains(List<Chain> chains) {
-        LinkedHashSet<String> seen = new LinkedHashSet<>();
-        List<Chain> result = new ArrayList<>();
-        for (Chain c : chains) {
-            if (seen.add(chainKey(c))) {
-                result.add(c);
+    /**
+     * Lists chains from one entrypoint that together show each handoff between two entrypoints, reached on the
+     * shortest way, instead of all orders in which these can follow each other.
+     */
+    private static List<Chain> handoffChains(Map<String, Step> start, WorkflowGraph graph, int maxDepth) {
+        Map<String, Step> reached = new LinkedHashMap<>(start);
+        Deque<Step> open = new ArrayDeque<>(start.values());
+        while (!open.isEmpty()) {
+            Step step = open.poll();
+            for (WorkflowLink link : following(step, graph, maxDepth)) {
+                if (reached.containsKey(link.toPathId())) continue;
+                Step next = next(step, link, graph);
+                reached.put(link.toPathId(), next);
+                open.add(next);
             }
         }
-        return result;
-    }
 
-    private String chainKey(Chain c) {
-        StringBuilder sb = new StringBuilder();
-        for (Segment s : c.segments) {
-            if (!sb.isEmpty()) sb.append('|');
-            String epId;
-            if (s.entrypoint != null) {
-                epId = s.entrypoint.id.serialize();
-            } else {
-                epId = (s.path != null && s.path.entrypointId != null ? s.path.entrypointId.serialize() : "");
+        Set<Handoff> shown = new HashSet<>();
+        List<Chain> chains = new ArrayList<>();
+        for (Step from : reached.values()) {
+            Step last = unseen(from, shown, graph, maxDepth);
+            while (last != null) {
+                Step longer = last;
+                while (longer != null) {
+                    last = longer;
+                    longer = unseen(last, shown, graph, maxDepth);
+                }
+                Chain chain = last.chain();
+                chain.limited = true;
+                chains.add(chain);
+                last = unseen(from, shown, graph, maxDepth);
             }
-            sb.append(epId != null ? epId : "");
         }
-        return sb.toString();
+        return chains;
     }
 
-    private List<String> segmentPathIds(Chain c) {
-        List<String> ids = new ArrayList<>(c.segments.size());
-        for (Segment s : c.segments) ids.add(s.path.id.serialize());
-        return ids;
+    /** One entrypoint that hands off to another. */
+    private record Handoff(String from, String to) {}
+
+    /** Continues with a handoff that isn't shown yet, or returns {@code null} if there is none. */
+    private static Step unseen(Step step, Set<Handoff> shown, WorkflowGraph graph, int maxDepth) {
+        for (WorkflowLink link : following(step, graph, maxDepth)) {
+            DataFlowPath to = graph.pathById().get(link.toPathId());
+            if (shown.add(new Handoff(entrypointKey(step.segment.path), entrypointKey(to)))) {
+                return next(step, link, graph);
+            }
+        }
+        return null;
     }
 
-    /** Invariant state for a single pipeline DFS expansion. */
-    private record PipelineWalk(WorkflowGraph workflowGraph, List<Chain> out, int maxDepth) {}
-
-    private void extend(
-            List<Segment> prefix,
-            DataFlowPath current,
-            DataFlowSink incomingSink,
-            WorkflowLink incomingLink,
-            PipelineWalk walk,
-            LinkedHashSet<String> stack,
-            LinkedHashSet<String> epStack) {
-        if (current == null) return;
-        if (stack.contains(current.id.serialize())) {
-            // path-level cycle — emit chain up to here
-            emit(prefix, walk.out());
-            return;
-        }
-        // Entrypoint-level cycle: same entrypoint appearing twice means a STORE loop
-        // (e.g. defaultStateCalculation → stateCache → defaultStateCalculation).
-        String epId = current.entrypointId != null ? current.entrypointId.serialize() : null;
-        if (epId != null && !prefix.isEmpty() && epStack.contains(epId)) {
-            emit(prefix, walk.out());
-            return;
-        }
-        Segment seg = new Segment(
-                current,
-                incomingSink,
-                incomingLink,
-                walk.workflowGraph().entrypointById().get(current.entrypointId));
-        List<Segment> nextPrefix = new ArrayList<>(prefix);
-        nextPrefix.add(seg);
-
-        if (nextPrefix.size() >= walk.maxDepth()) {
-            emit(nextPrefix, walk.out());
-            return;
-        }
-
-        boolean fannedOut = fanOutFrom(current, epId, nextPrefix, walk, stack, epStack);
-        if (!fannedOut) emit(nextPrefix, walk.out());
+    /** Returns the links that continue a chain without repeating an entrypoint. */
+    private static List<WorkflowLink> following(Step step, WorkflowGraph graph, int maxDepth) {
+        if (step.length() >= maxDepth) return List.of();
+        return graph.linksFrom(step.segment.path.id.serialize()).stream()
+                .filter(link -> !step.passes(entrypointKey(graph.pathById().get(link.toPathId()))))
+                .toList();
     }
 
-    private boolean fanOutFrom(
-            DataFlowPath current,
-            String epId,
-            List<Segment> nextPrefix,
-            PipelineWalk walk,
-            LinkedHashSet<String> stack,
-            LinkedHashSet<String> epStack) {
-        LinkedHashSet<String> nextStack = new LinkedHashSet<>(stack);
-        nextStack.add(current.id.serialize());
-        LinkedHashSet<String> nextEpStack = new LinkedHashSet<>(epStack);
-        if (epId != null) nextEpStack.add(epId);
-        boolean fannedOut = false;
-        for (WorkflowLink link : walk.workflowGraph().linksFrom(current.id.serialize())) {
-            DataFlowPath next = walk.workflowGraph().pathById().get(link.toPathId());
-            if (next == null) continue;
-            fannedOut = true;
-            extend(nextPrefix, next, incomingSink(current, link), link, walk, nextStack, nextEpStack);
-        }
-        return fannedOut;
+    private static Step next(Step step, WorkflowLink link, WorkflowGraph graph) {
+        DataFlowPath to = graph.pathById().get(link.toPathId());
+        return new Step(segment(to, incomingSink(step.segment.path, link), link, graph), step);
     }
 
-    private DataFlowSink incomingSink(DataFlowPath current, WorkflowLink link) {
+    private static Segment segment(DataFlowPath path, DataFlowSink sink, WorkflowLink link, WorkflowGraph graph) {
+        Entrypoint entrypoint =
+                path.entrypointId == null ? null : graph.entrypointById().get(path.entrypointId);
+        return new Segment(path, sink, link, entrypoint);
+    }
+
+    /** Identifies the entrypoint of a path, or the path itself if its entrypoint is unknown. */
+    private static String entrypointKey(DataFlowPath path) {
+        return path.entrypointId != null ? path.entrypointId.serialize() : "path:" + path.id.serialize();
+    }
+
+    private static DataFlowSink incomingSink(DataFlowPath current, WorkflowLink link) {
         DataFlowSink.Kind expected = expectedSinkKind(link.kind());
         if (expected == null) return null;
         for (DataFlowSink sink : current.sinks) {
@@ -267,12 +320,5 @@ public class PipelineGraphBuilder {
             case PERSISTENCE_HANDOFF -> DataFlowSink.Kind.PERSISTENCE;
             default -> null;
         };
-    }
-
-    private void emit(List<Segment> segments, List<Chain> out) {
-        if (segments.size() < 2) return; // a chain of one isn't a pipeline
-        Chain c = new Chain();
-        c.segments.addAll(segments);
-        out.add(c);
     }
 }

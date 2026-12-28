@@ -28,6 +28,8 @@ public class DataFlowPath {
     public List<DataFlowBranch> branches = new ArrayList<>();
     /** Classified endpoints where the tracked value is persisted, published, or forwarded. */
     public List<DataFlowSink> sinks = new ArrayList<>();
+    /** Whether some code was not entered because the entrypoint reaches too much, so that sinks may be missing. */
+    public boolean truncated;
 
     /** Creates an empty path for JSON deserialization. */
     public DataFlowPath() {}

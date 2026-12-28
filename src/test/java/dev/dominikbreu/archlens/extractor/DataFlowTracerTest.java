@@ -9,6 +9,7 @@ import dev.dominikbreu.archlens.model.ids.EntrypointId;
 import dev.dominikbreu.archlens.model.ids.FieldAccessId;
 import dev.dominikbreu.archlens.model.ids.FieldBinding;
 import dev.dominikbreu.archlens.model.ids.FieldRef;
+import dev.dominikbreu.archlens.workflow.WorkflowTraversalPolicy;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,34 @@ class DataFlowTracerTest {
                 assertThat(s.method).isEqualTo("save");
             });
         });
+    }
+
+    @Test
+    void entrypointsThatReachTooMuchAreReportedAsIncomplete() {
+        assertThat(traceWithLimit(2).paths()).isNotEmpty().noneMatch(path -> path.truncated);
+        assertThat(traceWithLimit(2).model().report.diagnostics).isEmpty();
+
+        Limited cut = traceWithLimit(1);
+        assertThat(cut.paths()).allMatch(path -> path.truncated);
+        assertThat(cut.model().report.diagnostics).singleElement().satisfies(diagnostic -> {
+            assertThat(diagnostic.category()).isEqualTo("data-flow-limit");
+            assertThat(diagnostic.severity()).isEqualTo("warning");
+            assertThat(diagnostic.message()).contains("1 entrypoint(s)", "more than 1 functions");
+        });
+    }
+
+    private record Limited(ArchitectureModel model, List<DataFlowPath> paths) {}
+
+    /** Follows a value through two functions with exact value flows, after a sink that is always found. */
+    private Limited traceWithLimit(int functions) {
+        ArchitectureModel model = buildModel();
+        addCallEdge(model, "OrderResource", "create", "OrderRepository", "log", Map.of("order", "text"));
+        addCallEdge(model, "OrderResource", "create", "OrderService", "create", Map.of("order", "order"));
+        addCallEdge(model, "OrderService", "create", "OrderService", "store", Map.of("order", "order"));
+        model.callEdges.stream()
+                .filter(edge -> edge.toComponentId.equals(ComponentId.of("OrderService")))
+                .forEach(edge -> edge.valueFlow = Map.of("order", java.util.Set.of("order")));
+        return new Limited(model, new DataFlowTracer(new WorkflowTraversalPolicy(), functions).trace(model));
     }
 
     @Test
@@ -386,6 +415,49 @@ class DataFlowTracerTest {
             assertThat(p.trackedParam).isEqualTo("snapshots");
             assertThat(p.sinks).anySatisfy(s -> assertThat(s.kind).isEqualTo(DataFlowSink.Kind.MESSAGING));
         });
+    }
+
+    @Test
+    void changedStateReachesTheScreenButNoClickHandler() {
+        ArchitectureModel model = new ArchitectureModel("test");
+        model.components.add(comp("Store", ComponentType.SERVICE));
+        model.components.add(comp("Screen", ComponentType.SERVICE));
+        uiAccess(model, "refresh", EntrypointType.REST_ENDPOINT, "Store", FieldAccess.Kind.WRITE);
+        uiAccess(model, "content", EntrypointType.UI_ROOT, "Screen", FieldAccess.Kind.READ);
+        uiAccess(model, "click", EntrypointType.UI_EVENT, "Screen", FieldAccess.Kind.READ);
+        // Something the content and the handler reach, so that both have a path.
+        model.components.add(comp("Orders", ComponentType.REPOSITORY));
+        addCallEdge(model, "Screen", "content", "Orders", "load", Map.of());
+        addCallEdge(model, "Screen", "click", "Orders", "save", Map.of());
+
+        List<DataFlowPath> paths = tracer.trace(model);
+
+        // Each has one path for all it does, none for each state it reads.
+        assertThat(paths)
+                .extracting(path -> path.entrypointId.serialize() + " " + path.trackedParam)
+                .containsExactly("refresh# value", "content# *", "click# *");
+        assertThat(paths.getFirst().sinks)
+                .singleElement()
+                .satisfies(sink -> assertThat(sink.linkedPathIds).containsExactly(paths.get(1).id));
+    }
+
+    private static void uiAccess(
+            ArchitectureModel model, String method, EntrypointType type, String component, FieldAccess.Kind kind) {
+        Entrypoint entrypoint = new Entrypoint();
+        entrypoint.id = EntrypointId.deserialize(method);
+        entrypoint.name = method;
+        entrypoint.type = type;
+        entrypoint.componentId = ComponentId.of(component);
+        if (kind == FieldAccess.Kind.WRITE) entrypoint.parameters.add("value");
+        model.entrypoints.add(entrypoint);
+        FieldAccess access = new FieldAccess();
+        access.kind = kind;
+        access.componentId = entrypoint.componentId;
+        access.fieldBinding = new FieldBinding.CrossComponent(new FieldRef(ComponentId.of("Store"), "state"));
+        access.method = method;
+        access.sourceVarName = kind == FieldAccess.Kind.WRITE ? "value" : null;
+        access.id = FieldAccessId.of("field:" + component + "#" + method);
+        model.fieldAccesses.add(access);
     }
 
     @Test

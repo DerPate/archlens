@@ -40,6 +40,28 @@ public final class WorkflowTraversalPolicy {
     }
 
     /**
+     * Tells whether a change of state it reads can be continued by an entrypoint. What a user does is not a
+     * consequence of the state, even if it reads some.
+     *
+     * @param entrypoint the entrypoint to classify
+     * @return false for handlers of user events, otherwise true
+     */
+    public boolean followsState(Entrypoint entrypoint) {
+        return entrypoint.type != EntrypointType.UI_EVENT;
+    }
+
+    /**
+     * Tells whether the state an entrypoint reads is worth tracking on its own if it takes no parameters. A
+     * screen shows much state that has nothing to do with what else its code does.
+     *
+     * @param entrypoint the entrypoint to classify
+     * @return false for user interfaces and handlers of user events, otherwise true
+     */
+    public boolean tracksReadState(Entrypoint entrypoint) {
+        return entrypoint.type != EntrypointType.UI_ROOT && entrypoint.type != EntrypointType.UI_EVENT;
+    }
+
+    /**
      * Detects framework lifecycle CDI observers that should not become user-facing workflow paths.
      *
      * @param entrypoint the entrypoint to classify
@@ -73,11 +95,42 @@ public final class WorkflowTraversalPolicy {
      * Returns true when a call can be traversed as an in-process continuation.
      *
      * @param edge the call edge to classify
-     * @return true if {@code edge} is not an async boundary, not capped by receiver expansion, and
-     *     not ambiguous
+     * @return true if {@code edge} is not an async boundary, not capped by receiver expansion, not
+     *     ambiguous, and makes the callee run instead of only registering it
      */
     public boolean canTraverseInline(CallEdge edge) {
-        return edge != null && !isAsyncBoundary(edge) && !edge.receiverExpansionCapped && !edge.ambiguous;
+        return edge != null
+                && !isAsyncBoundary(edge)
+                && !edge.receiverExpansionCapped
+                && !edge.ambiguous
+                && !isRegistration(edge);
+    }
+
+    /**
+     * Returns true when code only arranges for a function to run later, such as a callback, the code of a
+     * flow or the collector of a stream. Nothing proves that it ever runs.
+     *
+     * @param edge the call edge to classify
+     * @return true if the callee does not run because the caller does
+     */
+    public boolean isRegistration(CallEdge edge) {
+        return edge != null && edge.execution != null && !edge.execution.runs();
+    }
+
+    /**
+     * Names a called method the way a reader of the source knows it. Constructors, property accessors
+     * and lambdas have technical names in the graph.
+     *
+     * @param method method name of a call edge, or {@code null}
+     * @return {@code new} for a constructor, the property for its getter, {@code property =} for its
+     *     setter, otherwise the name itself
+     */
+    public static String readableMethod(String method) {
+        if (method == null || !method.startsWith("<")) return method;
+        if ("<init>".equals(method)) return "new";
+        if (method.startsWith("<get-")) return method.substring(5, method.length() - 1);
+        if (method.startsWith("<set-")) return method.substring(5, method.length() - 1) + " =";
+        return method;
     }
 
     /**

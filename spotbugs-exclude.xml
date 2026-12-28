@@ -29,6 +29,15 @@
     </Match>
 
     <!--
+        A Frame is written or decoded right after it was created and its body is never modified.
+        Copying would double the memory of messages that may have many megabytes.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+        <Class name="dev.dominikbreu.archlens.extractor.frontend.wire.Frame"/>
+    </Match>
+
+    <!--
         MCP tool adapters are process-local services. Storing the shared ModelCache dependency
         is constructor injection, not representation exposure to external callers.
     -->

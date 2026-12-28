@@ -22,8 +22,7 @@ class ModelCacheGraphBackendTest {
 
         assertThat(tempDir.resolve("active-workspace.txt")).exists();
         assertThat(Files.walk(tempDir.resolve("workspaces"))
-                        .filter(path -> "architecture-graph.v1.graphson"
-                                .equals(path.getFileName().toString())))
+                        .filter(path -> path.getFileName().toString().endsWith(".graphson")))
                 .hasSize(1);
         assertThat(cache.graph().findNodes("Component", "BillingService", Map.of(), 10))
                 .extracting(node -> node.id().serialize())
@@ -40,8 +39,7 @@ class ModelCacheGraphBackendTest {
         cache.store(second);
 
         assertThat(Files.walk(tempDir.resolve("workspaces"))
-                        .filter(path -> "architecture-graph.v1.graphson"
-                                .equals(path.getFileName().toString())))
+                        .filter(path -> path.getFileName().toString().endsWith(".graphson")))
                 .hasSize(2);
 
         ModelCache reloaded = new ModelCache(tempDir.toString());
@@ -50,21 +48,6 @@ class ModelCacheGraphBackendTest {
                 .containsExactlyInAnyOrder("SecondService");
         assertThat(reloaded.graph().findNodes("Component", "FirstService", Map.of(), 10))
                 .isEmpty();
-    }
-
-    @Test
-    void clearingActiveWorkspacePreventsStaleLoads(@TempDir Path tempDir) throws Exception {
-        ModelCache cache = new ModelCache(tempDir.toString());
-
-        cache.store(model());
-        cache.clearActive();
-
-        assertThat(cache.graph().isIndexed()).isFalse();
-        assertThat(new ModelCache(tempDir.toString()).graph().isIndexed()).isFalse();
-        assertThat(Files.walk(tempDir.resolve("workspaces"))
-                        .filter(path -> "architecture-graph.v1.graphson"
-                                .equals(path.getFileName().toString())))
-                .hasSize(1);
     }
 
     @Test

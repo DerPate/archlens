@@ -4,9 +4,9 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
- * Typed identity for an architecture component. Serializes as the bare qualified name.
+ * Typed identity for an architecture component. Uses the qualified name, scoped to an application for Kotlin name collisions.
  *
- * @param qualifiedName the fully-qualified Java class name of the component
+ * @param qualifiedName the component name, including any application prefix
  */
 public record ComponentId(String qualifiedName) {
 
@@ -21,6 +21,17 @@ public record ComponentId(String qualifiedName) {
     }
 
     /**
+     * Identifies a component whose qualified name is shared by several declarations.
+     *
+     * @param application application owning the declaration
+     * @param name qualified type or source file name
+     * @return the application and name escaped like the owner of a callable
+     */
+    public static ComponentId scoped(AppId application, String name) {
+        return new ComponentId(CallableId.escape(application.serialize()) + "|" + CallableId.escape(name));
+    }
+
+    /**
      * Deserializes a {@code ComponentId} from a JSON string value.
      *
      * @param value the JSON string
@@ -32,9 +43,9 @@ public record ComponentId(String qualifiedName) {
     }
 
     /**
-     * Serializes this id as its qualified name string.
+     * Serializes this id with any application prefix.
      *
-     * @return the fully-qualified class name
+     * @return the component id
      */
     @JsonValue
     public String serialize() {

@@ -1,5 +1,8 @@
 package dev.dominikbreu.archlens.extractor;
 
+import dev.dominikbreu.archlens.extractor.frontend.CallableDeclaration;
+import dev.dominikbreu.archlens.extractor.frontend.Language;
+import dev.dominikbreu.archlens.extractor.frontend.Symbol;
 import dev.dominikbreu.archlens.extractor.objectflow.ObjectFlowIndex;
 import dev.dominikbreu.archlens.extractor.objectflow.ReceiverTarget;
 import dev.dominikbreu.archlens.extractor.sourcefacts.SourceFactIndex;
@@ -7,7 +10,10 @@ import dev.dominikbreu.archlens.extractor.sourcefacts.SourceFactIndexBuilder;
 import dev.dominikbreu.archlens.extractor.sourcefacts.SourceInjectionPoint;
 import dev.dominikbreu.archlens.extractor.sourcefacts.SourceType;
 import dev.dominikbreu.archlens.model.*;
+import dev.dominikbreu.archlens.model.ids.CallableId;
+import dev.dominikbreu.archlens.model.ids.ComponentId;
 import dev.dominikbreu.archlens.model.ids.FieldAccessId;
+import dev.dominikbreu.archlens.model.ids.MethodRef;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.StatusCode;
@@ -15,6 +21,7 @@ import io.opentelemetry.api.trace.Tracer;
 import java.util.*;
 import java.util.stream.Collectors;
 import spoon.reflect.CtModel;
+import spoon.reflect.code.CtAbstractInvocation;
 import spoon.reflect.code.CtAbstractSwitch;
 import spoon.reflect.code.CtAssignment;
 import spoon.reflect.code.CtBlock;
@@ -28,12 +35,15 @@ import spoon.reflect.code.CtFieldRead;
 import spoon.reflect.code.CtFieldWrite;
 import spoon.reflect.code.CtIf;
 import spoon.reflect.code.CtInvocation;
+import spoon.reflect.code.CtLambda;
 import spoon.reflect.code.CtLiteral;
 import spoon.reflect.code.CtLocalVariable;
 import spoon.reflect.code.CtReturn;
+import spoon.reflect.code.CtSuperAccess;
 import spoon.reflect.code.CtTry;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.code.CtVariableWrite;
+import spoon.reflect.declaration.CtAnonymousExecutable;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtExecutable;
 import spoon.reflect.declaration.CtField;
@@ -116,7 +126,8 @@ public class CallGraphExtractor {
     private static final Set<String> OBJECT_STORAGE_PREFIXES =
             Set.of("software.amazon.awssdk.services.s3", "com.azure.storage");
 
-    private static final Set<String> WRITE_METHODS = Set.of(
+    /** Methods of collections and atomic values that change what a field holds, in Java and Kotlin code. */
+    static final Set<String> WRITE_METHODS = Set.of(
             "put",
             "putIfAbsent",
             "putAll",
@@ -144,6 +155,17 @@ public class CallGraphExtractor {
 
     private final ObjectFlowIndex objectFlowIndex;
     private final SourceFactIndex sourceFacts;
+    private final WorkspaceSymbols symbols;
+    /** Types of the module being read, by qualified name. */
+    private final Map<String, CtType<?>> types = new LinkedHashMap<>();
+
+    private final Map<CtType<?>, JavaInheritance> inheritances = new IdentityHashMap<>();
+    /** Inherited code still to be followed. */
+    private final Deque<Inherited> inherited = new ArrayDeque<>();
+
+    private final Map<String, Map<String, Component>> fieldTargets = new HashMap<>();
+    /** Components by the supertypes they have, written with type arguments. */
+    private Map<String, Set<Component>> componentsBySupertype;
 
     /** Creates a call graph extractor using default resolution rules. */
     public CallGraphExtractor() {
@@ -166,8 +188,20 @@ public class CallGraphExtractor {
      * @param sourceFacts the source-fact index, or {@code null} to skip source-fact lookups
      */
     public CallGraphExtractor(ObjectFlowIndex objectFlowIndex, SourceFactIndex sourceFacts) {
+        this(objectFlowIndex, sourceFacts, WorkspaceSymbols.none());
+    }
+
+    /**
+     * Creates an extractor that identifies call targets in all modules.
+     *
+     * @param objectFlowIndex the object-flow index for receiver resolution
+     * @param sourceFacts the source-fact index, or {@code null} to skip source-fact lookups
+     * @param symbols declarations of the workspace
+     */
+    CallGraphExtractor(ObjectFlowIndex objectFlowIndex, SourceFactIndex sourceFacts, WorkspaceSymbols symbols) {
         this.objectFlowIndex = objectFlowIndex == null ? ObjectFlowIndex.empty() : objectFlowIndex;
         this.sourceFacts = sourceFacts;
+        this.symbols = symbols;
     }
 
     /** Returns the OpenTelemetry tracer used to span the {@link #extract} pass. */
@@ -254,6 +288,11 @@ public class CallGraphExtractor {
             model.outboundSinkSites.forEach(site -> ctx.addSeenId(site.id));
             model.fieldAccesses.forEach(access -> ctx.addSeenId(access.id.serialize()));
             Map<String, List<String>> entrypointParams = buildEntrypointParamMap(model);
+            types.clear();
+            inheritances.clear();
+            fieldTargets.clear();
+            componentsBySupertype = null;
+            ctModel.getAllTypes().forEach(type -> types.put(type.getQualifiedName(), type));
 
             for (CtType<?> type : ctModel.getAllTypes()) {
                 dev.dominikbreu.archlens.model.ids.ComponentId fromId =
@@ -261,20 +300,29 @@ public class CallGraphExtractor {
                 Component fromComp = ctx.components.get(fromId);
                 if (fromComp == null) continue;
 
-                Map<String, Component> fieldToComp = buildFieldMap(type, fromId, ctx);
-                Set<String> sharedStateFields = ctx.sharedStateFieldsFor(type, this::buildSharedStateFieldSet);
-
-                Set<String> ownMethodNames =
-                        type.getMethods().stream().map(CtMethod::getSimpleName).collect(Collectors.toSet());
-
+                extractKotlinInitializers(type, fromComp, model, ctx);
                 for (CtMethod<?> method : type.getMethods()) {
-                    MethodScan scan = scanMethod(method);
-                    extractFromMethod(scan, method, fromComp, fieldToComp, model, ctx);
-                    extractIntraComponentCalls(scan, method, fromComp, ownMethodNames, model, ctx);
-                    extractFieldAccesses(scan, method, fromComp, sharedStateFields, model, ctx);
-                    extractOutboundSinkSites(scan, method, fromComp, model, ctx);
-                    enrichEntrypointParameters(method, fromId, entrypointParams, model);
+                    MethodRef from =
+                            new MethodRef(fromId, method.getSimpleName(), JavaCallables.id(method, fromComp.module));
+                    extractMethod(method, from, type, fromComp, model, ctx);
+                    enrichEntrypointParameters(method, from, entrypointParams, model);
                 }
+                inheritance(type, ctx)
+                        .offered(method -> symbols.calledElsewhere(fromComp.module, method))
+                        .forEach(method -> inherited.add(new Inherited(type, method)));
+            }
+            Map<CtMethod<?>, Set<String>> visited = new IdentityHashMap<>();
+            while (!inherited.isEmpty()) {
+                Inherited next = inherited.poll();
+                CtMethod<?> method = next.method();
+                Component component =
+                        ctx.components.getByQualifiedName(next.type().getQualifiedName());
+                if (component == null
+                        || !visited.computeIfAbsent(method, _ -> new HashSet<>())
+                                .add(next.type().getQualifiedName())) continue;
+                MethodRef from =
+                        new MethodRef(component.id, method.getSimpleName(), JavaCallables.id(method, component.module));
+                extractMethod(method, from, next.type(), component, model, ctx);
             }
         } catch (RuntimeException e) {
             span.recordException(e);
@@ -283,6 +331,165 @@ public class CallGraphExtractor {
         } finally {
             span.end();
         }
+    }
+
+    /**
+     * Inherited code that is called in a component.
+     *
+     * @param type type of the component
+     * @param method method of one of its supertypes
+     */
+    private record Inherited(CtType<?> type, CtMethod<?> method) {}
+
+    /** Arranges for a called method to be followed if the component inherits it. */
+    private void follow(CtType<?> type, CtMethod<?> called) {
+        if (called.getDeclaringType() != type) inherited.add(new Inherited(type, called));
+    }
+
+    /** Adds what a method does when it runs in a component, which may have inherited it. */
+    private void extractMethod(
+            CtMethod<?> method,
+            MethodRef from,
+            CtType<?> running,
+            Component fromComp,
+            ArchitectureModel model,
+            ExtractionContext ctx) {
+        CtType<?> type = method.getDeclaringType();
+        JavaInheritance inheritance = inheritance(running, ctx);
+        MethodScan scan = scanMethod(method);
+        Set<CtElement> kotlinCalls = extractKotlinCalls(type, method, from, fromComp, model, ctx);
+        scan.invocations().removeIf(kotlinCalls::contains);
+        Map<String, Component> fieldToComp = fieldTargets.computeIfAbsent(
+                running.getQualifiedName() + "|" + type.getQualifiedName(), _ -> buildFieldMap(type, fromComp.id, ctx));
+        extractFromMethod(scan, type != running, type, from, fromComp, fieldToComp, inheritance, model, ctx);
+        extractIntraComponentCalls(scan, type, running, from, fromComp, inheritance, model, ctx);
+        Set<String> sharedStateFields = ctx.sharedStateFieldsFor(type, this::buildSharedStateFieldSet);
+        extractFieldAccesses(scan, from, fromComp, sharedStateFields, model, ctx);
+        extractOutboundSinkSites(scan, from, fromComp, model, ctx);
+    }
+
+    private JavaInheritance inheritance(CtType<?> type, ExtractionContext ctx) {
+        return inheritances.computeIfAbsent(
+                type,
+                _ -> new JavaInheritance(
+                        type,
+                        name -> componentOf(name, ctx),
+                        supertype -> componentsBySupertype(ctx).getOrDefault(supertype, Set.of())));
+    }
+
+    /** Finds the component with a type name or, if there is none, the only one implementing it. */
+    private Component componentOf(String type, ExtractionContext ctx) {
+        Component direct = ctx.components.getByQualifiedName(type);
+        if (direct != null || sourceFacts == null) return direct;
+        List<Component> implementing = sourceFacts.implementations(type).stream()
+                .map(implementation -> ctx.components.getByQualifiedName(implementation.qualifiedName()))
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        return implementing.size() == 1 ? implementing.getFirst() : null;
+    }
+
+    private Map<String, Set<Component>> componentsBySupertype(ExtractionContext ctx) {
+        if (componentsBySupertype != null) return componentsBySupertype;
+        componentsBySupertype = new HashMap<>();
+        for (CtType<?> type : types.values()) {
+            Component component = ctx.components.getByQualifiedName(type.getQualifiedName());
+            if (component == null) continue;
+            for (String supertype : JavaInheritance.parameterizedSupertypes(type)) {
+                componentsBySupertype
+                        .computeIfAbsent(supertype, _ -> new LinkedHashSet<>())
+                        .add(component);
+            }
+        }
+        return componentsBySupertype;
+    }
+
+    /** Adds the calls that reach Kotlin when a component is created. */
+    private void extractKotlinInitializers(
+            CtType<?> type, Component fromComp, ArchitectureModel model, ExtractionContext ctx) {
+        for (var member : type.getTypeMembers()) {
+            if (member instanceof CtType<?> || member instanceof CtMethod<?>) continue;
+            // Initializers run with whichever constructor is called.
+            MethodRef from = member instanceof CtExecutable<?> executable && !(member instanceof CtAnonymousExecutable)
+                    ? new MethodRef(
+                            fromComp.id, executable.getSimpleName(), JavaCallables.id(executable, fromComp.module))
+                    : new MethodRef(fromComp.id, "<init>");
+            extractKotlinCalls(type, member, from, fromComp, model, ctx);
+        }
+    }
+
+    /**
+     * Adds the calls of a type's member that reach Kotlin. Java offers more ways into Kotlin than the field and
+     * parameter receivers followed below: functions of a file, companions, objects and constructors.
+     *
+     * @return the calls handled here
+     */
+    private Set<CtElement> extractKotlinCalls(
+            CtType<?> type,
+            CtElement member,
+            MethodRef from,
+            Component fromComp,
+            ArchitectureModel model,
+            ExtractionContext ctx) {
+        Set<CtElement> handled = Collections.newSetFromMap(new IdentityHashMap<>());
+        String module = symbols.module(fromComp.module);
+        if (module == null || !symbols.registry().contains(Language.KOTLIN)) return handled;
+        KotlinCallees callees = new KotlinCallees(symbols, module, type);
+        for (CtAbstractInvocation<?> call : member.getElements(new TypeFilter<>(CtAbstractInvocation.class))) {
+            KotlinCallees.Callee callee = callees.of(call);
+            if (callee == null) continue;
+            handled.add(call);
+            emitKotlinCall(call, from, callee, isDeferred(call, type), model, ctx);
+        }
+        return handled;
+    }
+
+    /** Tells whether code belongs to a lambda or anonymous class, which may run later or never. */
+    private static boolean isDeferred(CtElement code, CtType<?> type) {
+        for (CtElement parent = code.getParent(); parent != null && parent != type; parent = parent.getParent()) {
+            if (parent instanceof CtLambda<?> || parent instanceof CtType<?>) return true;
+        }
+        return false;
+    }
+
+    private void emitKotlinCall(
+            CtAbstractInvocation<?> call,
+            MethodRef from,
+            KotlinCallees.Callee callee,
+            boolean deferred,
+            ArchitectureModel model,
+            ExtractionContext ctx) {
+        Component target = ctx.components.get(callee.component());
+        if (target == null) return;
+        String resolution = callee.ambiguous() ? CallEdge.AMBIGUOUS : deferred ? CallEdge.INFERRED : CallEdge.RESOLVED;
+        BranchContext branch = branchContext(call);
+        String edgeId = callEdgeId(from, target, callee.method(), callee.callable(), branch)
+                + (CallEdge.RESOLVED.equals(resolution) ? "" : "@" + resolution);
+        if (addCallSite(call, edgeId, ctx)) return;
+        CallEdge edge = newCallEdge(call, edgeId, ctx);
+        edge.fromComponentId = from.component();
+        edge.fromMethod = from.method();
+        edge.fromCallable = from.callable();
+        edge.toComponentId = target.id;
+        edge.toMethod = callee.method();
+        edge.toCallable = callee.callable();
+        edge.callKind = DIRECT;
+        edge.source = buildSource(call);
+        applyBranchContext(edge, branch);
+        Symbol called = symbols.declaration(callee.callable());
+        if (called != null && called.declaration() instanceof CallableDeclaration declared) {
+            List<String> names = new ArrayList<>(declared.parameterNames());
+            // Java passes the receiver of an extension as the first argument.
+            if (called.key().receiver() != null && call.getArguments().size() > names.size()) names.addFirst("this");
+            buildParamMapping(call.getArguments(), names, edge);
+        }
+        edge.valueFlow = new LinkedHashMap<>();
+        edge.paramMapping.forEach((name, parameter) -> edge.valueFlow.put(name, Set.of(parameter)));
+        edge.receiverEvidence = deferred ? "kotlin-declaration-in-callback" : "kotlin-declaration";
+        edge.receiverConfidence = CallEdge.RESOLVED.equals(resolution) ? 0.9 : 0.5;
+        edge.resolution = resolution;
+        edge.ambiguous = !CallEdge.RESOLVED.equals(resolution);
+        model.callEdges.add(edge);
     }
 
     /**
@@ -351,23 +558,22 @@ public class CallGraphExtractor {
     /** Extracts cross-component accessor-chain accesses and direct shared-state reads and writes. */
     private void extractFieldAccesses(
             MethodScan scan,
-            CtMethod<?> method,
+            MethodRef from,
             Component fromComp,
             Set<String> sharedStateFields,
             ArchitectureModel model,
             ExtractionContext ctx) {
-        extractAccessorChainFieldAccesses(scan, method, fromComp, model, ctx);
+        extractAccessorChainFieldAccesses(scan, from, fromComp, model, ctx);
         if (sharedStateFields.isEmpty()) return;
-        String methodName = method.getSimpleName();
-        extractAssignmentFieldWrites(scan, methodName, fromComp, sharedStateFields, model);
-        extractInvocationFieldAccesses(scan, methodName, fromComp, sharedStateFields, model);
-        extractFieldReadAccesses(scan, methodName, fromComp, sharedStateFields, model);
+        extractAssignmentFieldWrites(scan, from, fromComp, sharedStateFields, model);
+        extractInvocationFieldAccesses(scan, from, fromComp, sharedStateFields, model);
+        extractFieldReadAccesses(scan, from, fromComp, sharedStateFields, model);
     }
 
     /** Records assignments to recognized shared-state fields with their direct value source. */
     private void extractAssignmentFieldWrites(
             MethodScan scan,
-            String methodName,
+            MethodRef from,
             Component fromComp,
             Set<String> sharedStateFields,
             ArchitectureModel model) {
@@ -382,14 +588,14 @@ public class CallGraphExtractor {
             String srcField =
                     rhs instanceof CtFieldRead<?> fr ? fr.getVariable().getSimpleName() : null;
             model.fieldAccesses.add(buildAccess(
-                    FieldAccess.Kind.WRITE, fromComp, methodName, fieldName, srcVar, srcField, assign.getPosition()));
+                    FieldAccess.Kind.WRITE, fromComp, from, fieldName, srcVar, srcField, assign.getPosition()));
         }
     }
 
     /** Classifies method calls on shared-state fields as writes or reads and captures key/value sources. */
     private void extractInvocationFieldAccesses(
             MethodScan scan,
-            String methodName,
+            MethodRef from,
             Component fromComp,
             Set<String> sharedStateFields,
             ArchitectureModel model) {
@@ -408,15 +614,15 @@ public class CallGraphExtractor {
                 model.fieldAccesses.add(buildAccess(
                         FieldAccess.Kind.WRITE,
                         fromComp,
-                        methodName,
+                        from,
                         fieldName,
                         srcVar,
                         srcField,
                         keyVar,
                         inv.getPosition()));
             } else {
-                model.fieldAccesses.add(buildAccess(
-                        FieldAccess.Kind.READ, fromComp, methodName, fieldName, null, null, inv.getPosition()));
+                model.fieldAccesses.add(
+                        buildAccess(FieldAccess.Kind.READ, fromComp, from, fieldName, null, null, inv.getPosition()));
             }
         }
     }
@@ -424,7 +630,7 @@ public class CallGraphExtractor {
     /** Records standalone shared-state field reads not already represented by a target invocation. */
     private void extractFieldReadAccesses(
             MethodScan scan,
-            String methodName,
+            MethodRef from,
             Component fromComp,
             Set<String> sharedStateFields,
             ArchitectureModel model) {
@@ -433,8 +639,8 @@ public class CallGraphExtractor {
             if (!sharedStateFields.contains(fieldName)) continue;
             if (read.getParent() instanceof CtInvocation<?> inv && inv.getTarget() == read) continue;
             if (read.getParent() instanceof CtFieldAccess<?> parentFa && parentFa.getTarget() == read) continue;
-            model.fieldAccesses.add(buildAccess(
-                    FieldAccess.Kind.READ, fromComp, methodName, fieldName, null, null, read.getPosition()));
+            model.fieldAccesses.add(
+                    buildAccess(FieldAccess.Kind.READ, fromComp, from, fieldName, null, null, read.getPosition()));
         }
     }
 
@@ -442,19 +648,19 @@ public class CallGraphExtractor {
     private FieldAccess buildAccess(
             FieldAccess.Kind kind,
             Component owner,
-            String method,
+            MethodRef from,
             String fieldName,
             String sourceVar,
             String sourceField,
             spoon.reflect.cu.SourcePosition pos) {
-        return buildAccess(kind, owner, method, fieldName, sourceVar, sourceField, null, pos);
+        return buildAccess(kind, owner, from, fieldName, sourceVar, sourceField, null, pos);
     }
 
     /** Builds an own-field access with stable identity and source evidence. */
     private FieldAccess buildAccess(
             FieldAccess.Kind kind,
             Component owner,
-            String method,
+            MethodRef from,
             String fieldName,
             String sourceVar,
             String sourceField,
@@ -464,11 +670,12 @@ public class CallGraphExtractor {
         fa.kind = kind;
         fa.componentId = owner.id;
         fa.fieldBinding = new dev.dominikbreu.archlens.model.ids.FieldBinding.Own(fieldName);
-        fa.method = method;
+        fa.method = from.method();
+        fa.callable = from.callable();
         fa.sourceVarName = sourceVar;
         fa.sourceFieldName = sourceField;
         fa.keyVarName = keyVar;
-        fa.id = FieldAccessId.of(FIELD_PREFIX + owner.id.serialize() + "#" + method + "@" + fieldName + ":"
+        fa.id = FieldAccessId.of(FIELD_PREFIX + idSegment(from) + "@" + fieldName + ":"
                 + kind.name().toLowerCase());
         String file;
         if (pos != null && pos.isValidPosition() && pos.getFile() != null) {
@@ -541,15 +748,14 @@ public class CallGraphExtractor {
 
     /** Detects read/write calls on getter-returned shared state and resolves their owning component. */
     private void extractAccessorChainFieldAccesses(
-            MethodScan scan, CtMethod<?> method, Component fromComp, ArchitectureModel model, ExtractionContext ctx) {
-        String methodName = method.getSimpleName();
+            MethodScan scan, MethodRef from, Component fromComp, ArchitectureModel model, ExtractionContext ctx) {
         for (CtInvocation<?> inv : scan.invocations()) {
             FieldAccess.Kind kind = accessKind(inv.getExecutable().getSimpleName());
             if (kind == null) continue;
             if (!(inv.getTarget() instanceof CtInvocation<?> accessor)) continue;
             String fieldName = accessorReturnedSharedFieldName(accessor, ctx);
             if (fieldName == null) continue;
-            recordAccessorAccesses(inv, kind, fromComp, methodName, fieldName, model, ctx);
+            recordAccessorAccesses(inv, kind, fromComp, from, fieldName, model, ctx);
         }
     }
 
@@ -570,7 +776,7 @@ public class CallGraphExtractor {
             CtInvocation<?> inv,
             FieldAccess.Kind kind,
             Component fromComp,
-            String methodName,
+            MethodRef from,
             String fieldName,
             ArchitectureModel model,
             ExtractionContext ctx) {
@@ -578,7 +784,7 @@ public class CallGraphExtractor {
             Component owner = ctx.components.get(
                     dev.dominikbreu.archlens.model.ids.ComponentId.deserialize(target.componentId()));
             if (owner == null) continue;
-            FieldAccess access = buildAccessorAccess(kind, fromComp, methodName, owner, fieldName, inv);
+            FieldAccess access = buildAccessorAccess(kind, fromComp, from, owner, fieldName, inv);
             if (ctx.addSeenId(access.id.serialize())) {
                 model.fieldAccesses.add(access);
             }
@@ -589,7 +795,7 @@ public class CallGraphExtractor {
     private FieldAccess buildAccessorAccess(
             FieldAccess.Kind kind,
             Component fromComp,
-            String methodName,
+            MethodRef from,
             Component fieldOwner,
             String fieldName,
             CtInvocation<?> invocation) {
@@ -598,10 +804,10 @@ public class CallGraphExtractor {
         access.componentId = fromComp.id;
         access.fieldBinding = new dev.dominikbreu.archlens.model.ids.FieldBinding.CrossComponent(
                 new dev.dominikbreu.archlens.model.ids.FieldRef(fieldOwner.id, fieldName));
-        access.method = methodName;
-        access.id = FieldAccessId.of(
-                FIELD_PREFIX + fromComp.id.serialize() + "#" + methodName + "@" + fieldOwner.id.serialize() + "#"
-                        + fieldName + ":" + kind.name().toLowerCase() + ":object-flow");
+        access.method = from.method();
+        access.callable = from.callable();
+        access.id = FieldAccessId.of(FIELD_PREFIX + idSegment(from) + "@" + fieldOwner.id.serialize() + "#" + fieldName
+                + ":" + kind.name().toLowerCase() + ":object-flow");
         var pos = invocation.getPosition();
         access.source = new SourceInfo(sourceFileOf(pos), sourceLineOf(pos), "field-access-via-object-flow", 0.82);
         return access;
@@ -640,37 +846,46 @@ public class CallGraphExtractor {
      * whose callee is declared in the same type. This lets the DataFlowTracer follow
      * chains like {@code dispatchAll → buildAndSend → BrokerClient.publish} even when
      * the intermediate hop is a private method that the field-read filter would skip.
+     * Inherited methods belong to the component as well, including those only {@code super} reaches.
      */
     private void extractIntraComponentCalls(
             MethodScan scan,
-            CtMethod<?> method,
+            CtType<?> type,
+            CtType<?> running,
+            MethodRef from,
             Component fromComp,
-            Set<String> ownMethodNames,
+            JavaInheritance inheritance,
             ArchitectureModel model,
             ExtractionContext ctx) {
-        String fromMethod = method.getSimpleName();
         for (CtInvocation<?> inv : scan.invocations()) {
             // Only follow implicit/explicit `this` calls — anything else (field, local var, chained
             // call, static access, …) is not an intra-component self-dispatch.
             CtExpression<?> target = inv.getTarget();
-            if (target != null && !(target instanceof spoon.reflect.code.CtThisAccess<?>)) continue;
+            boolean above = target instanceof CtSuperAccess<?>;
+            if (target != null && !above && !(target instanceof spoon.reflect.code.CtThisAccess<?>)) continue;
             String toMethod = inv.getExecutable().getSimpleName();
-            if (!ownMethodNames.contains(toMethod)) continue;
-            if (toMethod.equals(fromMethod)) continue; // ignore trivial self-call
+            CtMethod<?> called = inheritance.called(inv, type);
+            if (called == null && (above || type.getMethodsByName(toMethod).isEmpty())) continue;
+            if (called != null) follow(running, called);
+            CallableId callee = called != null
+                    ? JavaCallables.id(called, fromComp.module)
+                    : calleeId(inv, toMethod, fromComp, fromComp, ctx);
+            if (toMethod.equals(from.method()) && from.mayBe(callee)) continue; // ignore trivial self-call
             BranchContext branch = branchContext(inv);
-            String edgeId = callEdgeId(fromComp, fromMethod, fromComp, toMethod, branch);
-            if (!ctx.addSeenId(edgeId)) continue;
-            CallEdge edge = new CallEdge();
-            edge.id = edgeId;
+            String edgeId = callEdgeId(from, fromComp, toMethod, callee, branch);
+            if (addCallSite(inv, edgeId, ctx)) continue;
+            CallEdge edge = newCallEdge(inv, edgeId, ctx);
             edge.fromComponentId = fromComp.id;
-            edge.fromMethod = fromMethod;
+            edge.fromMethod = from.method();
+            edge.fromCallable = from.callable();
             edge.toComponentId = fromComp.id;
             edge.toMethod = toMethod;
+            edge.toCallable = callee;
             edge.callKind = "intra";
             edge.source = buildSource(inv);
             applyBranchContext(edge, branch);
             model.callEdges.add(edge);
-            buildParamMapping(inv, edge);
+            buildParamMapping(inv, called != null ? called : declarationOf(inv), edge);
         }
     }
 
@@ -761,16 +976,38 @@ public class CallGraphExtractor {
     /** Emits cross-component call edges using object flow first and legacy field-read fallback second. */
     private void extractFromMethod(
             MethodScan scan,
-            CtMethod<?> method,
+            boolean isInherited,
+            CtType<?> type,
+            MethodRef from,
             Component fromComp,
             Map<String, Component> fieldToComp,
+            JavaInheritance inheritance,
             ArchitectureModel model,
             ExtractionContext ctx) {
-        String fromMethod = method.getSimpleName();
-
         for (CtInvocation<?> inv : scan.invocations()) {
+            // The component runs the code of its superclass itself.
+            if (inv.getTarget() instanceof CtSuperAccess<?> && inheritance.called(inv, type) != null) continue;
+            Component held = inheritedReceiver(inv, inheritance, ctx);
+            if (held != null) {
+                if (held.id.equals(fromComp.id)) continue;
+                emitCallEdge(
+                        inv,
+                        fromComp,
+                        from,
+                        held,
+                        inv.getExecutable().getSimpleName(),
+                        "inherited-field",
+                        0.85,
+                        false,
+                        model,
+                        ctx,
+                        scan.killedSnapshots().get(inv));
+                continue;
+            }
             List<ReceiverTarget> receiverTargets = objectFlowIndex.resolveReceiver(inv);
             if (!receiverTargets.isEmpty()) {
+                // What may be passed to a base class says nothing about one of its subclasses.
+                if (isInherited && receiverTargets.size() > 1 && !(inv.getTarget() instanceof CtFieldRead)) continue;
                 for (ReceiverTarget target : receiverTargets) {
                     Component toComp = ctx.components.get(
                             dev.dominikbreu.archlens.model.ids.ComponentId.deserialize(target.componentId()));
@@ -778,7 +1015,7 @@ public class CallGraphExtractor {
                     emitCallEdge(
                             inv,
                             fromComp,
-                            fromMethod,
+                            from,
                             toComp,
                             target.methodName(),
                             target.evidence().name().toLowerCase(Locale.ROOT).replace('_', '-'),
@@ -801,7 +1038,7 @@ public class CallGraphExtractor {
             emitCallEdge(
                     inv,
                     fromComp,
-                    fromMethod,
+                    from,
                     toComp,
                     toMethod,
                     "legacy-field-read",
@@ -814,11 +1051,24 @@ public class CallGraphExtractor {
         }
     }
 
+    /**
+     * Finds the component in a field of a base class whose declared type names none, because it is left to
+     * the subclass.
+     */
+    private Component inheritedReceiver(CtInvocation<?> inv, JavaInheritance inheritance, ExtractionContext ctx) {
+        if (!(inv.getTarget() instanceof CtFieldRead<?> read) || read.getVariable() == null) return null;
+        for (ReceiverTarget target : objectFlowIndex.resolveReceiver(inv)) {
+            if (ctx.components.get(ComponentId.deserialize(target.componentId())) != null) return null;
+        }
+        CtField<?> field = read.getVariable().getDeclaration();
+        return field == null || field.getDeclaringType() == null ? null : inheritance.value(field);
+    }
+
     /** Emits an ordinary direct call edge for a resolved receiver. */
     private void emitCallEdge(
             CtInvocation<?> inv,
             Component fromComp,
-            String fromMethod,
+            MethodRef from,
             Component toComp,
             String toMethod,
             String receiverEvidence,
@@ -830,7 +1080,7 @@ public class CallGraphExtractor {
         emitCallEdge(
                 inv,
                 fromComp,
-                fromMethod,
+                from,
                 toComp,
                 toMethod,
                 receiverEvidence,
@@ -846,7 +1096,7 @@ public class CallGraphExtractor {
     private void emitCallEdge(
             CtInvocation<?> inv,
             Component fromComp,
-            String fromMethod,
+            MethodRef from,
             Component toComp,
             String toMethod,
             String receiverEvidence,
@@ -856,15 +1106,17 @@ public class CallGraphExtractor {
             ExtractionContext ctx,
             Set<String> killedSnapshot,
             String callKind) {
+        CallableId callee = calleeId(inv, toMethod, fromComp, toComp, ctx);
         BranchContext branch = branchContext(inv);
-        String edgeId = callEdgeId(fromComp, fromMethod, toComp, toMethod, branch);
-        if (!ctx.addSeenId(edgeId)) return;
-        CallEdge edge = new CallEdge();
-        edge.id = edgeId;
+        String edgeId = callEdgeId(from, toComp, toMethod, callee, branch);
+        if (addCallSite(inv, edgeId, ctx)) return;
+        CallEdge edge = newCallEdge(inv, edgeId, ctx);
         edge.fromComponentId = fromComp.id;
-        edge.fromMethod = fromMethod;
+        edge.fromMethod = from.method();
+        edge.fromCallable = from.callable();
         edge.toComponentId = toComp.id;
         edge.toMethod = toMethod;
+        edge.toCallable = callee;
         edge.callKind = callKind;
         edge.source = buildSource(inv);
         applyBranchContext(edge, branch);
@@ -872,20 +1124,84 @@ public class CallGraphExtractor {
         edge.receiverLocalName = resolveReceiverLocalName(inv);
         edge.receiverConfidence = receiverConfidence;
         edge.ambiguous = "accessor-name-fallback".equals(receiverEvidence);
+        if (edge.ambiguous) edge.resolution = CallEdge.INFERRED;
         edge.receiverExpansionCapped = receiverExpansionCapped;
-        buildParamMapping(inv, edge);
+        buildParamMapping(inv, declarationOf(inv), edge);
         edge.assignedToVar = resolveAssignedToVar(inv);
         edge.returnsTracked = calleeReturnsTracked(inv, ctx);
         if (killedSnapshot != null) edge.killedTrackedNames.addAll(killedSnapshot);
         model.callEdges.add(edge);
-        emitCallerSideFieldReadIfGetter(inv, fromComp, fromMethod, toComp, model, ctx);
+        emitCallerSideFieldReadIfGetter(inv, fromComp, from, toComp, model, ctx);
+    }
+
+    /** Adds a further call site to an edge that already exists, returning whether it does. */
+    private static boolean addCallSite(CtElement inv, String edgeId, ExtractionContext ctx) {
+        if (ctx.addSeenId(edgeId)) return false;
+        CallEdge edge = ctx.callEdges.get(edgeId);
+        int line = sourceLineOf(inv.getPosition());
+        if (edge != null && line > 0 && !edge.callSiteLines.contains(line)) edge.callSiteLines.add(line);
+        return true;
+    }
+
+    /** Creates and registers an edge for its first call site. */
+    private static CallEdge newCallEdge(CtElement inv, String edgeId, ExtractionContext ctx) {
+        CallEdge edge = new CallEdge();
+        edge.id = edgeId;
+        int line = sourceLineOf(inv.getPosition());
+        if (line > 0) edge.callSiteLines.add(line);
+        ctx.callEdges.put(edgeId, edge);
+        return edge;
+    }
+
+    /**
+     * Identifies the declaration a call reaches in a component. A call bound to an interface or a
+     * superclass counts as a call of the component's own or inherited method if exactly one fits.
+     *
+     * @return the identity, or {@code null} if no declaration or several overloads fit
+     */
+    private CallableId calleeId(
+            CtInvocation<?> inv, String methodName, Component from, Component target, ExtractionContext ctx) {
+        CtMethod<?> bound = declarationOf(inv) instanceof CtMethod<?> method ? method : null;
+        String boundOwner = bound == null ? null : bound.getDeclaringType().getQualifiedName();
+        if (target.id.qualifiedName().equals(boundOwner)) return JavaCallables.id(bound, target.module);
+        CtType<?> type = types.get(target.id.qualifiedName());
+        CtMethod<?> running =
+                bound == null || type == null ? null : inheritance(type, ctx).running(bound);
+        if (running != null) {
+            follow(type, running);
+            return JavaCallables.id(running, target.module);
+        }
+
+        List<String> parameterTypes = bound != null
+                ? JavaCallables.parameterTypes(bound)
+                : inv.getArguments().stream()
+                        .map(argument -> JavaCallables.erased(argument.getType()))
+                        .toList();
+        int arguments = inv.getArguments().size();
+        CallableId own = symbols.method(from.module, target.id.qualifiedName(), methodName, arguments, parameterTypes);
+        if (own != null) return own;
+        CallableId inherited =
+                symbols.inherited(from.module, target.id.qualifiedName(), methodName, arguments, parameterTypes);
+        if (inherited != null || bound == null) return inherited;
+        return symbols.method(from.module, boundOwner, methodName, arguments, parameterTypes);
+    }
+
+    /** Names a method within generated ids, telling overloads apart where possible. */
+    private static String idSegment(MethodRef method) {
+        String component = method.component().serialize();
+        if (method.callable() == null) return component + "#" + method.method();
+        String callable = method.callable().serialize();
+        // Every component that inherits a method runs it for itself.
+        return method.callable().isDeclaredIn(method.component().qualifiedName())
+                ? callable
+                : component + "<" + callable;
     }
 
     /** Builds a stable call-edge identifier, adding branch-arm identity when applicable. */
     private static String callEdgeId(
-            Component fromComp, String fromMethod, Component toComp, String toMethod, BranchContext branch) {
-        String edgeId =
-                "call:" + fromComp.id.serialize() + "#" + fromMethod + "->" + toComp.id.serialize() + "#" + toMethod;
+            MethodRef from, Component toComp, String toMethod, CallableId callee, BranchContext branch) {
+        String edgeId = "call:" + idSegment(from) + "->" + toComp.id.serialize() + "#"
+                + (callee != null ? callee.serialize() : toMethod);
         if (branch == null) {
             return edgeId;
         }
@@ -914,7 +1230,7 @@ public class CallGraphExtractor {
      * @param invocation the invocation to classify
      * @return the enclosing branch context, or {@code null} if the call isn't inside one
      */
-    private BranchContext branchContext(CtInvocation<?> invocation) {
+    private BranchContext branchContext(CtElement invocation) {
         CtElement cursor = invocation;
         while (cursor != null) {
             CtElement parent = cursor.getParent();
@@ -946,7 +1262,7 @@ public class CallGraphExtractor {
      * @param ctIf the enclosing {@code if} statement
      * @return the then/else branch context, or {@code null} if {@code invocation} is in neither block
      */
-    private BranchContext ifBranchContext(CtInvocation<?> invocation, CtIf ctIf) {
+    private BranchContext ifBranchContext(CtElement invocation, CtIf ctIf) {
         SourceInfo source = buildControlSource(ctIf);
         String groupId = branchId("if", ctIf);
         String cond = conditionLabel(ctIf.getCondition());
@@ -968,7 +1284,7 @@ public class CallGraphExtractor {
      * @param conditional the enclosing ternary expression
      * @return the then/else branch context, or {@code null} if {@code invocation} is in neither side
      */
-    private BranchContext ternaryBranchContext(CtInvocation<?> invocation, CtConditional<?> conditional) {
+    private BranchContext ternaryBranchContext(CtElement invocation, CtConditional<?> conditional) {
         SourceInfo source = buildControlSource(conditional);
         String groupId = branchId("ternary", conditional);
         String cond = conditionLabel(conditional.getCondition());
@@ -1276,8 +1592,7 @@ public class CallGraphExtractor {
 
     /** Records classified outbound invocations as uniquely identified data-flow sink sites. */
     private void extractOutboundSinkSites(
-            MethodScan scan, CtMethod<?> method, Component fromComp, ArchitectureModel model, ExtractionContext ctx) {
-        String methodName = method.getSimpleName();
+            MethodScan scan, MethodRef from, Component fromComp, ArchitectureModel model, ExtractionContext ctx) {
         int index = 0;
         for (CtInvocation<?> inv : scan.invocations()) {
             var declaringType = inv.getExecutable().getDeclaringType();
@@ -1288,10 +1603,10 @@ public class CallGraphExtractor {
             OutboundClassification classification = classifyOutbound(inv, qn);
             if (classification == null) continue;
 
-            String id = "outbound:" + fromComp.id.serialize() + "#" + methodName + ":" + (index++);
+            String id = "outbound:" + idSegment(from) + ":" + (index++);
             if (!ctx.addSeenId(id)) continue;
 
-            model.outboundSinkSites.add(buildOutboundSite(id, classification, fromComp, methodName, qn, inv));
+            model.outboundSinkSites.add(buildOutboundSite(id, classification, fromComp, from, qn, inv));
         }
     }
 
@@ -1327,7 +1642,7 @@ public class CallGraphExtractor {
             String id,
             OutboundClassification classification,
             Component fromComp,
-            String methodName,
+            MethodRef from,
             String qn,
             CtInvocation<?> inv) {
         OutboundSinkSite site = new OutboundSinkSite();
@@ -1335,7 +1650,8 @@ public class CallGraphExtractor {
         site.kind = classification.kind();
         site.channel = classification.channel();
         site.componentId = fromComp.id;
-        site.method = methodName;
+        site.method = from.method();
+        site.callable = from.callable();
         site.calleeQualifiedName = qn;
         site.calleeMethod = inv.getExecutable().getSimpleName();
         var pos = inv.getPosition();
@@ -1452,7 +1768,7 @@ public class CallGraphExtractor {
     private void emitCallerSideFieldReadIfGetter(
             CtInvocation<?> inv,
             Component fromComp,
-            String fromMethod,
+            MethodRef from,
             Component toComp,
             ArchitectureModel model,
             ExtractionContext ctx) {
@@ -1472,9 +1788,10 @@ public class CallGraphExtractor {
             fa.componentId = fromComp.id;
             fa.fieldBinding = new dev.dominikbreu.archlens.model.ids.FieldBinding.CrossComponent(
                     new dev.dominikbreu.archlens.model.ids.FieldRef(toComp.id, fieldName));
-            fa.method = fromMethod;
-            fa.id = FieldAccessId.of(FIELD_PREFIX + fromComp.id.serialize() + "#" + fromMethod + "@"
-                    + toComp.id.serialize() + "#" + calleeMethod.getSimpleName() + ":" + fieldName + ":read:xcomp");
+            fa.method = from.method();
+            fa.callable = from.callable();
+            fa.id = FieldAccessId.of(FIELD_PREFIX + idSegment(from) + "@" + toComp.id.serialize() + "#"
+                    + calleeMethod.getSimpleName() + ":" + fieldName + ":read:xcomp");
             var pos = inv.getPosition();
             String file;
             if (pos != null && pos.isValidPosition() && pos.getFile() != null) {
@@ -1566,15 +1883,20 @@ public class CallGraphExtractor {
      * best-effort ("synthetic") mapping.
      *
      * @param inv the call site
+     * @param executable the called declaration, or {@code null} if it is unknown
      * @param edge the call edge to populate with parameter mappings
      */
-    private void buildParamMapping(CtInvocation<?> inv, CallEdge edge) {
-        var executable = declarationOf(inv);
+    private void buildParamMapping(CtInvocation<?> inv, CtExecutable<?> executable, CallEdge edge) {
         if (executable == null) return;
-        List<CtParameter<?>> calleeParams = executable.getParameters();
-        var args = inv.getArguments();
+        List<String> names = executable.getParameters().stream()
+                .map(CtParameter::getSimpleName)
+                .toList();
+        buildParamMapping(inv.getArguments(), names, edge);
+    }
+
+    private void buildParamMapping(List<CtExpression<?>> args, List<String> calleeParams, CallEdge edge) {
         for (int i = 0; i < args.size() && i < calleeParams.size(); i++) {
-            String calleeParam = calleeParams.get(i).getSimpleName();
+            String calleeParam = calleeParams.get(i);
             CtExpression<?> arg = args.get(i);
             if (arg instanceof CtVariableRead<?> direct) {
                 edge.paramMapping.put(direct.getVariable().getSimpleName(), calleeParam);
@@ -1712,16 +2034,15 @@ public class CallGraphExtractor {
 
     /** Copies Spoon method parameter names onto matching entrypoints that do not already have them. */
     private void enrichEntrypointParameters(
-            CtMethod<?> method,
-            dev.dominikbreu.archlens.model.ids.ComponentId compId,
-            Map<String, List<String>> entrypointParams,
-            ArchitectureModel model) {
+            CtMethod<?> method, MethodRef from, Map<String, List<String>> entrypointParams, ArchitectureModel model) {
+        var compId = from.component();
         String key = compId.serialize() + "#" + method.getSimpleName();
         if (!entrypointParams.containsKey(key)) return;
         List<String> names =
                 method.getParameters().stream().map(CtParameter::getSimpleName).toList();
         model.entrypoints.stream()
                 .filter(ep -> ep.componentId.equals(compId) && ep.name.equals(method.getSimpleName()))
+                .filter(ep -> from.mayBe(ep.callable))
                 .filter(ep -> ep.parameters.isEmpty())
                 .forEach(ep -> ep.parameters.addAll(names));
     }
@@ -1745,7 +2066,7 @@ public class CallGraphExtractor {
      * @param inv the call site
      * @return source info for a call edge, evidence label {@code "invocation"}
      */
-    private SourceInfo buildSource(CtInvocation<?> inv) {
+    private SourceInfo buildSource(CtElement inv) {
         var pos = inv.getPosition();
         String file;
         if (pos.isValidPosition() && pos.getFile() != null) {

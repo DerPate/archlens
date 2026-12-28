@@ -11,6 +11,8 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtInvocation;
@@ -80,6 +82,21 @@ public class SpringExtractor {
 
     private final SpringConfigResolver.Config config;
 
+    /** Annotations that make a type a component. Annotations of its members can do so too. */
+    static final Set<String> COMPONENT_ANNOTATIONS = Stream.of(
+                    SPRING_BOOT_APP,
+                    FEIGN_CLIENT,
+                    REST_CONTROLLERS,
+                    SERVICE,
+                    REPOSITORY,
+                    CONFIGURATION,
+                    COMPONENT,
+                    KAFKA_LISTENER,
+                    RABBIT_LISTENER,
+                    JMS_LISTENER)
+            .flatMap(Set::stream)
+            .collect(Collectors.toUnmodifiableSet());
+
     /** Creates an extractor with no config properties (no placeholder resolution). */
     public SpringExtractor() {
         this(new SpringConfigResolver().emptyConfig());
@@ -111,13 +128,18 @@ public class SpringExtractor {
      * @param appId the application id to assign to extracted components
      */
     public void extract(Collection<CtType<?>> types, ArchitectureModel model, AppId appId) {
+        extract(types, model, appId, new RepositoryTypes(types));
+    }
+
+    /** Extracts a module of a workspace whose repositories may have bases in other modules. */
+    void extract(Collection<CtType<?>> types, ArchitectureModel model, AppId appId, RepositoryTypes repositories) {
         Span span = tracer().spanBuilder("spring.extract").startSpan();
         try (var _ = span.makeCurrent()) {
             Set<dev.dominikbreu.archlens.model.ids.ComponentId> existingIds = new HashSet<>();
             for (Component component : model.components) existingIds.add(component.id);
 
             for (CtType<?> type : types) {
-                Component component = tryExtractComponent(type, appId);
+                Component component = tryExtractComponent(type, appId, repositories);
                 if (component == null || !existingIds.add(component.id)) continue;
 
                 model.components.add(component);
@@ -142,9 +164,10 @@ public class SpringExtractor {
      *
      * @param type the Spoon type to classify
      * @param appId the application id to assign to the extracted component
+     * @param repositories tells which types are repositories without an annotation
      * @return the classified component, or {@code null} if the type matches no known Spring shape
      */
-    private Component tryExtractComponent(CtType<?> type, AppId appId) {
+    private Component tryExtractComponent(CtType<?> type, AppId appId, RepositoryTypes repositories) {
         ComponentType componentType = null;
         String technology = "spring";
         List<String> stereotypes = new ArrayList<>();
@@ -183,6 +206,20 @@ public class SpringExtractor {
             stereotypes.add("component");
         }
 
+        String derivedFrom = ANNOTATION;
+        double confidence = 0.95;
+        // Of the annotations only the general one leaves open what the type is.
+        if (componentType == null && type.isInterface() || stereotypes.equals(List.of("component"))) {
+            RepositoryTypes.Evidence evidence = repositories.evidence(type);
+            if (evidence != RepositoryTypes.Evidence.NONE) {
+                componentType = ComponentType.REPOSITORY;
+                stereotypes = List.of("repository");
+                boolean inherited = evidence == RepositoryTypes.Evidence.INHERITED;
+                derivedFrom = inherited ? "type-relation" : "repository-signs";
+                confidence = inherited ? 0.95 : 0.7;
+            }
+        }
+
         if (componentType == null) return null;
         Component component = new Component();
         component.id = dev.dominikbreu.archlens.model.ids.ComponentId.of(type.getQualifiedName());
@@ -192,7 +229,7 @@ public class SpringExtractor {
         component.module = appId;
         component.technology = technology;
         component.stereotypes = stereotypes;
-        component.source = new SourceInfo(getFile(type), getLine(type), ANNOTATION, 0.95);
+        component.source = new SourceInfo(getFile(type), getLine(type), derivedFrom, confidence);
         return component;
     }
 
@@ -911,6 +948,7 @@ public class SpringExtractor {
         site.kind = DataFlowSink.Kind.MESSAGING;
         site.componentId = component.id;
         site.method = enclosingMethod.getSimpleName();
+        site.callable = JavaCallables.id(enclosingMethod, component.module);
         site.calleeQualifiedName = declaringType.isBlank() ? targetType : declaringType;
         site.calleeMethod = executable;
         site.broker = MessagingBroker.KAFKA;

@@ -24,6 +24,33 @@ project roots through its graph lookup, then supplies those roots and the caller
 to the compiler for contained-path resolution, deterministic semantic identity, rendering, and
 safe bundle writes.
 
+## Kotlin Analysis
+
+`extractor/kotlin` owns one child process per server, started for the first workspace with production
+Kotlin sources. The process runs the JAR built from `kotlin-worker/`, which is embedded in
+`archlens.jar` and keeps the Kotlin compiler off the server's classpath. Both sides share the records of
+`extractor/frontend` and the framing in `extractor/frontend/wire`. `KotlinComponents` turns the returned
+facts into model components and entrypoints. `KotlinLinker` relates them once the components of all
+languages are known and adds the calls Kotlin code makes. `KotlinCallees` finds the Kotlin declarations
+that Java code calls, for `CallGraphExtractor`. `JavaInheritance` tells it which inherited code a Java
+component runs and what the fields of its base classes hold. The worker describes how values move within each function;
+`KotlinFlows` connects that across functions, so that `CallEdge.valueFlow` and `FieldAccess.sources` tell
+`DataFlowTracer` exactly what continues. `KotlinExecutions` decides when functions run that are passed on,
+based on `KotlinLibraries` (JDK, Kotlin standard library and coroutines) and `ComposeLibrary`. `FrameworkComponents`
+applies the component rules of the Java extractors to Kotlin types, for calls on interfaces. `WorkspaceSymbols`
+resolves names of both languages to one identity. See
+[Standby Kotlin JVM](kotlin/ARCHITECTURE.md#standby-kotlin-jvm).
+
+## Index Publication
+
+`IndexWorkspaceTool` drives a run, which `extractor/IndexRun` lets a client watch and cancel. `ModelCache`
+publishes the result through `SnapshotStore`: the graph file is written and checked before a manifest names it.
+Each workspace retains its latest complete and its latest partial snapshot. If `io/InputState` finds the same
+inputs as for the complete one, `ModelCache.reuse` activates it instead of indexing. `RunCoverage` turns the frontends'
+results into the report stored with the graph, which `GraphQuery.report()` and `diagnostics(...)` return.
+`mcp/ToolCalls` connects the client's cancellation with the call it means. See
+[Index publication](kotlin/INDEXING_LIFECYCLE.md).
+
 ## Diagram Templates
 
 `renderer/` prepares presentation data for Mermaid (including its C4 dialect) and LikeC4.

@@ -54,11 +54,20 @@ public class GetComponentDependenciesTool {
             reachable.add(rootNodeId);
             graph.reachable(rootNodeId, "out", "DEPENDS_ON", depth, 1000).forEach(n -> reachable.add(n.id()));
 
-            List<GraphQuery.GraphEdge> edges = graph.findEdges("DEPENDS_ON", Map.of(), 10_000).stream()
+            List<GraphQuery.GraphEdge> edges = new ArrayList<>(graph.findEdges("DEPENDS_ON", Map.of(), 10_000).stream()
                     .filter(e -> reachable.contains(e.fromId())
                             && reachable.contains(e.toId())
                             && !e.fromId().equals(e.toId()))
-                    .toList();
+                    .toList());
+            if (ToolArgs.getBool(args, "includeExternal", true)) {
+                // A library type is one step away from its user, so users at the last step do not count.
+                Set<GraphNodeId> users = new LinkedHashSet<>(Set.of(rootNodeId));
+                if (depth > 1) {
+                    graph.reachable(rootNodeId, "out", "DEPENDS_ON", depth - 1, 1000)
+                            .forEach(n -> users.add(n.id()));
+                }
+                edges.addAll(graph.externalTypeEdges(users));
+            }
 
             if (edges.isEmpty()) {
                 return ToolResult.success(
@@ -93,7 +102,16 @@ public class GetComponentDependenciesTool {
                 .append("):\n\n");
         List<Map<String, Object>> structured = new ArrayList<>();
         for (GraphQuery.GraphEdge edge : edges) {
-            GraphQuery.GraphNode to = graph.component(ComponentId.of(edge.toId().value()));
+            GraphQuery.GraphNode to = graph.node(edge.toId());
+            if (to instanceof GraphQuery.ExternalTypeNode type) {
+                sb.append("  -> [EXTERNAL_TYPE] ")
+                        .append(type.qualifiedName())
+                        .append(" [")
+                        .append(edge.properties().get("origins"))
+                        .append("]\n");
+                structured.add(ToolArgs.edgeAsMap(edge));
+                continue;
+            }
             String toLabel = to instanceof GraphQuery.ComponentNode cn && cn.type() != null
                     ? "[" + cn.type().name() + "] " + cn.name()
                     : edge.toId().serialize();

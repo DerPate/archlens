@@ -4,8 +4,8 @@ import Navigation from "../components/Navigation.astro";
 import Footer from "../components/Footer.astro";
 
 const {
-  title = "ArchLens | MCP architecture analysis for Java systems",
-  description = "ArchLens is MCP architecture analysis for real Java systems, built on Spoon and backed by a queryable architecture graph.",
+  title = "ArchLens | MCP architecture analysis for Java and Kotlin systems",
+  description = "ArchLens is MCP architecture analysis for real Java and Kotlin systems, backed by a queryable architecture graph.",
 } = Astro.props;
 const ogImage = new URL("/og-image.png", Astro.site);
 ---
@@ -16,7 +16,7 @@ const ogImage = new URL("/og-image.png", Astro.site);
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
-    <meta name="keywords" content="ArchLens, MCP, Java architecture, Spoon, TinkerGraph, architecture analysis, code understanding" />
+    <meta name="keywords" content="ArchLens, MCP, Java architecture, Kotlin architecture, Spoon, TinkerGraph, architecture analysis, code understanding" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />

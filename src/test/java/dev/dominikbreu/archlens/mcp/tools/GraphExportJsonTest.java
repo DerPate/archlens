@@ -65,6 +65,7 @@ class GraphExportJsonTest {
                                 "example",
                                 AppId.of("app:example"),
                                 "spring",
+                                "java",
                                 List.of("controller"),
                                 new SourceInfo("CustomerController.java", 1, "annotation", 0.95),
                                 0,
@@ -130,14 +131,16 @@ class GraphExportJsonTest {
                                 "chain:1",
                                 2,
                                 "example.CustomerController#update:PUT:/customer/{id}",
-                                List.of("messaging")),
+                                List.of("messaging"),
+                                false),
                         new GraphQuery.DataFlowPathNode(
                                 GraphNodeId.of("customer#customer"),
                                 "customer#customer",
                                 EntrypointId.deserialize("example.CustomerController#update:PUT:/customer/{id}"),
                                 "customer",
                                 1,
-                                1),
+                                1,
+                                false),
                         new GraphQuery.DataFlowPathNode(
                                 GraphNodeId.of("address#event"),
                                 "address#event",
@@ -145,7 +148,8 @@ class GraphExportJsonTest {
                                         "example.AddressMessageListener#listenCustomer:spring-listener:KAFKA:address"),
                                 "event",
                                 0,
-                                0)),
+                                0,
+                                false)),
                 List.of(
                         edge(
                                 "container:app:example:api",

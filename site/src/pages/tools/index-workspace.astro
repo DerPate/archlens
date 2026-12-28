@@ -4,7 +4,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 
 <BaseLayout
   title="index_workspace — ArchLens"
-  description="Analyze Java project roots and build the ArchLens architecture graph through six extraction passes."
+  description="Analyze Java and Kotlin project roots and build the ArchLens architecture graph through six extraction passes."
 >
   <section class="tool-page">
     <div class="container">
@@ -14,11 +14,16 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
       </div>
 
       <p class="tool-page-intro">
-        The entry point for every ArchLens session. Point it at one or more Java project
+        The entry point for every ArchLens session. Point it at one or more Java or Kotlin/JVM project
         roots and it runs six extraction passes — components, injection dependencies, call
         graph, data-flow tracing, container inference, and external system inference —
         then stores the result as a TinkerGraph. Every other tool reads from that graph.
         Re-run it any time sources change.
+      </p>
+      <p class="tool-page-intro">
+        Kotlin sources are analyzed by a second JVM that is part of the jar and starts only when a
+        workspace has them. The first Kotlin index of a session takes 15 to 50 seconds.
+        Java-only workspaces never start it.
       </p>
 
       <h2 class="tool-section-label">Arguments</h2>
@@ -36,7 +41,19 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
             <td>paths</td>
             <td>array</td>
             <td><span class="required-badge">required</span></td>
-            <td>Absolute paths to Java project root directories. Each path must contain <code>.java</code> sources or a Maven/Gradle module. Indexing reads only inside these roots and their Git checkouts. Pass linked sources or modules elsewhere as additional paths.</td>
+            <td>Absolute paths to Java or Kotlin/JVM project root directories. Each path must contain <code>.java</code> or <code>.kt</code> sources or a Maven/Gradle module. Indexing reads only inside these roots and their Git checkouts. Pass linked sources or modules elsewhere as additional paths.</td>
+          </tr>
+          <tr>
+            <td>classpath</td>
+            <td>array</td>
+            <td>optional</td>
+            <td>Absolute paths of JARs or class directories used to resolve types in Kotlin sources. ArchLens never runs your build or downloads dependencies.</td>
+          </tr>
+          <tr>
+            <td>force</td>
+            <td>boolean</td>
+            <td>optional</td>
+            <td>Index even if nothing has changed. By default the last complete result is used again if all inputs are the same.</td>
           </tr>
         </tbody>
       </table>
@@ -61,7 +78,9 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
         runtime flows, plus deployments when found, and a <code>workspaceId</code>. Pass that
         id to other tools when several tasks share a server; calls run one at a time, in
         arrival order. <code>structuredContent</code> carries the id and the application,
-        component and entrypoint counts. The graph is cached in your user cache directory,
+        component and entrypoint counts, the <code>status</code> of the run and what it covers per
+        module and language. If some file has a problem the run is <code>partial</code>, and queries
+        keep using the last complete result unless you pass its <code>snapshotId</code>. The graph is cached in your user cache directory,
         separately for each working directory, so later calls don't re-index.
       </p>
 

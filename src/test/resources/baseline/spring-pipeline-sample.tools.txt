@@ -1,0 +1,564 @@
+=== index_workspace {paths=[$ROOT]} error=false
+Indexed 1 project(s).
+Found 1 application(s), 8 component(s), 4 entrypoint(s), 4 interface(s), 4 runtime flow(s).
+Workspace ID: HASH-spring-pipeline-sample
+Snapshot: SNAPSHOT (complete)
+
+App: spring-pipeline-sample [spring-boot, boot-jar]
+  Root: $ROOT
+  Components: 8
+--- structured
+{activePredatesRequest=false, activeSnapshotId=SNAPSHOT, activeStatus=complete, appCount=1, classpathEntries=0, componentCount=8, coverage=[{discoveredFiles=8, failedFiles=0, language=java, module=spring-pipeline-sample, parsedFiles=8}], durationMillis=N, entrypointCount=4, reused=false, snapshotId=SNAPSHOT, stageMillis=N, startedAt=TIME, status=complete, versions={archlens=VERSION, spoon=11.5.0}, workspaceId=HASH-spring-pipeline-sample}
+
+=== list_apps {} error=false
+Applications (1):
+
+- spring-pipeline-sample
+  id:          spring-pipeline-sample
+  technology:  spring-boot
+  packaging:   boot-jar
+  root:        $ROOT
+
+Total components:    8
+Total entrypoints:   4
+Total interfaces:    4
+Total runtime flows: 4
+--- structured
+{apps=[{id=spring-pipeline-sample, label=Application, name=spring-pipeline-sample, properties={packagingType=boot-jar, role=deployment_unit, rootPath=$ROOT, technology=spring-boot}}], componentCount=8, entrypointCount=4, interfaceCount=4, runtimeFlowCount=4}
+
+=== find_entrypoints {} error=false
+Found 4 entrypoint(s):
+
+- [SCHEDULER] dispatchReadyOrders
+  ID: com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled
+  Component: com.example.pipeline.scheduler.OrderDispatchScheduler
+  Source: $ROOT/src/main/java/com/example/pipeline/scheduler/OrderDispatchScheduler.java:17 [annotation, confidence=0.95]
+
+- [REST_ENDPOINT] create [POST] /api/orders/{id}
+  ID: com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}
+  Component: com.example.pipeline.api.OrderController
+  Source: $ROOT/src/main/java/com/example/pipeline/api/OrderController.java:20 [annotation, confidence=1.0]
+
+- [MESSAGING_CONSUMER] onCreated
+  ID: com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created
+  Component: com.example.pipeline.messaging.OrderCreatedListener
+  Source: $ROOT/src/main/java/com/example/pipeline/messaging/OrderCreatedListener.java:17 [annotation, confidence=1.0]
+
+- [MAIN_METHOD] main
+  ID: com.example.pipeline.PipelineApplication#main:startup
+  Component: com.example.pipeline.PipelineApplication
+  Source: $ROOT/src/main/java/com/example/pipeline/PipelineApplication.java:8 [annotation, confidence=0.95]
+--- structured
+{entrypoints=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/scheduler/OrderDispatchScheduler.java, sourceLine=17}, id=com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled, label=Entrypoint, name=dispatchReadyOrders, properties={ambiguous=false, callable=spring-pipeline-sample|com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders(), componentId=com.example.pipeline.scheduler.OrderDispatchScheduler, confidence=0.95, confidenceBand=known, derivedFrom=annotation, entrypointType=SCHEDULER, evidence=annotation, protocol=scheduler, sourceFile=$ROOT/src/main/java/com/example/pipeline/scheduler/OrderDispatchScheduler.java, sourceLine=17, triggerExpression=1000, triggerKind=FIXED_DELAY, type=SCHEDULER}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/api/OrderController.java, sourceLine=20}, id=com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}, label=Entrypoint, name=create, properties={ambiguous=false, callable=spring-pipeline-sample|com.example.pipeline.api.OrderController#create(java.lang.String), componentId=com.example.pipeline.api.OrderController, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=REST_ENDPOINT, evidence=annotation, httpMethod=POST, parameters=id, path=/api/orders/{id}, protocol=http, sourceFile=$ROOT/src/main/java/com/example/pipeline/api/OrderController.java, sourceLine=20, type=REST_ENDPOINT}}, {evidence={ambiguous=false, confidence=1.0, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/messaging/OrderCreatedListener.java, sourceLine=17}, id=com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created, label=Entrypoint, name=onCreated, properties={ambiguous=false, broker=KAFKA, callable=spring-pipeline-sample|com.example.pipeline.messaging.OrderCreatedListener#onCreated(com.example.pipeline.model.OrderEntity), channelName=orders.created, componentId=com.example.pipeline.messaging.OrderCreatedListener, confidence=1.0, confidenceBand=known, derivedFrom=annotation, entrypointType=MESSAGING_CONSUMER, evidence=annotation, parameters=order, protocol=messaging, sourceFile=$ROOT/src/main/java/com/example/pipeline/messaging/OrderCreatedListener.java, sourceLine=17, type=MESSAGING_CONSUMER}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/PipelineApplication.java, sourceLine=8}, id=com.example.pipeline.PipelineApplication#main:startup, label=Entrypoint, name=main, properties={ambiguous=false, callable=spring-pipeline-sample|com.example.pipeline.PipelineApplication#main(java.lang.String[]), componentId=com.example.pipeline.PipelineApplication, confidence=0.95, confidenceBand=known, derivedFrom=annotation, entrypointType=MAIN_METHOD, evidence=annotation, parameters=args, protocol=main, sourceFile=$ROOT/src/main/java/com/example/pipeline/PipelineApplication.java, sourceLine=8, type=MAIN_METHOD}}]}
+
+=== find_components {} error=false
+Found 8 component(s):
+
+- [SERVICE] PipelineApplication (spring-boot)
+  QN: com.example.pipeline.PipelineApplication
+  Stereotypes: spring-boot-application
+  Source: $ROOT/src/main/java/com/example/pipeline/PipelineApplication.java:7 [annotation, confidence=0.95]
+
+- [SERVICE] OrderService (spring)
+  QN: com.example.pipeline.service.OrderService
+  Stereotypes: service
+  Source: $ROOT/src/main/java/com/example/pipeline/service/OrderService.java:13 [annotation, confidence=0.95]
+
+- [REPOSITORY] OrderRepository (spring)
+  QN: com.example.pipeline.repository.OrderRepository
+  Stereotypes: repository
+  Source: $ROOT/src/main/java/com/example/pipeline/repository/OrderRepository.java:9 [annotation, confidence=0.95]
+
+- [MESSAGE_DRIVEN_BEAN] OrderCreatedListener (spring)
+  QN: com.example.pipeline.messaging.OrderCreatedListener
+  Stereotypes: messaging-listener
+  Source: $ROOT/src/main/java/com/example/pipeline/messaging/OrderCreatedListener.java:9 [annotation, confidence=0.95]
+
+- [ENTITY] OrderEntity (jpa)
+  QN: com.example.pipeline.model.OrderEntity
+  Stereotypes: entity
+  Source: $ROOT/src/main/java/com/example/pipeline/model/OrderEntity.java:7 [annotation, confidence=0.95]
+
+- [SERVICE] OrderEventPublisher (spring)
+  QN: com.example.pipeline.messaging.OrderEventPublisher
+  Stereotypes: component
+  Source: $ROOT/src/main/java/com/example/pipeline/messaging/OrderEventPublisher.java:8 [annotation, confidence=0.95]
+
+- [REST_RESOURCE] OrderController (spring)
+  QN: com.example.pipeline.api.OrderController
+  Stereotypes: controller
+  Source: $ROOT/src/main/java/com/example/pipeline/api/OrderController.java:12 [annotation, confidence=0.95]
+
+- [SCHEDULER] OrderDispatchScheduler (spring)
+  QN: com.example.pipeline.scheduler.OrderDispatchScheduler
+  Stereotypes: scheduled
+  Source: $ROOT/src/main/java/com/example/pipeline/scheduler/OrderDispatchScheduler.java:9 [annotation, confidence=0.95]
+--- structured
+{components=[{evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/PipelineApplication.java, sourceLine=7}, id=com.example.pipeline.PipelineApplication, label=Component, name=PipelineApplication, properties={agentCategory=supporting-infrastructure, ambiguous=false, architecturalWeight=6, businessRelevant=true, classificationEvidence=type:SERVICE,package:pipeline,name:PipelineApplication,stereotype:spring-boot-application, componentType=SERVICE, confidence=0.95, confidenceBand=known, degree=0, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=0, infrastructureRole=business-service, language=java, module=spring-pipeline-sample, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.pipeline, primaryRole=support, qualifiedName=com.example.pipeline.PipelineApplication, simpleName=PipelineApplication, sourceFile=$ROOT/src/main/java/com/example/pipeline/PipelineApplication.java, sourceLine=7, stereotypes=spring-boot-application, supportRole=application-bootstrap, technology=spring-boot, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/service/OrderService.java, sourceLine=13}, id=com.example.pipeline.service.OrderService, label=Component, name=OrderService, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=8, businessRelevant=true, classificationEvidence=type:SERVICE,package:service,name:OrderService,stereotype:service, componentType=SERVICE, confidence=0.95, confidenceBand=known, degree=6, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=3, fanOut=3, infrastructureRole=business-service, language=java, module=spring-pipeline-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.pipeline.service, primaryRole=business-service, qualifiedName=com.example.pipeline.service.OrderService, simpleName=OrderService, sourceFile=$ROOT/src/main/java/com/example/pipeline/service/OrderService.java, sourceLine=13, stereotypes=service, technology=spring, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/repository/OrderRepository.java, sourceLine=9}, id=com.example.pipeline.repository.OrderRepository, label=Component, name=OrderRepository, properties={agentCategory=data, ambiguous=false, architecturalWeight=4, businessRelevant=true, classificationEvidence=type:REPOSITORY,package:repository,name:OrderRepository,stereotype:repository, componentType=REPOSITORY, confidence=0.95, confidenceBand=known, degree=2, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=1, fanOut=1, infrastructureRole=repository, language=java, module=spring-pipeline-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.pipeline.repository, primaryRole=data-access, qualifiedName=com.example.pipeline.repository.OrderRepository, simpleName=OrderRepository, sourceFile=$ROOT/src/main/java/com/example/pipeline/repository/OrderRepository.java, sourceLine=9, stereotypes=repository, technology=spring, type=REPOSITORY, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/messaging/OrderCreatedListener.java, sourceLine=9}, id=com.example.pipeline.messaging.OrderCreatedListener, label=Component, name=OrderCreatedListener, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=9, businessRelevant=true, classificationEvidence=type:MESSAGE_DRIVEN_BEAN,package:messaging,name:OrderCreatedListener,stereotype:messaging-listener, componentType=MESSAGE_DRIVEN_BEAN, confidence=0.95, confidenceBand=known, degree=3, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=3, infrastructureRole=message-consumer, language=java, module=spring-pipeline-sample, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.pipeline.messaging, primaryRole=entrypoint, qualifiedName=com.example.pipeline.messaging.OrderCreatedListener, simpleName=OrderCreatedListener, sourceFile=$ROOT/src/main/java/com/example/pipeline/messaging/OrderCreatedListener.java, sourceLine=9, stereotypes=messaging-listener, technology=spring, type=MESSAGE_DRIVEN_BEAN, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/model/OrderEntity.java, sourceLine=7}, id=com.example.pipeline.model.OrderEntity, label=Component, name=OrderEntity, properties={agentCategory=data, ambiguous=false, architecturalWeight=5, businessRelevant=true, classificationEvidence=type:ENTITY,package:model,name:OrderEntity,stereotype:entity, componentType=ENTITY, confidence=0.95, confidenceBand=known, degree=5, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=5, fanOut=0, infrastructureRole=domain-entity, language=java, module=spring-pipeline-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.pipeline.model, primaryRole=domain-model, qualifiedName=com.example.pipeline.model.OrderEntity, simpleName=OrderEntity, sourceFile=$ROOT/src/main/java/com/example/pipeline/model/OrderEntity.java, sourceLine=7, stereotypes=entity, technology=jpa, type=ENTITY, workflowBridgeScore=0, workflowRelevant=false}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/messaging/OrderEventPublisher.java, sourceLine=8}, id=com.example.pipeline.messaging.OrderEventPublisher, label=Component, name=OrderEventPublisher, properties={agentCategory=core-workflow, ambiguous=false, architecturalWeight=5, businessRelevant=true, classificationEvidence=type:SERVICE,package:messaging,name:OrderEventPublisher,stereotype:component, componentType=SERVICE, confidence=0.95, confidenceBand=known, degree=3, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=1, fanOut=2, infrastructureRole=business-service, language=java, module=spring-pipeline-sample, noiseScore=0, ownedEntrypointCount=0, packageName=com.example.pipeline.messaging, primaryRole=business-service, qualifiedName=com.example.pipeline.messaging.OrderEventPublisher, simpleName=OrderEventPublisher, sourceFile=$ROOT/src/main/java/com/example/pipeline/messaging/OrderEventPublisher.java, sourceLine=8, stereotypes=component, technology=spring, type=SERVICE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/api/OrderController.java, sourceLine=12}, id=com.example.pipeline.api.OrderController, label=Component, name=OrderController, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=8, businessRelevant=true, classificationEvidence=type:REST_RESOURCE,package:api,name:OrderController,stereotype:controller, componentType=REST_RESOURCE, confidence=0.95, confidenceBand=known, degree=2, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=2, infrastructureRole=entrypoint, language=java, module=spring-pipeline-sample, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.pipeline.api, primaryRole=entrypoint, qualifiedName=com.example.pipeline.api.OrderController, simpleName=OrderController, sourceFile=$ROOT/src/main/java/com/example/pipeline/api/OrderController.java, sourceLine=12, stereotypes=controller, technology=spring, type=REST_RESOURCE, workflowBridgeScore=0, workflowRelevant=true}}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=annotation, evidence=annotation, sourceFile=$ROOT/src/main/java/com/example/pipeline/scheduler/OrderDispatchScheduler.java, sourceLine=9}, id=com.example.pipeline.scheduler.OrderDispatchScheduler, label=Component, name=OrderDispatchScheduler, properties={agentCategory=boundary, ambiguous=false, architecturalWeight=13, businessRelevant=true, classificationEvidence=type:SCHEDULER,package:scheduler,name:OrderDispatchScheduler,stereotype:scheduled, componentType=SCHEDULER, confidence=0.95, confidenceBand=known, degree=1, derivedFrom=annotation, entrypointReachable=true, evidence=annotation, fanIn=0, fanOut=1, infrastructureRole=scheduler, language=java, module=spring-pipeline-sample, noiseScore=0, ownedEntrypointCount=1, packageName=com.example.pipeline.scheduler, primaryRole=entrypoint, qualifiedName=com.example.pipeline.scheduler.OrderDispatchScheduler, simpleName=OrderDispatchScheduler, sourceFile=$ROOT/src/main/java/com/example/pipeline/scheduler/OrderDispatchScheduler.java, sourceLine=9, stereotypes=scheduled, technology=spring, type=SCHEDULER, workflowBridgeScore=2, workflowRelevant=true}}]}
+
+=== detect_use_cases {} error=false
+Detected 4 use case(s):
+
+## Scheduled: Dispatch Ready Orders
+  id:           com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled
+  type:         SCHEDULER
+  components:   OrderDispatchScheduler, OrderService, OrderRepository, OrderEntity
+  call chain:
+    - OrderDispatchScheduler.dispatchReadyOrders → OrderService.readyOrders
+    - OrderService.readyOrders → OrderRepository.findByStatus
+    - OrderDispatchScheduler.dispatchReadyOrders → OrderEntity.getId
+
+## POST Create
+  id:           com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}
+  type:         REST_ENDPOINT
+  channel/path: /api/orders/{id}
+  components:   OrderController, OrderService, OrderRepository, OrderEventPublisher
+  call chain:
+    - OrderController.create → OrderService.create
+    - OrderService.create → OrderRepository.save
+    - OrderService.create → OrderEventPublisher.publishCreated
+
+## Process Orders.created
+  id:           com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created
+  type:         MESSAGING_CONSUMER
+  channel/path: orders.created
+  components:   OrderCreatedListener, OrderService, OrderEntity, OrderRepository, OrderEventPublisher
+  call chain:
+    - OrderCreatedListener.onCreated → OrderService.markReady
+    - OrderService.markReady → OrderEntity.setStatus
+    - OrderService.markReady → OrderRepository.save
+    - OrderService.markReady → OrderEventPublisher.publishReady
+
+## Main
+  id:           com.example.pipeline.PipelineApplication#main:startup
+  type:         MAIN_METHOD
+  components:   PipelineApplication
+--- structured
+{useCases=[{channelOrPath=null, components=OrderDispatchScheduler, OrderService, OrderRepository, OrderEntity, id=com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled, methodChain=[OrderDispatchScheduler.dispatchReadyOrders → OrderService.readyOrders, OrderService.readyOrders → OrderRepository.findByStatus, OrderDispatchScheduler.dispatchReadyOrders → OrderEntity.getId], name=Scheduled: Dispatch Ready Orders, type=SCHEDULER}, {channelOrPath=/api/orders/{id}, components=OrderController, OrderService, OrderRepository, OrderEventPublisher, id=com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}, methodChain=[OrderController.create → OrderService.create, OrderService.create → OrderRepository.save, OrderService.create → OrderEventPublisher.publishCreated], name=POST Create, type=REST_ENDPOINT}, {channelOrPath=orders.created, components=OrderCreatedListener, OrderService, OrderEntity, OrderRepository, OrderEventPublisher, id=com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created, methodChain=[OrderCreatedListener.onCreated → OrderService.markReady, OrderService.markReady → OrderEntity.setStatus, OrderService.markReady → OrderRepository.save, OrderService.markReady → OrderEventPublisher.publishReady], name=Process Orders.created, type=MESSAGING_CONSUMER}, {channelOrPath=null, components=PipelineApplication, id=com.example.pipeline.PipelineApplication#main:startup, methodChain=[], name=Main, type=MAIN_METHOD}]}
+
+=== render_pipeline {maxChains=50} error=false
+%% chain 1: root=com.example.pipeline.api.OrderController#create:POST:/api/orders/{id} segments=3
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+flowchart TD
+    S0_0(["OrderController.create"])
+    S0_N1("OrderService.create")
+    S0_N3("OrderEventPublisher.publishCreated")
+    T0_1[("OrderRepository.save")]
+    B1(["orders.created"])
+    S1_0(["OrderCreatedListener.onCreated"])
+    S1_N1("OrderService.markReady")
+    S1_N2[("OrderEntity.setStatus")]
+    S1_N4("OrderEventPublisher.publishReady")
+    T1_1(["OrderEventPublisher.send"])
+    B2[("com.example.pipeline.model.OrderEntity")]
+    S2_0(["OrderDispatchScheduler.dispatchReadyOrders"])
+    S2_N1("OrderService.readyOrders")
+    S2_N3[("OrderEntity.getId")]
+    T2_1[("OrderRepository.findByStatus")]
+
+    S0_0 --> S0_N1
+    S0_N1 --> S0_N3
+    S0_N1 -->|save| T0_1
+    S0_N3 -->|send| B1
+    B1 -->|onCreated| S1_0
+    S1_0 --> S1_N1
+    S1_N1 --> S1_N2
+    S1_N1 --> S1_N4
+    S1_N4 -->|send| T1_1
+    S1_N4 -->|save| B2
+    B2 -->|dispatchReadyOrders| S2_0
+    S2_0 --> S2_N1
+    S2_0 --> S2_N3
+    S2_N1 -->|findByStatus| T2_1
+
+    classDef entrypoint fill:#bbdefb,stroke:#1e6bb8,color:#0d2a47
+    classDef service fill:#b2dfdb,stroke:#00796b,color:#00352f
+    classDef entity fill:#dcedc8,stroke:#558b2f,color:#243c10
+    classDef store fill:#a5d6a7,stroke:#1b5e20,color:#0b3d12
+    classDef messaging fill:#ffe0b2,stroke:#e65100,color:#4a2300
+    classDef scheduler fill:#ffecb3,stroke:#ff8f00,color:#4d2c00
+    class S0_0 entrypoint
+    class S0_N1 service
+    class S0_N3 service
+    class T0_1 store
+    class B1 messaging
+    class S1_0 messaging
+    class S1_N1 service
+    class S1_N2 entity
+    class S1_N4 service
+    class T1_1 messaging
+    class B2 store
+    class S2_0 scheduler
+    class S2_N1 service
+    class S2_N3 entity
+    class T2_1 store
+--- structured
+{diagramType=mermaid}
+
+=== trace_data_flow {} error=false
+3 data-flow path(s):
+
+## dispatchReadyOrders → param: *
+  id: com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled#*
+  flow graph:
+    N0 OrderDispatchScheduler.dispatchReadyOrders [root]
+    N1 OrderService.readyOrders [method]
+    N2 OrderRepository.findByStatus [sink]
+    N3 OrderEntity.getId [method]
+  edges:
+    N0 -> N1 [unconditional]
+    N0 -> N3 [unconditional]
+    N1 -> N2 [unconditional]
+  sinks:
+    - [persistence] OrderRepository.findByStatus  evidence=known  (OrderService.java:37)
+
+## POST /api/orders/{id} → param: id
+  id: com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}#id
+  flow graph:
+    N0 OrderController.create [root]
+    N1 OrderService.create [method]
+    N2 OrderRepository.save [sink]
+    N3 OrderEventPublisher.publishCreated [method]
+    N4 OrderEventPublisher.send [sink]
+  edges:
+    N0 -> N1 [unconditional]
+    N1 -> N2 [unconditional]
+    N1 -> N3 [unconditional]
+    N3 -> N4 [unconditional]
+  sinks:
+    - [persistence] OrderRepository.save  evidence=known  (OrderService.java:24)
+    - [messaging] OrderEventPublisher.send  evidence=known  (OrderEventPublisher.java:16)
+
+## onCreated → param: order
+  id: com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created#order
+  flow graph:
+    N0 OrderCreatedListener.onCreated [root]
+    N1 OrderService.markReady [method]
+    N2 OrderEntity.setStatus [method]
+    N3 OrderRepository.save [sink]
+    N4 OrderEventPublisher.publishReady [method]
+    N5 OrderEventPublisher.send [sink]
+  edges:
+    N0 -> N1 [unconditional]
+    N1 -> N2 [unconditional]
+    N1 -> N3 [unconditional]
+    N1 -> N4 [unconditional]
+    N4 -> N5 [unconditional]
+  sinks:
+    - [persistence] OrderRepository.save  evidence=known  (OrderService.java:32)
+    - [messaging] OrderEventPublisher.send  evidence=known  (OrderEventPublisher.java:20)
+--- structured
+{paths=[{entrypoint=dispatchReadyOrders, entrypointId=com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled, id=com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled#*, sinks=[{entityType=com.example.pipeline.model.OrderEntity, evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=invocation, evidence=invocation, sourceFile=$ROOT/src/main/java/com/example/pipeline/service/OrderService.java, sourceLine=37}, kind=persistence, method=findByStatus, name=OrderRepository, repositoryOperation=findByStatus}], trackedParam=*}, {entrypoint=POST /api/orders/{id}, entrypointId=com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}, id=com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}#id, sinks=[{entityType=com.example.pipeline.model.OrderEntity, evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=invocation, evidence=invocation, sourceFile=$ROOT/src/main/java/com/example/pipeline/service/OrderService.java, sourceLine=24}, kind=persistence, method=save, name=OrderRepository, repositoryOperation=save}, {broker=KAFKA, channel=orders.created, evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=spring-kafka-template-send, evidence=spring-kafka-template-send, sourceFile=$ROOT/src/main/java/com/example/pipeline/messaging/OrderEventPublisher.java, sourceLine=16}, kind=messaging, method=send, name=OrderEventPublisher, topic=orders.created}], trackedParam=id}, {entrypoint=onCreated, entrypointId=com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created, id=com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created#order, sinks=[{entityType=com.example.pipeline.model.OrderEntity, evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=invocation, evidence=invocation, sourceFile=$ROOT/src/main/java/com/example/pipeline/service/OrderService.java, sourceLine=32}, kind=persistence, method=save, name=OrderRepository, repositoryOperation=save}, {broker=KAFKA, channel=orders.ready, evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=spring-kafka-template-send, evidence=spring-kafka-template-send, sourceFile=$ROOT/src/main/java/com/example/pipeline/messaging/OrderEventPublisher.java, sourceLine=20}, kind=messaging, method=send, name=OrderEventPublisher, topic=orders.ready}], trackedParam=order}]}
+
+
+- AT_COMPONENT: 5
+- Application: 1
+- CALLS: 11
+- CONTAINS: 8
+- Component: 8
+- ConfigProperty: 4
+- Container: 6
+- DECLARES_PERSISTENCE_UNIT: 1
+- DEPENDS_ON: 12
+- DataFlowNode: 15
+- DataFlowPath: 3
+- DataFlowSink: 5
+- DataFlowStep: 10
+- EXPOSES: 4
+- Entrypoint: 4
+- ExternalSystem: 1
+- FLOW_CALLS: 10
+- FLOW_EDGE: 12
+- HAS_DATA_STEP: 10
+- HAS_FLOW_NODE: 15
+- HAS_SEGMENT: 3
+- HAS_STEP: 14
+- HAS_TRANSACTION_BOUNDARY: 7
+- Interface: 4
+- LINKS_TO: 1
+- MANAGES_ENTITY: 1
+- ORIGINATES: 3
+- OWNS: 8
+- PersistenceUnit: 1
+- PipelineChain: 1
+- REACHES: 5
+- REACHES_NODE: 5
+- READS_STATE: 4
+- RuntimeFlow: 4
+- RuntimeFlowStep: 14
+- STARTED_BY: 4
+- STARTS_AT: 4
+- TransactionBoundary: 7
+- USES_TRANSACTION_POLICY: 1
+- VISITS: 14
+- WORKFLOW_LINK: 3
+--- structured
+=== query_architecture_graph {action=summary} error=false
+Architecture graph
+Edge labels:
+Edges: 165
+Node labels:
+Nodes: 88
+{action=summary, edgeCount=165, edges={AT_COMPONENT=5, CALLS=11, CONTAINS=8, DECLARES_PERSISTENCE_UNIT=1, DEPENDS_ON=12, EXPOSES=4, FLOW_CALLS=10, FLOW_EDGE=12, HAS_DATA_STEP=10, HAS_FLOW_NODE=15, HAS_SEGMENT=3, HAS_STEP=14, HAS_TRANSACTION_BOUNDARY=7, LINKS_TO=1, MANAGES_ENTITY=1, ORIGINATES=3, OWNS=8, REACHES=5, REACHES_NODE=5, READS_STATE=4, STARTED_BY=4, STARTS_AT=4, USES_TRANSACTION_POLICY=1, VISITS=14, WORKFLOW_LINK=3}, labels={Application=1, Component=8, ConfigProperty=4, Container=6, DataFlowNode=15, DataFlowPath=3, DataFlowSink=5, DataFlowStep=10, Entrypoint=4, ExternalSystem=1, Interface=4, PersistenceUnit=1, PipelineChain=1, RuntimeFlow=4, RuntimeFlowStep=14, TransactionBoundary=7}, nodeCount=88}
+
+=== get_component_dependencies {componentId=com.example.pipeline.PipelineApplication, depth=2} error=false
+No dependencies found for component: PipelineApplication (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.pipeline.api.OrderController, depth=2} error=false
+Dependencies for [REST_RESOURCE] OrderController (depth=2, condensed=true):
+
+  -> [SERVICE] OrderService [field-reference, type-relation, evidence-score=0.65]
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+  -> [REPOSITORY] OrderRepository [field-reference, type-relation, evidence-score=0.65]
+  -> [SERVICE] OrderEventPublisher [field-reference, type-relation, evidence-score=0.65]
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.pipeline.api.OrderController, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.api.OrderController->com.example.pipeline.service.OrderService, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, origins=property-type, toModule=AppId[value=spring-pipeline-sample], weight=0.65}, toId=com.example.pipeline.service.OrderService}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.api.OrderController, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.api.OrderController->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=return-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.messaging.OrderEventPublisher, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.messaging.OrderEventPublisher->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=parameter-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.repository.OrderRepository, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.repository.OrderRepository->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=return-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}, {evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.pipeline.service.OrderService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.service.OrderService->com.example.pipeline.repository.OrderRepository, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, origins=property-type, toModule=AppId[value=spring-pipeline-sample], weight=0.65}, toId=com.example.pipeline.repository.OrderRepository}, {evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.pipeline.service.OrderService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.service.OrderService->com.example.pipeline.messaging.OrderEventPublisher, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, origins=property-type, toModule=AppId[value=spring-pipeline-sample], weight=0.65}, toId=com.example.pipeline.messaging.OrderEventPublisher}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.service.OrderService, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.service.OrderService->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=parameter-type,return-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}]}
+
+=== get_component_dependencies {componentId=com.example.pipeline.messaging.OrderCreatedListener, depth=2} error=false
+Dependencies for [MESSAGE_DRIVEN_BEAN] OrderCreatedListener (depth=2, condensed=true):
+
+  -> [SERVICE] OrderService [field-reference, type-relation, evidence-score=0.65]
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+  -> [REPOSITORY] OrderRepository [field-reference, type-relation, evidence-score=0.65]
+  -> [SERVICE] OrderEventPublisher [field-reference, type-relation, evidence-score=0.65]
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+  -> ext:messaging:kafka [messaging, external-system-inferrer, evidence-score=0.95]
+  -> ext:messaging:kafka [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.pipeline.messaging.OrderCreatedListener, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.messaging.OrderCreatedListener->com.example.pipeline.service.OrderService, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, origins=property-type, toModule=AppId[value=spring-pipeline-sample], weight=0.65}, toId=com.example.pipeline.service.OrderService}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.messaging.OrderCreatedListener, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.messaging.OrderCreatedListener->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=parameter-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.messaging.OrderEventPublisher, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.messaging.OrderEventPublisher->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=parameter-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.repository.OrderRepository, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.repository.OrderRepository->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=return-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}, {evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.pipeline.service.OrderService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.service.OrderService->com.example.pipeline.repository.OrderRepository, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, origins=property-type, toModule=AppId[value=spring-pipeline-sample], weight=0.65}, toId=com.example.pipeline.repository.OrderRepository}, {evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.pipeline.service.OrderService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.service.OrderService->com.example.pipeline.messaging.OrderEventPublisher, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, origins=property-type, toModule=AppId[value=spring-pipeline-sample], weight=0.65}, toId=com.example.pipeline.messaging.OrderEventPublisher}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.service.OrderService, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.service.OrderService->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=parameter-type,return-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.pipeline.messaging.OrderCreatedListener, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.messaging.OrderCreatedListener->ext:messaging:kafka:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:kafka}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.pipeline.messaging.OrderEventPublisher, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.messaging.OrderEventPublisher->ext:messaging:kafka:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:kafka}]}
+
+=== get_component_dependencies {componentId=com.example.pipeline.messaging.OrderEventPublisher, depth=2} error=false
+Dependencies for [SERVICE] OrderEventPublisher (depth=2, condensed=true):
+
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+  -> ext:messaging:kafka [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.messaging.OrderEventPublisher, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.messaging.OrderEventPublisher->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=parameter-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.pipeline.messaging.OrderEventPublisher, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.messaging.OrderEventPublisher->ext:messaging:kafka:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:kafka}]}
+
+=== get_component_dependencies {componentId=com.example.pipeline.model.OrderEntity, depth=2} error=false
+No dependencies found for component: OrderEntity (depth=2, condensed=true)
+--- structured
+{dependencies=[]}
+
+=== get_component_dependencies {componentId=com.example.pipeline.repository.OrderRepository, depth=2} error=false
+Dependencies for [REPOSITORY] OrderRepository (depth=2, condensed=true):
+
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+--- structured
+{dependencies=[{evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.repository.OrderRepository, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.repository.OrderRepository->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=return-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}]}
+
+=== get_component_dependencies {componentId=com.example.pipeline.scheduler.OrderDispatchScheduler, depth=2} error=false
+Dependencies for [SCHEDULER] OrderDispatchScheduler (depth=2, condensed=true):
+
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+  -> [SERVICE] OrderService [field-reference, type-relation, evidence-score=0.65]
+  -> [REPOSITORY] OrderRepository [field-reference, type-relation, evidence-score=0.65]
+  -> [SERVICE] OrderEventPublisher [field-reference, type-relation, evidence-score=0.65]
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+--- structured
+{dependencies=[{evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.messaging.OrderEventPublisher, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.messaging.OrderEventPublisher->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=parameter-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.repository.OrderRepository, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.repository.OrderRepository->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=return-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}, {evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.pipeline.scheduler.OrderDispatchScheduler, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.scheduler.OrderDispatchScheduler->com.example.pipeline.service.OrderService, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, origins=property-type, toModule=AppId[value=spring-pipeline-sample], weight=0.65}, toId=com.example.pipeline.service.OrderService}, {evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.pipeline.service.OrderService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.service.OrderService->com.example.pipeline.repository.OrderRepository, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, origins=property-type, toModule=AppId[value=spring-pipeline-sample], weight=0.65}, toId=com.example.pipeline.repository.OrderRepository}, {evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.pipeline.service.OrderService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.service.OrderService->com.example.pipeline.messaging.OrderEventPublisher, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, origins=property-type, toModule=AppId[value=spring-pipeline-sample], weight=0.65}, toId=com.example.pipeline.messaging.OrderEventPublisher}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.service.OrderService, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.service.OrderService->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=parameter-type,return-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}]}
+
+=== get_component_dependencies {componentId=com.example.pipeline.service.OrderService, depth=2} error=false
+Dependencies for [SERVICE] OrderService (depth=2, condensed=true):
+
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+  -> [REPOSITORY] OrderRepository [field-reference, type-relation, evidence-score=0.65]
+  -> [SERVICE] OrderEventPublisher [field-reference, type-relation, evidence-score=0.65]
+  -> [ENTITY] OrderEntity [type-usage, method-signature, evidence-score=0.5]
+  -> ext:messaging:kafka [messaging, external-system-inferrer, evidence-score=0.95]
+--- structured
+{dependencies=[{evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.messaging.OrderEventPublisher, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.messaging.OrderEventPublisher->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=parameter-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.repository.OrderRepository, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.repository.OrderRepository->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=return-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}, {evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.pipeline.service.OrderService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.service.OrderService->com.example.pipeline.repository.OrderRepository, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, origins=property-type, toModule=AppId[value=spring-pipeline-sample], weight=0.65}, toId=com.example.pipeline.repository.OrderRepository}, {evidence={ambiguous=false, confidence=0.65, confidenceBand=inferred, derivedFrom=type-relation, evidence=type-relation}, fromId=com.example.pipeline.service.OrderService, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.65, confidenceBand=inferred, dependencyKind=field-reference, derivedFrom=type-relation, evidence=type-relation, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.service.OrderService->com.example.pipeline.messaging.OrderEventPublisher, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=field-reference, origins=property-type, toModule=AppId[value=spring-pipeline-sample], weight=0.65}, toId=com.example.pipeline.messaging.OrderEventPublisher}, {evidence={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, derivedFrom=method-signature, evidence=method-signature}, fromId=com.example.pipeline.service.OrderService, label=DEPENDS_ON, properties={ambiguous=true, confidence=0.5, confidenceBand=ambiguous, dependencyKind=type-usage, derivedFrom=method-signature, evidence=method-signature, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.service.OrderService->com.example.pipeline.model.OrderEntity, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=type-usage, origins=parameter-type,return-type, toModule=AppId[value=spring-pipeline-sample], weight=0.5}, toId=com.example.pipeline.model.OrderEntity}, {evidence={ambiguous=false, confidence=0.95, confidenceBand=known, derivedFrom=external-system-inferrer, evidence=external-system-inferrer}, fromId=com.example.pipeline.messaging.OrderEventPublisher, label=DEPENDS_ON, properties={ambiguous=false, confidence=0.95, confidenceBand=known, dependencyKind=messaging, derivedFrom=external-system-inferrer, evidence=external-system-inferrer, fromModule=AppId[value=spring-pipeline-sample], id=com.example.pipeline.messaging.OrderEventPublisher->ext:messaging:kafka:messaging, isCondensable=false, isCrossModule=false, isRuntimeRelevant=false, kind=messaging, weight=0.95}, toId=ext:messaging:kafka}]}
+
+=== call_flow {entrypointId=com.example.pipeline.PipelineApplication#main:startup} error=false
+Runtime flow for: [MAIN_METHOD] main
+
+Flow (1 steps):
+  1. [SERVICE] PipelineApplication (id=com.example.pipeline.PipelineApplication)
+     tx=unknown, transition=none, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant PipelineApplication as PipelineApplication«service»
+    Client->>+PipelineApplication: main
+    deactivate PipelineApplication
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant PipelineApplication as PipelineApplication«service»
+    Client->>+PipelineApplication: main
+    deactivate PipelineApplication
+, steps=[{componentId=com.example.pipeline.PipelineApplication, componentType=service, method=main, name=PipelineApplication, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}]}
+
+=== call_flow {entrypointId=com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}} error=false
+Runtime flow for: [REST_ENDPOINT] create [POST] /api/orders/{id}
+
+Flow (4 steps):
+  1. [REST_RESOURCE] OrderController (id=com.example.pipeline.api.OrderController)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] OrderService (id=com.example.pipeline.service.OrderService)
+     tx=REQUIRED, transition=begin, scope=flow:com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}:tx:1, limitations=proxy-semantics-runtime-dependent
+  3. [REPOSITORY] OrderRepository (id=com.example.pipeline.repository.OrderRepository)
+     tx=unknown, transition=join, scope=flow:com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}:tx:1, limitations=no-effective-policy
+  4. [SERVICE] OrderEventPublisher (id=com.example.pipeline.messaging.OrderEventPublisher)
+     tx=unknown, transition=join, scope=flow:com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}:tx:1, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    participant OrderEventPublisher as OrderEventPublisher«service»
+    Client->>+OrderController: POST /api/orders/{id}
+    OrderController->>+OrderService: create
+    OrderService->>+OrderRepository: save
+    OrderService->>+OrderEventPublisher: publishCreated
+    deactivate OrderEventPublisher
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderController as OrderController«rest_resource»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    participant OrderEventPublisher as OrderEventPublisher«service»
+    Client->>+OrderController: POST /api/orders/{id}
+    OrderController->>+OrderService: create
+    OrderService->>+OrderRepository: save
+    OrderService->>+OrderEventPublisher: publishCreated
+    deactivate OrderEventPublisher
+    deactivate OrderRepository
+    deactivate OrderService
+    deactivate OrderController
+, steps=[{componentId=com.example.pipeline.api.OrderController, componentType=rest_resource, method=create, name=OrderController, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.pipeline.service.OrderService, componentType=service, method=create, name=OrderService, order=1, transactionConfidence=1.0, transactionLimitations=proxy-semantics-runtime-dependent, transactionPolicy=REQUIRED, transactionScopeId=flow:com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}:tx:1, transactionTransition=begin}, {componentId=com.example.pipeline.repository.OrderRepository, componentType=repository, method=save, name=OrderRepository, order=2, transactionConfidence=0.6, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=flow:com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}:tx:1, transactionTransition=join}, {componentId=com.example.pipeline.messaging.OrderEventPublisher, componentType=service, method=publishCreated, name=OrderEventPublisher, order=3, transactionConfidence=0.6, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=flow:com.example.pipeline.api.OrderController#create:POST:/api/orders/{id}:tx:1, transactionTransition=join}]}
+
+=== call_flow {entrypointId=com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created} error=false
+Runtime flow for: [MESSAGING_CONSUMER] onCreated
+
+Flow (5 steps):
+  1. [MESSAGE_DRIVEN_BEAN] OrderCreatedListener (id=com.example.pipeline.messaging.OrderCreatedListener)
+     tx=REQUIRED, transition=begin, scope=flow:com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created:tx:1
+  2. [SERVICE] OrderService (id=com.example.pipeline.service.OrderService)
+     tx=REQUIRES_NEW, transition=suspend-and-begin, scope=flow:com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created:tx:2, limitations=proxy-semantics-runtime-dependent,spring-self-invocation-may-bypass-proxy
+  3. [ENTITY] OrderEntity (id=com.example.pipeline.model.OrderEntity)
+     tx=unknown, transition=join, scope=flow:com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created:tx:2, limitations=no-effective-policy
+  4. [REPOSITORY] OrderRepository (id=com.example.pipeline.repository.OrderRepository)
+     tx=unknown, transition=join, scope=flow:com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created:tx:2, limitations=no-effective-policy
+  5. [SERVICE] OrderEventPublisher (id=com.example.pipeline.messaging.OrderEventPublisher)
+     tx=unknown, transition=join, scope=flow:com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created:tx:2, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderCreatedListener as OrderCreatedListener«message_driven_bean»
+    participant OrderService as OrderService«service»
+    participant OrderEntity as OrderEntity«entity»
+    participant OrderRepository as OrderRepository«repository»
+    participant OrderEventPublisher as OrderEventPublisher«service»
+    Client->>+OrderCreatedListener: orders.created
+    OrderCreatedListener->>+OrderService: markReady
+    OrderService->>+OrderEntity: setStatus
+    OrderService->>+OrderRepository: save
+    OrderService->>+OrderEventPublisher: publishReady
+    deactivate OrderEventPublisher
+    deactivate OrderRepository
+    deactivate OrderEntity
+    deactivate OrderService
+    deactivate OrderCreatedListener
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderCreatedListener as OrderCreatedListener«message_driven_bean»
+    participant OrderService as OrderService«service»
+    participant OrderEntity as OrderEntity«entity»
+    participant OrderRepository as OrderRepository«repository»
+    participant OrderEventPublisher as OrderEventPublisher«service»
+    Client->>+OrderCreatedListener: orders.created
+    OrderCreatedListener->>+OrderService: markReady
+    OrderService->>+OrderEntity: setStatus
+    OrderService->>+OrderRepository: save
+    OrderService->>+OrderEventPublisher: publishReady
+    deactivate OrderEventPublisher
+    deactivate OrderRepository
+    deactivate OrderEntity
+    deactivate OrderService
+    deactivate OrderCreatedListener
+, steps=[{componentId=com.example.pipeline.messaging.OrderCreatedListener, componentType=message_driven_bean, method=onCreated, name=OrderCreatedListener, order=0, transactionConfidence=0.9, transactionLimitations=null, transactionPolicy=REQUIRED, transactionScopeId=flow:com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created:tx:1, transactionTransition=begin}, {componentId=com.example.pipeline.service.OrderService, componentType=service, method=markReady, name=OrderService, order=1, transactionConfidence=0.6, transactionLimitations=proxy-semantics-runtime-dependent,spring-self-invocation-may-bypass-proxy, transactionPolicy=REQUIRES_NEW, transactionScopeId=flow:com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created:tx:2, transactionTransition=suspend-and-begin}, {componentId=com.example.pipeline.model.OrderEntity, componentType=entity, method=setStatus, name=OrderEntity, order=2, transactionConfidence=0.6, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=flow:com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created:tx:2, transactionTransition=join}, {componentId=com.example.pipeline.repository.OrderRepository, componentType=repository, method=save, name=OrderRepository, order=3, transactionConfidence=0.6, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=flow:com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created:tx:2, transactionTransition=join}, {componentId=com.example.pipeline.messaging.OrderEventPublisher, componentType=service, method=publishReady, name=OrderEventPublisher, order=4, transactionConfidence=0.6, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=flow:com.example.pipeline.messaging.OrderCreatedListener#onCreated:spring-listener:KAFKA:orders.created:tx:2, transactionTransition=join}]}
+
+=== call_flow {entrypointId=com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled} error=false
+Runtime flow for: [SCHEDULER] dispatchReadyOrders
+
+Flow (4 steps):
+  1. [SCHEDULER] OrderDispatchScheduler (id=com.example.pipeline.scheduler.OrderDispatchScheduler)
+     tx=unknown, transition=none, limitations=no-effective-policy
+  2. [SERVICE] OrderService (id=com.example.pipeline.service.OrderService)
+     tx=REQUIRED, transition=begin, scope=flow:com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled:tx:1, limitations=proxy-semantics-runtime-dependent
+  3. [REPOSITORY] OrderRepository (id=com.example.pipeline.repository.OrderRepository)
+     tx=unknown, transition=join, scope=flow:com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled:tx:1, limitations=no-effective-policy
+  4. [ENTITY] OrderEntity (id=com.example.pipeline.model.OrderEntity)
+     tx=unknown, transition=join, scope=flow:com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled:tx:1, limitations=no-effective-policy
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderDispatchScheduler as OrderDispatchScheduler«scheduler»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    participant OrderEntity as OrderEntity«entity»
+    Client->>+OrderDispatchScheduler: dispatchReadyOrders
+    OrderDispatchScheduler->>+OrderService: readyOrders
+    OrderDispatchScheduler->>+OrderEntity: getId
+    OrderService->>+OrderRepository: findByStatus
+    deactivate OrderRepository
+    deactivate OrderEntity
+    deactivate OrderService
+    deactivate OrderDispatchScheduler
+```
+--- structured
+{diagram=%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f5f5f5", "primaryBorderColor": "#9e9e9e", "primaryTextColor": "#212121", "lineColor": "#607d8b", "clusterBkg": "#fafafa", "clusterBorder": "#b0bec5"}}}%%
+sequenceDiagram
+    autonumber
+    actor Client
+    participant OrderDispatchScheduler as OrderDispatchScheduler«scheduler»
+    participant OrderService as OrderService«service»
+    participant OrderRepository as OrderRepository«repository»
+    participant OrderEntity as OrderEntity«entity»
+    Client->>+OrderDispatchScheduler: dispatchReadyOrders
+    OrderDispatchScheduler->>+OrderService: readyOrders
+    OrderDispatchScheduler->>+OrderEntity: getId
+    OrderService->>+OrderRepository: findByStatus
+    deactivate OrderRepository
+    deactivate OrderEntity
+    deactivate OrderService
+    deactivate OrderDispatchScheduler
+, steps=[{componentId=com.example.pipeline.scheduler.OrderDispatchScheduler, componentType=scheduler, method=dispatchReadyOrders, name=OrderDispatchScheduler, order=0, transactionConfidence=0.0, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=null, transactionTransition=none}, {componentId=com.example.pipeline.service.OrderService, componentType=service, method=readyOrders, name=OrderService, order=1, transactionConfidence=1.0, transactionLimitations=proxy-semantics-runtime-dependent, transactionPolicy=REQUIRED, transactionScopeId=flow:com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled:tx:1, transactionTransition=begin}, {componentId=com.example.pipeline.repository.OrderRepository, componentType=repository, method=findByStatus, name=OrderRepository, order=2, transactionConfidence=0.6, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=flow:com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled:tx:1, transactionTransition=join}, {componentId=com.example.pipeline.model.OrderEntity, componentType=entity, method=getId, name=OrderEntity, order=3, transactionConfidence=0.6, transactionLimitations=no-effective-policy, transactionPolicy=null, transactionScopeId=flow:com.example.pipeline.scheduler.OrderDispatchScheduler#dispatchReadyOrders:scheduled:tx:1, transactionTransition=join}]}
+

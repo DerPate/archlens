@@ -42,4 +42,22 @@ class GetComponentDependenciesToolTest {
 
         assertThat(out).doesNotContain("Component not found");
     }
+
+    @Test
+    void aFullNameWinsOverPartOfAnother(@TempDir Path tempDir) throws Exception {
+        ArchitectureModel model = new ArchitectureModel("ws");
+        for (String name : new String[] {"Hub.kt", "Hub"}) {
+            Component component = new Component();
+            component.id = ComponentId.of("app." + name);
+            component.name = name;
+            component.qualifiedName = "app." + name;
+            model.components.add(component);
+        }
+        ModelCache cache = new ModelCache(tempDir.toString());
+        cache.store(model);
+
+        assertThat(cache.graph().resolveComponent("Hub").orElseThrow().value()).isEqualTo("app.Hub");
+        assertThat(cache.graph().resolveComponent("app.Hu").orElseThrow().value())
+                .isEqualTo("app.Hub.kt");
+    }
 }

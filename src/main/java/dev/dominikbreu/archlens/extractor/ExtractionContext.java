@@ -1,7 +1,10 @@
 package dev.dominikbreu.archlens.extractor;
 
+import dev.dominikbreu.archlens.model.CallEdge;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import spoon.reflect.declaration.CtType;
@@ -13,6 +16,9 @@ public final class ExtractionContext {
     public final ComponentIndex components;
 
     private final IdentityHashMap<CtType<?>, Set<String>> sharedStateCache = new IdentityHashMap<>();
+    /** Call edges created in this pass, by id. */
+    final Map<String, CallEdge> callEdges = new HashMap<>();
+
     private final Set<String> seenIds = new HashSet<>();
 
     /**

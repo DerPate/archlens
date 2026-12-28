@@ -41,6 +41,18 @@ public final class CallAdjacency {
      * @return the outgoing edges, or an empty list if none
      */
     public List<CallEdge> edges(ComponentId componentId, String method) {
-        return index.getOrDefault(new MethodRef(componentId, method), List.of());
+        return edges(MethodRef.of(componentId, method));
+    }
+
+    /**
+     * Returns the outgoing call edges of one method, leaving out those known to belong to an overload.
+     *
+     * @param method the method, with its identity if known
+     * @return the matching entries, or an empty list if none
+     */
+    public List<CallEdge> edges(MethodRef method) {
+        return index.getOrDefault(method.byName(), List.of()).stream()
+                .filter(entry -> method.mayBe(entry.fromCallable))
+                .toList();
     }
 }

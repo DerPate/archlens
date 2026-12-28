@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtMethod;
@@ -147,7 +148,7 @@ public class GenericJavaExtractor {
     private Component toComponent(CtType<?> type, AppId appId) {
         Component component = new Component();
         component.id = dev.dominikbreu.archlens.model.ids.ComponentId.of(type.getQualifiedName());
-        component.type = classify(type);
+        component.type = classify(type.getQualifiedName(), type.getSimpleName());
         component.name = type.getSimpleName();
         component.qualifiedName = type.getQualifiedName();
         component.module = appId;
@@ -157,9 +158,10 @@ public class GenericJavaExtractor {
         return component;
     }
 
-    private ComponentType classify(CtType<?> type) {
-        String qualifiedName = type.getQualifiedName().toLowerCase();
-        String simpleName = type.getSimpleName().toLowerCase();
+    /** Guesses a role from names alone, for any language. */
+    static ComponentType classify(String type, String name) {
+        String qualifiedName = type.toLowerCase(Locale.ROOT);
+        String simpleName = name.toLowerCase(Locale.ROOT);
 
         if (qualifiedName.contains(".model.") || qualifiedName.contains(".dto.")) {
             return ComponentType.ENTITY;

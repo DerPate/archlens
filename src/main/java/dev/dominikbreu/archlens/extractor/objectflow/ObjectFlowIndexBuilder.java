@@ -23,6 +23,7 @@ import spoon.reflect.code.CtConstructorCall;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtNewArray;
+import spoon.reflect.code.CtSuperAccess;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.declaration.CtExecutable;
 import spoon.reflect.declaration.CtField;
@@ -305,6 +306,17 @@ public class ObjectFlowIndexBuilder {
         }
         String methodName = invocation.getExecutable().getSimpleName();
 
+        if (target instanceof CtSuperAccess<?>) {
+            // The object itself: type arguments of the superclass say nothing about it.
+            CtType<?> caller = invocation.getParent(CtType.class);
+            CtTypeReference<?> superclass = caller == null ? null : caller.getSuperclass();
+            return superclass == null
+                    ? ReceiverResolution.unresolved()
+                    : ReceiverResolution.of(
+                            typeIndex.expandDeclaredType(superclass.getQualifiedName(), methodName),
+                            ReceiverResolutionPath.DECLARED_VARIABLE);
+        }
+
         if (target instanceof CtArrayRead<?> arrayRead) {
             String arrayName = variableName(arrayRead.getTarget());
             if (arrayName != null) {
@@ -530,6 +542,13 @@ public class ObjectFlowIndexBuilder {
         ObjectFlowEvidence fallbackEvidence;
         if (COLLECTION_STATE_ACCESS_METHODS.contains(outerMethodName)) {
             fallbackEvidence = ObjectFlowEvidence.ACCESSOR_STATE_OWNER;
+            CtExpression<?> called = targetInvocation.getTarget();
+            if (called != null && called.getType() != null) {
+                String owner = called.getType().getQualifiedName();
+                if (projectTypes.stream().anyMatch(type -> owner.equals(type.getQualifiedName()))) {
+                    return targetFor(owner, outerMethodName, fallbackEvidence);
+                }
+            }
         } else {
             fallbackEvidence = ObjectFlowEvidence.ACCESSOR_NAME_FALLBACK;
         }

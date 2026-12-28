@@ -13,6 +13,8 @@ Important paths:
 - `src/main/java/dev/dominikbreu/archlens/mcp/tools/`: individual MCP tool adapters.
 - `src/main/java/dev/dominikbreu/archlens/cache/`: data-access layer for tools.
   - `ModelCache.java`: stores/loads the graph; exposes `graph()` which returns a `GraphQuery`.
+  - `SnapshotStore.java`: the retained snapshots of a workspace on disk. Files are written and checked before
+    a manifest names them. Not referenced by tools or renderers.
   - `GraphStore.java`: owns the TinkerPop `TinkerGraph` instance. Low-level vertex/edge CRUD
     and GraphSON serialization. Not referenced by tools or renderers.
   - `GraphProjector.java`: projects an `ArchitectureModel` into `GraphStore` during
@@ -24,6 +26,12 @@ Important paths:
 - `src/main/java/dev/dominikbreu/archlens/extractor/`: Java/Spoon architecture extraction.
 - `src/main/java/dev/dominikbreu/archlens/extractor/objectflow/`: source-derived
   receiver and object-flow analysis used by call graph and field access extraction.
+- `src/main/java/dev/dominikbreu/archlens/extractor/frontend/`: plain-value contract between
+  language frontends and shared JVM linking. No Spoon or Kotlin compiler types may appear in it.
+  `wire/` is the protocol between server and Kotlin worker; both compile the same sources.
+- `src/main/java/dev/dominikbreu/archlens/extractor/kotlin/`: starts and supervises the worker process.
+- `kotlin-worker/`: a Maven project of its own with the Kotlin compiler. `mvn package` in the root builds
+  it and embeds its JAR in `target/archlens.jar`. Never add its dependencies to the root `pom.xml`.
 - `src/main/java/dev/dominikbreu/archlens/workflow/`: shared workflow traversal and
   linking semantics used by pipeline, use-case, runtime-flow, and graph projections.
 - `src/main/java/dev/dominikbreu/archlens/model/`: extraction-side data model only.
@@ -67,6 +75,8 @@ Use WSL/Linux paths when working from Windows UNC paths.
 ```sh
 mvn test
 mvn package
+mvn verify                       # also format, bug and packaged-server checks (*IT)
+mvn -f kotlin-worker/pom.xml test # worker only
 mvn dependency:analyze
 mvn versions:display-dependency-updates
 mvn versions:display-plugin-updates
@@ -98,6 +108,8 @@ java -jar target/archlens.jar
 - **Tool data-access pattern**: MCP tools call `cache.graph()` only. `IndexWorkspaceTool`
   is the only writer and keeps its direct `ModelCache` reference. No other tool calls
   `cache.load()`, `cache.index()`, or `cache.store()`.
+- **Reading project files**: ask `ReadBoundary.allows` before opening or descending into a path, also if it may
+  not exist. Unchanged projects are not indexed again, and this is how `InputState` learns what a run depends on.
 - Update `docs/TOOLS.md` when adding or changing MCP tools.
 - Update `docs/ARCHITECTURE.md` when changing major package responsibilities.
 - When adding new graph vertex/edge labels in `GraphProjector.java`, also:

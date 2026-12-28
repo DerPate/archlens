@@ -52,6 +52,18 @@ public final class OutboundSinkIndex {
      * @return the sink sites, or an empty list if none
      */
     public List<OutboundSinkSite> sites(ComponentId componentId, String method) {
-        return index.getOrDefault(new MethodRef(componentId, method), List.of());
+        return sites(MethodRef.of(componentId, method));
+    }
+
+    /**
+     * Returns the outbound sink sites of one method, leaving out those known to belong to an overload.
+     *
+     * @param method the method, with its identity if known
+     * @return the matching entries, or an empty list if none
+     */
+    public List<OutboundSinkSite> sites(MethodRef method) {
+        return index.getOrDefault(method.byName(), List.of()).stream()
+                .filter(entry -> method.mayBe(entry.callable))
+                .toList();
     }
 }

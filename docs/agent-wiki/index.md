@@ -15,5 +15,5 @@ Concepts changed since then have `status: draft` until they are reviewed again.
 - [Application](application.md) - the single `archlens` deployment unit
 - [Entrypoints](entrypoints/main.md) - the process entrypoint (`Main#main`)
 - [Modules](modules/index.md) - the 16 top-level packages and what each owns
-- [MCP Tools](tools/index.md) - the 24 tools the MCP server exposes to agents
+- [MCP Tools](tools/index.md) - the 25 tools the MCP server exposes to agents
 - [Workflow Prompts](prompts/workflow-prompts.md) - reusable multi-tool prompt templates

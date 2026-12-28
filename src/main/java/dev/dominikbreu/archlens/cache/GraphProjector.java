@@ -22,6 +22,7 @@ import dev.dominikbreu.archlens.model.Dependency;
 import dev.dominikbreu.archlens.model.DeploymentEntry;
 import dev.dominikbreu.archlens.model.Entrypoint;
 import dev.dominikbreu.archlens.model.ExternalSystem;
+import dev.dominikbreu.archlens.model.ExternalTypeUse;
 import dev.dominikbreu.archlens.model.FieldAccess;
 import dev.dominikbreu.archlens.model.InterfaceEntry;
 import dev.dominikbreu.archlens.model.PersistenceOperation;
@@ -32,6 +33,7 @@ import dev.dominikbreu.archlens.model.RuntimeFlowStep;
 import dev.dominikbreu.archlens.model.SourceInfo;
 import dev.dominikbreu.archlens.model.TransactionPolicy;
 import dev.dominikbreu.archlens.model.ids.GraphNodeId;
+import dev.dominikbreu.archlens.model.ids.MethodRef;
 import dev.dominikbreu.archlens.workflow.WorkflowLink;
 import dev.dominikbreu.archlens.workflow.WorkflowLinker;
 import java.util.ArrayList;
@@ -79,6 +81,7 @@ class GraphProjector {
     private static final String REL_STARTS_AT = "STARTS_AT";
 
     private static final String REL_DEPENDS_ON = "DEPENDS_ON";
+    private static final String REL_USES_EXTERNAL_TYPE = "USES_EXTERNAL_TYPE";
     private static final String REL_WRITES_STATE = "WRITES_STATE";
     private static final String REL_READS_STATE = "READS_STATE";
     private static final String REL_STATE_HANDOFF = "STATE_HANDOFF";
@@ -94,6 +97,7 @@ class GraphProjector {
         if (sourceModel == null) {
             return;
         }
+        store.report = GraphQuery.SnapshotReport.of(sourceModel).toJson();
 
         sourceModel.applications.forEach(this::addApplication);
         sourceModel.components.forEach(this::addComponent);
@@ -141,6 +145,7 @@ class GraphProjector {
                 dependency.toId.serialize(),
                 REL_DEPENDS_ON,
                 dependencyProperties(dependency)));
+        sourceModel.externalTypeUses.forEach(this::addExternalTypeUse);
         addCallEdges(sourceModel);
         addFieldAccessEdges(sourceModel);
         sourceModel.runtimeFlows.forEach(this::addRuntimeFlowEdges);
@@ -171,10 +176,14 @@ class GraphProjector {
         setLower(vertex, "type", component.type != null ? component.type.name() : null);
         setLower(vertex, "componentType", component.type != null ? component.type.name() : null);
         set(vertex, "qualifiedName", component.qualifiedName);
-        set(vertex, "packageName", packageName(component.qualifiedName));
+        set(
+                vertex,
+                "packageName",
+                component.packageName != null ? component.packageName : packageName(component.qualifiedName));
         set(vertex, "simpleName", component.name);
         set(vertex, "module", component.module != null ? component.module.serialize() : null);
         set(vertex, TECHNOLOGY, component.technology);
+        set(vertex, "language", component.language);
         set(vertex, "stereotypes", String.join(",", component.stereotypes));
         setSource(vertex, component.source);
     }
@@ -185,6 +194,8 @@ class GraphProjector {
         set(vertex, "kind", "entrypoint");
         setLower(vertex, "type", entrypoint.type != null ? entrypoint.type.name() : null);
         setLower(vertex, "entrypointType", entrypoint.type != null ? entrypoint.type.name() : null);
+        set(vertex, "callable", entrypoint.callable != null ? entrypoint.callable.serialize() : null);
+        if (entrypoint.primary) set(vertex, "primary", true);
         set(vertex, "httpMethod", entrypoint.httpMethod);
         set(vertex, "path", entrypoint.path);
         set(vertex, "channelName", entrypoint.channelName);
@@ -244,6 +255,20 @@ class GraphProjector {
         setLower(vertex, "externalSystemKind", externalSystem.kind);
         set(vertex, TECHNOLOGY, externalSystem.technology);
         setSource(vertex, externalSystem.source);
+    }
+
+    /** Projects a library type as an {@code ExternalType} vertex and links the component using it. */
+    private void addExternalTypeUse(ExternalTypeUse use) {
+        String name = use.type.substring(use.type.lastIndexOf('.') + 1).replace('$', '.');
+        Vertex vertex = addVertex("external-type:" + use.type, "ExternalType", name);
+        set(vertex, "kind", "externalType");
+        set(vertex, "qualifiedName", use.type);
+        set(vertex, "packageName", packageName(use.type));
+        addEdge(
+                use.componentId.serialize(),
+                "external-type:" + use.type,
+                REL_USES_EXTERNAL_TYPE,
+                Map.of("kind", "external-type", "origins", String.join(",", use.origins), CONFIDENCE, 1.0));
     }
 
     /** Projects a configuration property as a {@code ConfigProperty} vertex. */
@@ -597,10 +622,12 @@ class GraphProjector {
         set(vertex, "trackedParam", path.trackedParam);
         set(vertex, "stepCount", path.steps.size());
         set(vertex, "sinkCount", path.sinks.size());
+        if (path.truncated) set(vertex, "truncated", true);
     }
 
     /**
-     * Projects the extracted call graph as {@code CALLS} edges between components, carrying
+     * Projects the extracted call graph as {@code CALLS} edges between components, or as {@code REGISTERS}
+     * edges where the caller only arranges for the callee to run later, carrying
      * call-site evidence (methods, receiver confidence, parameter/argument mappings) as edge
      * properties.
      */
@@ -612,6 +639,11 @@ class GraphProjector {
             Map<String, Object> props = new HashMap<>();
             props.put("fromMethod", Objects.toString(callEdge.fromMethod, ""));
             props.put("toMethod", Objects.toString(callEdge.toMethod, ""));
+            if (callEdge.fromCallable != null) props.put("fromCallable", callEdge.fromCallable.serialize());
+            if (callEdge.toCallable != null) props.put("toCallable", callEdge.toCallable.serialize());
+            if (callEdge.callSiteLines.size() > 1) {
+                props.put("callSiteLines", StringUtils.join(callEdge.callSiteLines, ","));
+            }
             props.put("callKind", Objects.toString(callEdge.callKind, ""));
             props.put(SOURCE, "call_graph");
             if (callEdge.receiverEvidence != null) {
@@ -622,6 +654,11 @@ class GraphProjector {
             }
             props.put("receiverConfidence", callEdge.receiverConfidence);
             props.put("ambiguous", callEdge.ambiguous);
+            props.put(GraphStore.RESOLUTION, callEdge.resolution);
+            if (callEdge.dispatch != null) props.put("dispatch", callEdge.dispatch);
+            if (callEdge.execution != null) {
+                props.put("execution", callEdge.execution.name().toLowerCase(Locale.ROOT));
+            }
             props.put("receiverExpansionCapped", callEdge.receiverExpansionCapped);
             props.put("paramMapping", formatMapping(callEdge.paramMapping, "->"));
             props.put("resolvedLiteralArgs", formatMapping(callEdge.resolvedLiteralArgs, "="));
@@ -635,7 +672,11 @@ class GraphProjector {
                 props.put(DERIVED_FROM, Objects.toString(callEdge.source.derivedFrom, ""));
                 props.put(CONFIDENCE, callEdge.source.confidence);
             }
-            addEdge(callEdge.fromComponentId.serialize(), callEdge.toComponentId.serialize(), "CALLS", props);
+            addEdge(
+                    callEdge.fromComponentId.serialize(),
+                    callEdge.toComponentId.serialize(),
+                    registers(callEdge) ? GraphStore.REGISTERS : "CALLS",
+                    props);
         }
     }
 
@@ -910,6 +951,7 @@ class GraphProjector {
             linkKinds.append(in != null && in.kind != null ? in.kind.value() : "");
         }
         set(vertex, "linkKinds", linkKinds.toString());
+        if (chain.limited) set(vertex, "limited", true);
     }
 
     /** Links a pipeline chain to each of its segments' data-flow paths via {@code HAS_SEGMENT} edges, carrying the incoming sink's link kind and field/channel. */
@@ -957,6 +999,9 @@ class GraphProjector {
         properties.put("dependencyKind", Objects.toString(dependency.kind, ""));
         properties.put(DERIVED_FROM, Objects.toString(dependency.derivedFrom, ""));
         properties.put(CONFIDENCE, dependency.confidence);
+        if (dependency.resolution != null) properties.put(GraphStore.RESOLUTION, dependency.resolution);
+        if (!dependency.mayExecute) properties.put("mayExecute", false);
+        if (!dependency.origins.isEmpty()) properties.put("origins", String.join(",", dependency.origins));
         properties.put("isRuntimeRelevant", isRuntimeRelevant(dependency));
         properties.put("isCondensable", isCondensable(dependency));
         properties.put("weight", dependency.confidence);
@@ -1105,9 +1150,9 @@ class GraphProjector {
     private void propagateStateHandoffThroughCallers(
             FieldAccess write, FieldAccess read, ArchitectureModel sourceModel) {
         Set<dev.dominikbreu.archlens.model.ids.ComponentId> writerCallers =
-                collectCallers(sourceModel, write.componentId, write.method);
+                collectCallers(sourceModel, new MethodRef(write.componentId, write.method, write.callable));
         Set<dev.dominikbreu.archlens.model.ids.ComponentId> readerCallers =
-                collectCallers(sourceModel, read.componentId, read.method);
+                collectCallers(sourceModel, new MethodRef(read.componentId, read.method, read.callable));
         for (dev.dominikbreu.archlens.model.ids.ComponentId caller1 : writerCallers) {
             for (dev.dominikbreu.archlens.model.ids.ComponentId caller2 : readerCallers) {
                 if (!caller1.equals(caller2)) {
@@ -1121,17 +1166,21 @@ class GraphProjector {
         }
     }
 
+    private static boolean registers(CallEdge edge) {
+        return edge.execution != null && !edge.execution.runs();
+    }
+
     /** Collects the components that call a specific method on a target component, based on the extracted call graph. */
     private Set<dev.dominikbreu.archlens.model.ids.ComponentId> collectCallers(
-            ArchitectureModel sourceModel,
-            dev.dominikbreu.archlens.model.ids.ComponentId targetComponent,
-            String targetMethod) {
+            ArchitectureModel sourceModel, MethodRef target) {
         Set<dev.dominikbreu.archlens.model.ids.ComponentId> callers = new HashSet<>();
         for (CallEdge e : sourceModel.callEdges) {
-            if (e.fromComponentId == null || e.toComponentId == null || e.toMethod == null) {
+            if (e.fromComponentId == null || e.toComponentId == null || e.toMethod == null || registers(e)) {
                 continue;
             }
-            if (targetComponent.equals(e.toComponentId) && targetMethod.equals(e.toMethod)) {
+            if (target.component().equals(e.toComponentId)
+                    && target.method().equals(e.toMethod)
+                    && target.mayBe(e.toCallable)) {
                 callers.add(e.fromComponentId);
             }
         }
@@ -1186,7 +1235,8 @@ class GraphProjector {
 
     /**
      * Computes the set of vertex ids reachable by traversing outward from every {@code Entrypoint}
-     * vertex, across the full set of structural/dependency/data-flow edge labels.
+     * vertex, across the full set of structural/dependency/data-flow edge labels. A relationship
+     * that is only assumed reaches nothing.
      */
     @SuppressWarnings("unchecked")
     private Set<String> reachableFromEntrypoints() {
@@ -1202,10 +1252,11 @@ class GraphProjector {
                         .dsl
                         .graph
                         .__
-                        .out(
+                        .outE(
                                 REL_STARTS_AT,
                                 "CALLS",
                                 REL_DEPENDS_ON,
+                                REL_USES_EXTERNAL_TYPE,
                                 "VISITS",
                                 "ORIGINATES",
                                 "REACHES",
@@ -1227,6 +1278,8 @@ class GraphProjector {
                                 "OPERATES_ON_ENTITY",
                                 "CONNECTS_TO",
                                 "CONFIGURED_BY")
+                        .not(GraphStore.uncertain())
+                        .inV()
                         .where(org.apache.tinkerpop.gremlin.process.traversal.P.without("seen"))
                         .aggregate("seen"))
                 .cap("seen")
@@ -1335,6 +1388,8 @@ class GraphProjector {
             case EJB_BUSINESS_METHOD -> "ejb";
             case RMI_ENDPOINT -> "rmi";
             case MAIN_METHOD -> "main";
+            case STREAM_COLLECTOR -> "stream";
+            case UI_ROOT, UI_EVENT -> "ui";
             case EVENT_BUS_CONSUMER -> "event-bus";
             case WEBSOCKET_ENDPOINT -> "websocket";
             case SSE_ENDPOINT -> "sse";
@@ -1355,7 +1410,9 @@ class GraphProjector {
                 || kind.contains("method")
                 || kind.contains("event")
                 || kind.contains("client")
-                || kind.contains("message");
+                || kind.contains("message")
+                || dependency.origins.contains("call")
+                || dependency.origins.contains("construction");
     }
 
     /** Returns true if either endpoint of a dependency is a utility-like component, making the edge a candidate for condensing in views that hide low-signal dependencies. */

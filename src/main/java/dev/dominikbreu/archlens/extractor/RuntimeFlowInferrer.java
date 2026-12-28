@@ -2,6 +2,7 @@ package dev.dominikbreu.archlens.extractor;
 
 import dev.dominikbreu.archlens.model.*;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
+import dev.dominikbreu.archlens.model.ids.MethodRef;
 import dev.dominikbreu.archlens.workflow.WorkflowTraversalPolicy;
 import java.util.*;
 
@@ -89,19 +90,19 @@ public class RuntimeFlowInferrer {
         flow.id = "flow:" + ep.id.serialize();
         flow.entrypointId = ep.id;
 
-        Set<String> visitedKeys = new LinkedHashSet<>();
+        Set<MethodRef> visitedMethods = new LinkedHashSet<>();
         Set<ComponentId> visitedComps = new LinkedHashSet<>();
         Set<String> visitedEdges = new LinkedHashSet<>();
 
         dfsCallGraph(
-                ep.componentId,
-                ep.name,
+                new MethodRef(ep.componentId, ep.name, ep.callable),
                 entrypointVia(ep),
                 null,
                 0,
                 maxDepth,
+                false,
                 index,
-                visitedKeys,
+                visitedMethods,
                 visitedComps,
                 visitedEdges,
                 flow);
@@ -110,17 +111,19 @@ public class RuntimeFlowInferrer {
     }
 
     private void dfsCallGraph(
-            ComponentId compId,
-            String method,
+            MethodRef at,
             String via,
             ComponentId fromCompId,
             int depth,
             int maxDepth,
+            boolean launched,
             ModelIndex index,
-            Set<String> visitedKeys,
+            Set<MethodRef> visitedMethods,
             Set<ComponentId> visitedComps,
             Set<String> visitedEdges,
             RuntimeFlow flow) {
+        ComponentId compId = at.component();
+        String method = at.method();
         Component comp = index.components.get(compId);
         boolean visible = traversalPolicy.isHumanVisible(comp);
 
@@ -142,9 +145,8 @@ public class RuntimeFlowInferrer {
             }
         }
 
-        String key = compId.serialize() + "#" + method;
-        if (visitedKeys.contains(key) || depth > maxDepth) return;
-        visitedKeys.add(key);
+        if (visitedMethods.contains(at) || depth > maxDepth) return;
+        visitedMethods.add(at);
         ComponentId nextFromCompId;
 
         if (visible) {
@@ -152,17 +154,21 @@ public class RuntimeFlowInferrer {
         } else {
             nextFromCompId = fromCompId;
         }
-        for (CallEdge edge : index.callAdj.edges(compId, method)) {
+        for (CallEdge edge : index.callAdj.edges(at)) {
             if (!traversalPolicy.canTraverseInline(edge)) continue;
+            // What a coroutine calls is where its launch shows between components.
+            boolean alongside = edge.execution == CallEdge.Execution.LAUNCHED
+                    || launched && edge.toComponentId.equals(edge.fromComponentId);
+            boolean calledAlongside = alongside || launched;
             dfsCallGraph(
-                    edge.toComponentId,
-                    edge.toMethod,
-                    edge.toMethod,
+                    new MethodRef(edge.toComponentId, edge.toMethod, edge.toCallable),
+                    WorkflowTraversalPolicy.readableMethod(edge.toMethod) + (calledAlongside ? " (launched)" : ""),
                     nextFromCompId,
                     depth + 1,
                     maxDepth,
+                    alongside,
                     index,
-                    visitedKeys,
+                    visitedMethods,
                     visitedComps,
                     visitedEdges,
                     flow);

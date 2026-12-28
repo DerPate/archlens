@@ -25,7 +25,7 @@ public class RenderComponentDependencyDiagramTool {
     /**
      * Executes dependency diagram rendering.
      *
-     * @param args JSON arguments including componentId or name and depth
+     * @param args JSON arguments including componentId or name, depth and includeExternalTypes
      * @return Mermaid diagram text (or an error message), plus a {diagramType} marker
      */
     public ToolResult execute(Map<String, Object> args) {
@@ -38,7 +38,9 @@ public class RenderComponentDependencyDiagramTool {
             if (ref == null) return ToolResult.error("Error: provide 'componentId' or 'name'.");
 
             int depth = ToolArgs.getInt(args, "depth", 2);
-            return new ToolResult(renderer.render(graph, ref, depth), Map.of("diagramType", "mermaid"));
+            return new ToolResult(
+                    renderer.render(graph, ref, depth, ToolArgs.getBool(args, "includeExternalTypes", false)),
+                    Map.of("diagramType", "mermaid"));
         } catch (Exception e) {
             return ToolResult.error("Error rendering dependency diagram: " + e.getMessage());
         }
