@@ -83,7 +83,7 @@ class SnapshotPublicationTest {
     @ParameterizedTest
     @EnumSource(
             value = SnapshotStore.Step.class,
-            names = {"WRITTEN", "VALIDATED", "PLACED"})
+            names = {"WRITTEN", "VALIDATED", "PLACED", "MARKED"})
     void aRunThatEndsBeforeActivationChangesNothing(SnapshotStore.Step end) throws Exception {
         ModelCache.Publication first = publish("One", true);
         ModelCache cache = new ModelCache(directory.toString());
@@ -115,6 +115,92 @@ class SnapshotPublicationTest {
 
         assertThat(active()).isEqualTo("One");
         assertThat(graphFiles()).hasSize(1);
+    }
+
+    @Test
+    void interruptedWorkspaceSwitchFollowsTheManifestOnRestart() throws Exception {
+        var first = publish("First", true);
+        ModelCache cache = new ModelCache(directory.toString());
+        ArchitectureModel next = model("Second", true);
+        next.workspacePath = "/work/billing";
+        Path marker = directory.resolve("active-workspace.txt");
+        cache.observer = step -> {
+            if (step == SnapshotStore.Step.MARKED) throw new CancellationException();
+        };
+        assertThatThrownBy(() -> cache.store(next)).isInstanceOf(CancellationException.class);
+        assertThat(active()).isEqualTo("First");
+        assertThat(cache.snapshots(null)).containsExactly(first.active());
+        cache.observer = _ -> {};
+        String workspace = cache.store(next);
+        // As if the writer exited after committing, before it shortened the marker.
+        Files.writeString(marker, workspace + "\n" + next.report.snapshotId + "\n" + first.workspaceId());
+        assertThat(active()).isEqualTo("Second");
+        assertThat(selected(first.workspaceId(), first.active().id())).contains("First");
+    }
+
+    @Test
+    void failedMarkerReplacementPreservesTheManifestAndGraph() throws Exception {
+        ModelCache cache = new ModelCache(directory.toString());
+        var first = cache.publish(model("First", true), () -> {});
+        String workspace = first.workspaceId();
+        String id = first.active().id();
+        Path manifest = directory.resolve("workspaces").resolve(workspace).resolve("snapshots.v3.json");
+        String before = Files.readString(manifest);
+        Path marker = directory.resolve("active-workspace.txt");
+        Path saved = Files.move(marker, directory.resolve("saved"));
+        Files.createDirectory(marker);
+        try {
+            assertThatThrownBy(() -> cache.store(model("Second", true))).isInstanceOf(IOException.class);
+        } finally {
+            Files.delete(marker);
+            Files.move(saved, marker);
+        }
+        assertThat(Files.readString(manifest)).isEqualTo(before);
+        assertThat(graphFiles()).singleElement().asString().contains(id);
+        for (ModelCache reader : List.of(cache, new ModelCache(directory.toString()))) {
+            assertThat(only(reader.graph())).isEqualTo("First");
+            assertThat(reader.inWorkspace(workspace, id, () -> onlyIn(reader))).contains("First");
+        }
+        cache.store(model("Third", true));
+        assertThat(active()).isEqualTo("Third");
+        assertThat(graphFiles()).singleElement().asString().doesNotContain(id);
+    }
+
+    @Test
+    void readersRevalidateBothCachedGraphsAndKeepTheSelectedGraphDuringACall() throws Exception {
+        ModelCache reader = new ModelCache(directory.toString());
+        var first = reader.publish(model("First", true), () -> {});
+        String workspace = first.workspaceId();
+        assertThat(only(reader.graph())).isEqualTo("First");
+        var other = new ModelCache(directory.toString());
+        assertThat(other.inWorkspace(workspace, () -> onlyIn(other))).contains("First");
+        var second = publish("Second", true);
+        for (ModelCache cache : List.of(reader, other)) {
+            assertThat(cache.snapshots(null)).containsExactly(second.active());
+            assertThat(cache.inWorkspace(workspace, first.active().id(), () -> onlyIn(cache)))
+                    .isEmpty();
+            assertThat(cache.inWorkspace(workspace, () -> onlyIn(cache))).contains("Second");
+            assertThat(only(cache.graph())).isEqualTo("Second");
+        }
+        var partial = publish("Partial", false);
+        assertThat(reader.inWorkspace(null, partial.attempt().id(), () -> {
+                    assertThat(onlyIn(reader)).isEqualTo("Partial");
+                    try {
+                        publish("Replacement", false);
+                        assertThat(reader.graph().retainedSnapshots())
+                                .containsExactly(second.active(), partial.attempt());
+                    } catch (IOException failure) {
+                        throw new IllegalStateException(failure);
+                    }
+                    return onlyIn(reader);
+                }))
+                .contains("Partial");
+        assertThat(reader.inWorkspace(null, partial.attempt().id(), () -> onlyIn(reader)))
+                .isEmpty();
+        String retained = reader.snapshots(null).getLast().id();
+        assertThat(reader.inWorkspace(workspace, retained, () -> onlyIn(reader)))
+                .contains("Replacement");
+        assertThat(only(reader.graph())).isEqualTo("Second");
     }
 
     @Test

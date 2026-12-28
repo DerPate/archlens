@@ -35,7 +35,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Supplier;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
 import org.apache.tinkerpop.gremlin.process.traversal.PBiPredicate;
@@ -92,13 +91,13 @@ public class GraphQuery {
     private final ReentrantLock lock = new ReentrantLock();
 
     /** Lists the snapshots of the graph's workspace; there are none if it was never stored. */
-    private final Supplier<List<ModelCache.Snapshot>> snapshots;
+    private final List<ModelCache.Snapshot> snapshots;
 
     GraphQuery(GraphStore store) {
-        this(store, List::of);
+        this(store, List.of());
     }
 
-    GraphQuery(GraphStore store, Supplier<List<ModelCache.Snapshot>> snapshots) {
+    GraphQuery(GraphStore store, List<ModelCache.Snapshot> snapshots) {
         this.snapshots = snapshots;
         this.store = store;
     }
@@ -1215,13 +1214,12 @@ public class GraphQuery {
     }
 
     /**
-     * Lists the snapshots that can be selected in the graph's workspace.
+     * Lists the snapshots retained when this graph was selected.
      *
      * @return at most one complete and one partial snapshot; queries get the first by default
-     * @throws java.io.UncheckedIOException if they cannot be determined
      */
     public List<ModelCache.Snapshot> retainedSnapshots() {
-        return snapshots.get();
+        return List.copyOf(snapshots);
     }
 
     /**

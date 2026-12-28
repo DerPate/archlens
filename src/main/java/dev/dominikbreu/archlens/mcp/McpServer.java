@@ -300,7 +300,7 @@ public class McpServer {
                         .opt(
                                 "category",
                                 TYPE_STRING,
-                                "syntax | source-failure | frontend-failure | excluded-module | deployment-file | language-version")
+                                "syntax | source-failure | frontend-failure | identity-collision | excluded-module | deployment-file | language-version")
                         .opt("limit", TYPE_INTEGER, "Maximum diagnostics returned (default 200, at most 5000)"),
                 schema().opt(SNAPSHOT_ID, TYPE_STRING, "Snapshot the report describes")
                         .opt("status", TYPE_STRING, "complete | partial")
@@ -988,9 +988,6 @@ public class McpServer {
         return args -> {
             String workspace = Objects.toString(args.get(WORKSPACE_ID), null);
             String snapshot = Objects.toString(args.get(SNAPSHOT_ID), null);
-            if (workspace == null && snapshot == null) {
-                return handler.apply(args);
-            }
             Map<String, Object> remaining = new LinkedHashMap<>(args);
             remaining.remove(WORKSPACE_ID);
             remaining.remove(SNAPSHOT_ID);

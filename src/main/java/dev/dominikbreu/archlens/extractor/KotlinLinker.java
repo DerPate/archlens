@@ -71,7 +71,7 @@ final class KotlinLinker {
 
     private final Map<String, FrameworkComponents> rules = new HashMap<>();
     private final Map<String, ModuleFacts> kotlin = new HashMap<>();
-    private Map<String, List<Symbol>> subtypes;
+    private Map<KotlinFlows.Site, List<Symbol>> subtypes;
 
     /** A component and a library type it uses. */
     private record ExternalUse(ComponentId component, String type) {}
@@ -508,7 +508,8 @@ final class KotlinLinker {
         String name = key.kind() == SymbolKind.PROPERTY ? SymbolKey.getter(key).name() : key.name();
         List<String> types = key.parameterTypes() == null ? List.of() : key.parameterTypes();
         Map<CallableId, Symbol> found = new LinkedHashMap<>();
-        for (Symbol type : subtypes().getOrDefault(key.owner(), List.of())) {
+        KotlinFlows.Site owner = new KotlinFlows.Site(method.module(), SymbolKey.type(key.owner()));
+        for (Symbol type : subtypes().getOrDefault(owner, List.of())) {
             if (components && !isComponent(type)) continue;
             List<Symbol> methods = symbols.members(type.module(), type, name, types.size(), types);
             CallableId callee = methods.size() == 1 ? symbols.identity(methods.getFirst()) : null;
@@ -533,14 +534,14 @@ final class KotlinLinker {
     }
 
     /** Lists the types below each type that are no interfaces themselves. */
-    private Map<String, List<Symbol>> subtypes() {
+    private Map<KotlinFlows.Site, List<Symbol>> subtypes() {
         if (subtypes != null) return subtypes;
         subtypes = new HashMap<>();
         for (ModuleFacts module : facts) {
             for (TypeDeclaration declared : module.types()) {
                 if (declared.kind() == TypeKind.INTERFACE) continue;
                 Symbol type = new Symbol(module.module(), module.language(), declared);
-                Set<String> above = new LinkedHashSet<>();
+                Set<KotlinFlows.Site> above = new LinkedHashSet<>();
                 supertypes(module.module(), declared, above);
                 above.forEach(supertype -> subtypes.computeIfAbsent(supertype, _ -> new ArrayList<>())
                         .add(type));
@@ -549,13 +550,14 @@ final class KotlinLinker {
         return subtypes;
     }
 
-    private void supertypes(String module, TypeDeclaration type, Set<String> found) {
+    private void supertypes(String module, TypeDeclaration type, Set<KotlinFlows.Site> found) {
         for (String supertype : type.supertypes()) {
-            if (!found.add(supertype)) continue;
             Resolution resolution = registry.resolve(module, SymbolKey.type(supertype));
-            if (resolution.status() == ResolutionStatus.RESOLVED
-                    && resolution.candidates().getFirst().declaration() instanceof TypeDeclaration declared) {
-                supertypes(module, declared, found);
+            if (resolution.status() != ResolutionStatus.RESOLVED) continue;
+            Symbol base = resolution.candidates().getFirst();
+            if (found.add(new KotlinFlows.Site(base.module(), base.key()))
+                    && base.declaration() instanceof TypeDeclaration declared) {
+                supertypes(base.module(), declared, found);
             }
         }
     }
@@ -628,9 +630,8 @@ final class KotlinLinker {
     /** Finds the component a type belongs to, or {@code null} if it is none of the workspace. */
     private ComponentId component(String module, String type) {
         List<Symbol> declared = registry.resolve(module, SymbolKey.type(type)).candidates();
-        // Several declarations of one name share a component, as components are known by name.
-        ComponentId component =
-                declared.isEmpty() ? ComponentId.of(type) : WorkspaceSymbols.component(declared.getFirst());
+        if (declared.size() > 1) return null;
+        ComponentId component = declared.isEmpty() ? ComponentId.of(type) : symbols.component(declared.getFirst());
         return components.contains(component) ? component : null;
     }
 

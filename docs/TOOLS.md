@@ -23,6 +23,10 @@ partial one, also across restarts. Every tool except `index_workspace` accepts `
 - Given: that snapshot, without changing the default. An id that a newer run has replaced is an error,
   which names the retained ones.
 
+When several servers share a cache, each query checks the current workspace marker and snapshot
+list before using a graph from memory. The graph and list stay fixed for that call. A publication
+during the call becomes visible on the next query.
+
 A client can cancel a call with `notifications/cancelled`. A cancelled call is not answered, and a cancelled
 `index_workspace` changes nothing. `index_workspace` sends `notifications/progress` for each stage and module
 if the request's `_meta` has a `progressToken`.
@@ -141,6 +145,12 @@ calls between Kotlin and Java in both directions, and how values move through th
 [`trace_data_flow`](#trace_data_flow)).
 Types of libraries are only recognized if `classpath` supplies them.
 
+A Kotlin component normally uses its qualified type or source file name as its ID. If a name is
+shared, the ID includes the owning app, such as `shop|Main.kt` and `billing|Main.kt`. Their main
+entrypoints are `shop|Main.kt#main` and `billing|Main.kt#main`. The `qualifiedName` property stays
+`Main.kt` in both apps. Use the IDs returned by `find_components` and `find_entrypoints` in follow-up
+calls. Adding or removing a project with a conflicting name can change these IDs.
+
 A call from Java to Kotlin is found wherever it appears: functions of a file, constructors, companions,
 objects, `@JvmName`, `@JvmStatic` and `@JvmOverloads`. If it is inside a Java lambda or anonymous
 class it is `inferred`. Between Java types, constructor calls, static calls and calls on a local
@@ -162,12 +172,13 @@ Arguments (all optional):
   - `syntax`: the file has a syntax error; what could be read is in the graph
   - `source-failure`: a single file could not be read or analyzed
   - `frontend-failure`: a language's analysis failed for the module, for example because the Kotlin worker ended
+  - `identity-collision` reports Kotlin declarations that still share a name or ID within one module
   - `excluded-module`: left out because another module has the same name
   - `deployment-file`: a Docker Compose or Ansible file could not be read
   - `language-version`: analyzed as another Kotlin version than the build declares
 - `limit` integer. Maximum diagnostics, default 200, at most 5000.
 
-Only the first three make a run partial. `structuredContent` contains `snapshotId`, `status`, `startedAt`,
+Source, frontend, syntax and identity errors make a usable result partial. `structuredContent` contains `snapshotId`, `status`, `startedAt`,
 `durationMillis`, `stageMillis`, `versions`, `classpathEntries`, `snapshots` (the retained ones, the default
 first), `coverage`, `diagnostics`, `diagnosticCount` and `limitations`. The limitations say what the analysis
 does not do for the languages found.
@@ -322,8 +333,8 @@ Return relevant dependencies for a component.
 
 Arguments:
 
-- `componentId` string, optional. Component ID such as `com.example.UserService` (the
-  fully-qualified class name).
+- `componentId` string, optional. Component ID returned by `find_components`, such as
+  `com.example.UserService` or `shop|Main.kt`.
 - `name` string, optional. Partial component simple-name match.
 - `depth` integer, optional. Traversal depth, default `1`, maximum `5`.
 - `condensed` boolean, optional. Remove utility or unknown intermediaries, default `true`.

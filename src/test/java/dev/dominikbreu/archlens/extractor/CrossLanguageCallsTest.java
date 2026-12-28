@@ -341,7 +341,7 @@ class CrossLanguageCallsTest {
         List<ModuleFacts> facts = new ArrayList<>(new JavaFrontend(Map.of("m", java)).extract(List.of(module)));
         facts.add(kotlin);
         WorkspaceSymbols symbols = new WorkspaceSymbols(SymbolRegistry.of(List.of(module), facts), Map.of(app.id, "m"));
-        new KotlinComponents(model).add(kotlin, app, null);
+        new KotlinComponents(model, symbols).add(kotlin, app, null);
         new DependencyExtractor(symbols).extract(java, model);
         new CallGraphExtractor(null, null, symbols).extract(java, model);
         new KotlinLinker(model, symbols, facts, new IndexRun()).link();

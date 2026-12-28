@@ -3,7 +3,6 @@ package dev.dominikbreu.archlens.cache;
 import dev.dominikbreu.archlens.model.ArchitectureModel;
 import dev.dominikbreu.archlens.model.IndexReport;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -30,8 +29,6 @@ import java.util.regex.Pattern;
  */
 public class ModelCache {
 
-    private static final String WORKSPACES_DIR = "workspaces";
-    private static final String ACTIVE_WORKSPACE_FILE = "active-workspace.txt";
     private static final DateTimeFormatter SNAPSHOT_TIME =
             DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
 
@@ -41,7 +38,7 @@ public class ModelCache {
     private final String cacheDir;
 
     /** The graph a call selected through {@link #inWorkspace}, visible only inside that call. */
-    private final ScopedValue<Held> selected = ScopedValue.newInstance();
+    private final ScopedValue<GraphQuery> selected = ScopedValue.newInstance();
 
     /** Graph of the active workspace, empty until it is needed. */
     private GraphStore store = new GraphStore();
@@ -52,18 +49,12 @@ public class ModelCache {
     private GraphStore otherStore;
 
     private Location otherLoaded;
-    /** Whether {@link #otherStore} was the default snapshot of its workspace. */
-    private boolean otherIsDefault;
-
     private boolean inMemoryOnly = false;
 
     /** Told about each step of publication, so that tests can end it anywhere. */
     Consumer<SnapshotStore.Step> observer = _ -> {};
     /** Runs between choosing a snapshot and reading it, so that tests can replace it meanwhile. */
     Runnable beforeRead = () -> {};
-
-    /** A graph in memory and the workspace it belongs to. */
-    private record Held(GraphStore store, String workspace) {}
 
     /** Names a snapshot of a workspace. */
     private record Location(String workspace, String snapshot) {}
@@ -138,7 +129,8 @@ public class ModelCache {
      */
     public Optional<Publication> reuse(String workspaceId, String inputs, Runnable beforeActivation)
             throws IOException {
-        SnapshotStore snapshots = new SnapshotStore(workspaceDir(workspaceId));
+        if (!validWorkspace(workspaceId)) return Optional.empty();
+        SnapshotStore snapshots = new SnapshotStore(Path.of(cacheDir), workspaceId);
         Location found;
         GraphStore usable = store;
         try {
@@ -154,8 +146,7 @@ public class ModelCache {
             // Indexing replaces what is damaged.
             return Optional.empty();
         }
-        beforeActivation.run();
-        SnapshotStore.replace(activeWorkspaceFile(), workspaceId);
+        if (!snapshots.reactivate(found.snapshot(), beforeActivation)) return Optional.empty();
         inMemoryOnly = false;
         store = usable;
         loaded = found;
@@ -189,14 +180,12 @@ public class ModelCache {
         String madeFrom = inputs.get();
 
         String workspace = workspaceKey(model);
-        Path directory = workspaceDir(workspace);
-        createPrivateDirectories(directory);
-        SnapshotStore.Manifest retained = new SnapshotStore(directory)
-                .publish(id, complete, madeFrom, candidate, step -> {
-                    observer.accept(step);
-                    if (step == SnapshotStore.Step.PLACED) beforeActivation.run();
-                });
-        SnapshotStore.replace(activeWorkspaceFile(), workspace);
+        SnapshotStore snapshots = new SnapshotStore(Path.of(cacheDir), workspace);
+        createPrivateDirectories(snapshots.directory());
+        SnapshotStore.Manifest retained = snapshots.publish(id, complete, madeFrom, candidate, step -> {
+            observer.accept(step);
+            if (step == SnapshotStore.Step.MARKED) beforeActivation.run();
+        });
 
         Location active = new Location(workspace, retained.active());
         inMemoryOnly = false;
@@ -233,31 +222,18 @@ public class ModelCache {
      * Returns a read-only graph query handle.
      *
      * <p>Inside {@link #inWorkspace} this is the selected workspace. Otherwise it is the active one:
-     * if the in-memory store is empty, loads the graph from the active workspace's GraphSON
-     * file. Tools should always access the workspace through this method.</p>
+     * the marker and manifest are checked on each selection, even for graphs already in memory.
+     * Tools should always access the workspace through this method.</p>
      *
      * @return graph query over the current architecture model
      * @throws IOException if the GraphSON file cannot be read
      */
     public GraphQuery graph() throws IOException {
-        if (selected.isBound()) {
-            Held held = selected.get();
-            return new GraphQuery(held.store(), () -> retained(held.workspace()));
-        }
-        if (store.isEmpty() && !inMemoryOnly) {
-            String workspace = readActiveWorkspace();
-            if (workspace != null) loaded = load(workspace, null, store);
-        }
-        String workspace = loaded == null ? null : loaded.workspace();
-        return new GraphQuery(store, () -> workspace == null ? List.of() : retained(workspace));
-    }
-
-    private List<Snapshot> retained(String workspace) {
-        try {
-            return snapshots(workspace);
-        } catch (IOException failure) {
-            throw new UncheckedIOException(failure);
-        }
+        if (selected.isBound()) return selected.get();
+        if (inMemoryOnly) return new GraphQuery(store);
+        String workspace = readActiveWorkspace();
+        GraphQuery query = workspace == null ? null : select(workspace, null, true);
+        return query == null ? new GraphQuery(new GraphStore()) : query;
     }
 
     /**
@@ -286,31 +262,17 @@ public class ModelCache {
      * @throws IOException if the snapshot cannot be read
      */
     public <T> Optional<T> inWorkspace(String workspaceId, String snapshotId, Supplier<T> action) throws IOException {
-        String workspace = workspaceId != null ? workspaceId : readActiveWorkspace();
-        // The id reaches the file system, so only keys this class could have produced are accepted.
-        if (workspace == null || !WORKSPACE_KEY.matcher(workspace).matches()) return Optional.empty();
-        GraphStore target;
-        if (holds(loaded, true, workspace, snapshotId)) {
-            target = store;
-        } else if (holds(otherLoaded, otherIsDefault, workspace, snapshotId)) {
-            target = otherStore;
+        GraphQuery query;
+        if (workspaceId == null && snapshotId == null) {
+            // Even a tool that can run before indexing gets a consistent view for the whole call.
+            query = graph();
         } else {
-            target = new GraphStore();
-            Location found = load(workspace, snapshotId, target);
-            if (found == null) return Optional.empty();
-            // A partial snapshot must not answer for the workspace as such.
-            otherLoaded = found;
-            otherStore = target;
-            otherIsDefault = snapshotId == null;
+            String workspace = workspaceId != null ? workspaceId : readActiveWorkspace();
+            if (!validWorkspace(workspace)) return Optional.empty();
+            query = select(workspace, snapshotId, false);
+            if (query == null) return Optional.empty();
         }
-        return Optional.of(
-                ScopedValue.where(selected, new Held(target, workspace)).call(action::get));
-    }
-
-    /** Tells whether a graph in memory is the one asked for; no snapshot id asks for the default one. */
-    private static boolean holds(Location held, boolean isDefault, String workspace, String snapshot) {
-        if (held == null || !held.workspace().equals(workspace)) return false;
-        return snapshot == null ? isDefault : snapshot.equals(held.snapshot());
+        return Optional.of(ScopedValue.where(selected, query).call(action::get));
     }
 
     /**
@@ -322,24 +284,44 @@ public class ModelCache {
      */
     public List<Snapshot> snapshots(String workspaceId) throws IOException {
         String workspace = workspaceId != null ? workspaceId : readActiveWorkspace();
-        if (workspace == null || !WORKSPACE_KEY.matcher(workspace).matches()) return List.of();
-        SnapshotStore.Manifest manifest = new SnapshotStore(workspaceDir(workspace)).manifest();
+        if (!validWorkspace(workspace)) return List.of();
+        return retained(new SnapshotStore(Path.of(cacheDir), workspace).manifest());
+    }
+
+    private static List<Snapshot> retained(SnapshotStore.Manifest manifest) {
         List<Snapshot> snapshots = new ArrayList<>();
         if (manifest.complete() != null) snapshots.add(new Snapshot(manifest.complete(), true));
         if (manifest.partial() != null) snapshots.add(new Snapshot(manifest.partial(), false));
-        return snapshots;
+        return List.copyOf(snapshots);
     }
 
-    /** Loads a snapshot, or the default one, returning which it was or {@code null} if there is none. */
-    private Location load(String workspace, String snapshot, GraphStore target) throws IOException {
-        SnapshotStore snapshots = new SnapshotStore(workspaceDir(workspace));
+    /** Resolve the requested id against the manifest before consulting either cached graph. */
+    private GraphQuery select(String workspace, String snapshot, boolean active) throws IOException {
+        SnapshotStore snapshots = new SnapshotStore(Path.of(cacheDir), workspace);
         // Another server may replace the snapshot between the two reads; its successor is there then.
         for (int attempt = 0; attempt < 5; attempt++) {
             SnapshotStore.Manifest manifest = snapshots.manifest();
             String id = snapshot != null ? snapshot : manifest.active();
             if (id == null || !manifest.retains(id)) return null;
-            beforeRead.run();
-            if (snapshots.load(id, target)) return new Location(workspace, id);
+            Location found = new Location(workspace, id);
+            GraphStore target;
+            if (found.equals(loaded)) {
+                target = store;
+            } else if (found.equals(otherLoaded)) {
+                target = otherStore;
+            } else {
+                beforeRead.run();
+                target = new GraphStore();
+                if (!snapshots.load(id, target)) continue;
+                if (active) {
+                    store = target;
+                    loaded = found;
+                } else {
+                    otherStore = target;
+                    otherLoaded = found;
+                }
+            }
+            return new GraphQuery(target, retained(manifest));
         }
         throw new IOException("The graph of workspace '" + workspace + "' is missing. Run index_workspace again.");
     }
@@ -363,8 +345,8 @@ public class ModelCache {
         return cacheDir;
     }
 
-    private Path workspaceDir(String workspace) {
-        return Path.of(cacheDir, WORKSPACES_DIR, workspace);
+    static boolean validWorkspace(String workspace) {
+        return workspace != null && WORKSPACE_KEY.matcher(workspace).matches();
     }
 
     private static String workspaceKey(ArchitectureModel model) {
@@ -388,14 +370,7 @@ public class ModelCache {
     }
 
     private String readActiveWorkspace() throws IOException {
-        Path active = activeWorkspaceFile();
-        if (!Files.exists(active)) return null;
-        String key = Files.readString(active).trim();
-        return WORKSPACE_KEY.matcher(key).matches() ? key : null;
-    }
-
-    private Path activeWorkspaceFile() {
-        return Path.of(cacheDir, ACTIVE_WORKSPACE_FILE);
+        return SnapshotStore.activeWorkspace(Path.of(cacheDir));
     }
 
     /** Creates missing directories readable only by the owner, as the cache describes private source code. */

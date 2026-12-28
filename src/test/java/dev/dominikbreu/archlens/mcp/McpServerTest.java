@@ -3,6 +3,7 @@ package dev.dominikbreu.archlens.mcp;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.dominikbreu.archlens.cache.ModelCache;
+import dev.dominikbreu.archlens.model.ArchitectureModel;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.nio.file.Path;
@@ -196,6 +197,24 @@ class McpServerTest {
                 assertThat(result.structuredContent()).as(name).isInstanceOf(Map.class);
             }
         }
+    }
+
+    @Test
+    void aRetiredSnapshotReportsItsReplacementEvenWhenCached() throws Exception {
+        ModelCache reader = new ModelCache(tempDir.toString());
+        ArchitectureModel model = new ArchitectureModel("shop");
+        var first = reader.publish(model, () -> {});
+        var next = new ModelCache(tempDir.toString()).publish(model, () -> {});
+        var result = specification(new McpServer(reader), "list_apps")
+                .callHandler()
+                .apply(
+                        null,
+                        new McpSchema.CallToolRequest(
+                                "list_apps", Map.of("snapshotId", first.active().id())));
+        assertThat(result.isError()).isTrue();
+        assertThat(((McpSchema.TextContent) result.content().getFirst()).text())
+                .contains(
+                        "Unknown snapshotId", first.active().id(), next.active().id());
     }
 
     private static McpSchema.Tool tool(McpServer server, String name) {

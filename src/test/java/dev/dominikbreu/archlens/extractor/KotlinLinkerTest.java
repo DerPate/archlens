@@ -170,9 +170,9 @@ class KotlinLinkerTest {
                 List.of(),
                 List.of(),
                 List.of());
-        new KotlinComponents(model).add(facts, app, null);
         WorkspaceSymbols symbols =
                 new WorkspaceSymbols(SymbolRegistry.of(List.of(module), List.of(facts)), Map.of(app.id, "m"));
+        new KotlinComponents(model, symbols).add(facts, app, null);
         new KotlinLinker(model, symbols, List.of(facts), new IndexRun()).link();
     }
 

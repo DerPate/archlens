@@ -51,7 +51,6 @@ public class DependencyExtractor {
     /** Names the component a type reference means, or a component id nothing is registered under. */
     private ComponentId target(Map<ComponentId, Component> componentsById, ComponentId fromId, String qualifiedName) {
         ComponentId direct = ComponentId.of(qualifiedName);
-        if (componentsById.containsKey(direct)) return direct;
         ComponentId aliased = symbols.aliasedComponent(componentsById.get(fromId).module, qualifiedName);
         return aliased != null ? aliased : direct;
     }

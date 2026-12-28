@@ -29,6 +29,7 @@ final class PackagedServer implements AutoCloseable {
     private final BufferedReader replies;
     private final OutputStream requests;
     private int id;
+    String escapeMethod;
 
     PackagedServer(Path temp) throws IOException {
         this(temp, "2025-11-25");
@@ -217,7 +218,9 @@ final class PackagedServer implements AutoCloseable {
     }
 
     void send(Object message) throws IOException {
-        requests.write((JSON.writeValueAsString(message) + "\n").getBytes(StandardCharsets.UTF_8));
+        String line = JSON.writeValueAsString(message);
+        if (escapeMethod != null) line = line.replace(escapeMethod, escapeMethod.replace("/", "\\/"));
+        requests.write((line + "\n").getBytes(StandardCharsets.UTF_8));
         requests.flush();
     }
 

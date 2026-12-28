@@ -45,7 +45,7 @@ class KotlinComponentsTest {
 
     @Test
     void typesAndFilesBecomeComponentsButCompanionsDoNot() {
-        new KotlinComponents(model).add(facts(), app, null);
+        new KotlinComponents(model, symbols()).add(facts(), app, null);
 
         assertThat(model.components)
                 .extracting(component -> component.id.serialize() + " " + component.name + " " + component.type)
@@ -70,8 +70,11 @@ class KotlinComponentsTest {
         java.id = ComponentId.of("app.Tool");
         java.technology = "java";
         model.components.add(java);
+        java.module = app.id;
+        app.componentIds.add(java.id);
 
-        new KotlinComponents(model).add(facts(), app, null);
+        assertThat(new KotlinComponents(model, symbols()).add(facts(), app, null))
+                .containsExactly(at(7).file());
 
         assertThat(model.components)
                 .filteredOn(component -> component.id.equals(java.id))
@@ -80,7 +83,7 @@ class KotlinComponentsTest {
 
     @Test
     void mainsAndTheirComponentsSurviveAReload(@TempDir Path cache) throws Exception {
-        new KotlinComponents(model).add(facts(), app, "app.MainKt");
+        new KotlinComponents(model, symbols()).add(facts(), app, "app.MainKt");
         ModelCache writer = new ModelCache(cache.toString());
         writer.store(model);
         GraphQuery graph = new ModelCache(cache.toString()).graph();
@@ -98,7 +101,7 @@ class KotlinComponentsTest {
 
     @Test
     void theMainClassOfACompanionIsTheTypeAroundIt() {
-        new KotlinComponents(model).add(facts(), app, "app.Tool");
+        new KotlinComponents(model, symbols()).add(facts(), app, "app.Tool");
 
         assertThat(model.entrypoints)
                 .filteredOn(entrypoint -> entrypoint.primary)
@@ -106,13 +109,18 @@ class KotlinComponentsTest {
                 .satisfies(entrypoint -> assertThat(entrypoint.componentId).isEqualTo(ComponentId.of("app.Tool")));
     }
 
-    @Test
-    void namesOnlyTheJvmKnowsLeadToTheComponent() {
+    private WorkspaceSymbols symbols() {
         FrontendModule module =
                 new FrontendModule("m", "/work/shop", List.of(), List.of(), List.of(), FrontendSettings.UNKNOWN);
-        WorkspaceSymbols symbols =
-                new WorkspaceSymbols(SymbolRegistry.of(List.of(module), List.of(facts())), Map.of(app.id, "m"));
+        return new WorkspaceSymbols(
+                SymbolRegistry.of(List.of(module), List.of(facts())),
+                Map.of(app.id, "m"),
+                KotlinComponents.collisions(model, List.of(facts())));
+    }
 
+    @Test
+    void namesOnlyTheJvmKnowsLeadToTheComponent() {
+        WorkspaceSymbols symbols = symbols();
         assertThat(symbols.aliasedComponent(app.id, "app.MainKt")).isEqualTo(ComponentId.of("app.Main.kt"));
         assertThat(symbols.aliasedComponent(app.id, "app.Tool$Companion")).isEqualTo(ComponentId.of("app.Tool"));
     }

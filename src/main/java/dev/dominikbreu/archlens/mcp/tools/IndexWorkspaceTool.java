@@ -75,6 +75,7 @@ public class IndexWorkspaceTool {
     public ToolResult execute(Map<String, Object> args, IndexRun run) {
         long start = System.nanoTime();
         String startedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
+        ModelCache.Publication committed = null;
         try {
             List<String> paths = ToolArgs.getStringList(args, "paths");
             if (paths.isEmpty()) return ToolResult.error("Error: 'paths' array is required.");
@@ -87,7 +88,10 @@ public class IndexWorkspaceTool {
                         ModelCache.workspaceId(ArchitectureExtractor.workspacePath(paths)),
                         before.digest().get(),
                         run::commit);
-                if (unchanged.isPresent()) return reused(paths.size(), unchanged.get(), run, startedAt, start);
+                if (unchanged.isPresent()) {
+                    committed = unchanged.get();
+                    return reused(paths.size(), committed, run, startedAt, start);
+                }
             }
 
             List<Path> read = new ArrayList<>();
@@ -108,7 +112,7 @@ public class IndexWorkspaceTool {
                 return failure(model);
             }
             run.enter(Stage.GRAPH);
-            ModelCache.Publication published = cache.publish(
+            committed = cache.publish(
                     model,
                     () -> {
                         // How long storing takes is not known before it is over, so only the answer tells.
@@ -123,11 +127,16 @@ public class IndexWorkspaceTool {
             report.stageMillis.putAll(run.stageMillis());
             report.durationMillis = millisSince(start);
             return new ToolResult(
-                    "Indexed " + paths.size() + " project(s).\n" + describe(Result.of(model), published),
-                    structured(Result.of(model), published, startedAt, false));
+                    "Indexed " + paths.size() + " project(s).\n" + describe(Result.of(model), committed),
+                    structured(Result.of(model), committed, startedAt, false));
         } catch (CancellationException _) {
             return ToolResult.error("Indexing was cancelled. The previous results are unchanged.");
         } catch (Exception | StackOverflowError e) {
+            if (committed != null) {
+                return ToolResult.error("Snapshot " + committed.attempt().id()
+                        + " was stored, but its summary could not be produced. Active snapshot "
+                        + committed.active().id() + ". " + e);
+            }
             // Without an answer the client would wait forever, however unusual the code is.
             return ToolResult.error(
                     "Error indexing workspace: " + (e.getMessage() == null ? e.toString() : e.getMessage())

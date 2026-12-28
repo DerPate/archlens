@@ -11,6 +11,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ToolCallsTest {
     private final ToolCalls calls = new ToolCalls();
@@ -38,6 +40,24 @@ class ToolCallsTest {
 
         calls.finish(meta("5"));
         assertThat(cancelled("5")).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void escapedMethodsCancelQueuedAndRunningCalls(boolean escapeCall) throws IOException {
+        String call = "{\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"x\"}}";
+        String cancel = "{\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":5}}";
+        if (escapeCall) call = call.replace("/", "\\/");
+        else cancel = cancel.replace("/", "\\/");
+        observe(call, cancel);
+        assertThat(cancelled("5")).isTrue();
+        calls.finish(meta("5"));
+
+        observe(call);
+        IndexRun run = new IndexRun();
+        calls.find(meta("5")).start(run);
+        assertThat(observe(cancel)).isEmpty();
+        assertThat(run.isCancelled()).isTrue();
     }
 
     @Test

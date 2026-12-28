@@ -34,7 +34,7 @@ public record CallableId(String value) {
                         ",", parameterTypes.stream().map(CallableId::escape).toList()) + ")");
     }
 
-    private static String escape(String part) {
+    static String escape(String part) {
         StringBuilder result = new StringBuilder(part.length());
         for (char c : part.toCharArray()) {
             if ("%|#(),".indexOf(c) >= 0) {

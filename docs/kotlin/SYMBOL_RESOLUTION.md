@@ -27,6 +27,19 @@ Follow [source-level callable identity](../adr/0004-source-callable-identity.md)
 
 Keep a call site's location separate from the target identity. Two calls to the same overload at different locations supply distinct evidence. When an interface method resolves but its implementation is unknown, record the interface call without inventing a concrete dispatch edge.
 
+## Kotlin component IDs
+
+Before linking, ArchLens checks the names of all Kotlin types and files against each other and
+the application and Java component IDs. Unique names and Java IDs stay unchanged. When a name is
+taken, each affected Kotlin component gets the application prefix used in callable IDs, with the
+same escaping. For example, `shop|app.Main.kt` owns `shop|app.Main.kt#main`. Its source name remains
+`app.Main.kt`. Reversing the input paths leaves these IDs unchanged.
+
+Resolve JVM facades and companion owners in the declaring module before choosing a component.
+Interface dispatch uses the module of the resolved supertype. An ambiguous receiver cannot select
+an arbitrary project's component. If two declarations within a module still conflict, the affected
+file counts as failed and `get_index_diagnostics` reports `identity-collision`.
+
 ## Reference extraction
 
 Implemented in M7. The worker reads a project's files twice: first it records every declaration, then what each one uses, so that a target gets the name it was declared with. Each use has a [kind](../../src/main/java/dev/dominikbreu/archlens/extractor/frontend/ReferenceKind.java) and a status.

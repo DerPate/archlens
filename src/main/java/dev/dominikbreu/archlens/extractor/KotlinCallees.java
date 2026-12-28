@@ -61,7 +61,7 @@ final class KotlinCallees {
     /**
      * What a call reaches.
      *
-     * @param component component of the declaring type
+     * @param component component of the declaring type, or null if several types fit
      * @param method name in the source, or the name the call uses if no declaration has it
      * @param callable identity, or {@code null} if the member is a plain property or generated
      * @param ambiguous whether several declarations fit
@@ -159,26 +159,30 @@ final class KotlinCallees {
     }
 
     private Callee callee(Receiver receiver, String name, CtAbstractInvocation<?> call) {
+        // The call belongs to Kotlin, but choosing any one of these components would invent a target.
+        if (receiver.ambiguous()) return new Callee(null, name, null, true, null);
         List<String> types = call.getArguments().stream()
                 .map(argument -> argument.getType() == null ? "?" : JavaCallables.erased(argument.getType()))
                 .toList();
         List<Symbol> members = symbols.members(module, receiver.type(), name, types.size(), types);
-        if (receiver.ambiguous() || members.size() > 1) {
-            return new Callee(WorkspaceSymbols.component(receiver.type()), name, null, true, null);
+        if (members.size() > 1) {
+            return new Callee(symbols.component(receiver.type()), name, null, true, null);
         }
         if (members.isEmpty()) {
-            return new Callee(WorkspaceSymbols.component(receiver.type()), name, null, false, null);
+            return new Callee(symbols.component(receiver.type()), name, null, false, null);
         }
         Symbol member = members.getFirst();
-        ComponentId component = component(member.key().owner(), receiver.type());
+        ComponentId component = component(member, receiver.type());
         return member.declaration() instanceof CallableDeclaration callable
                 ? new Callee(component, member.key().name(), symbols.identity(member), false, callable.returnType())
                 : new Callee(component, name, null, false, null);
     }
 
-    private ComponentId component(String owner, Symbol receiver) {
-        Resolution declaring = symbols.registry().resolve(module, SymbolKey.type(owner));
-        return WorkspaceSymbols.component(
+    private ComponentId component(Symbol member, Symbol receiver) {
+        Resolution declaring = symbols.registry()
+                .resolve(member.module(), SymbolKey.type(member.key().owner()));
+        if (declaring.status() == ResolutionStatus.AMBIGUOUS) return null;
+        return symbols.component(
                 declaring.candidates().isEmpty()
                         ? receiver
                         : declaring.candidates().getFirst());

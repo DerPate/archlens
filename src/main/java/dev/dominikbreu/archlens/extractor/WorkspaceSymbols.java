@@ -3,6 +3,7 @@ package dev.dominikbreu.archlens.extractor;
 import dev.dominikbreu.archlens.extractor.frontend.CallableDeclaration;
 import dev.dominikbreu.archlens.extractor.frontend.CallableTrait;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendModule;
+import dev.dominikbreu.archlens.extractor.frontend.Language;
 import dev.dominikbreu.archlens.extractor.frontend.Resolution;
 import dev.dominikbreu.archlens.extractor.frontend.ResolutionStatus;
 import dev.dominikbreu.archlens.extractor.frontend.Symbol;
@@ -33,6 +34,7 @@ import java.util.stream.Stream;
 final class WorkspaceSymbols {
     private final SymbolRegistry registry;
     private final Map<AppId, String> modules;
+    private final Set<String> scopedKotlin;
     private final Map<String, AppId> applications = new HashMap<>();
     private final Map<CallableId, Symbol> identified = new HashMap<>();
     /** Methods that the Java code of each application calls. */
@@ -45,6 +47,11 @@ final class WorkspaceSymbols {
      * @param modules registry module id of each application
      */
     WorkspaceSymbols(SymbolRegistry registry, Map<AppId, String> modules) {
+        this(registry, modules, Set.of());
+    }
+
+    WorkspaceSymbols(SymbolRegistry registry, Map<AppId, String> modules, Set<String> scopedKotlin) {
+        this.scopedKotlin = Set.copyOf(scopedKotlin);
         this.registry = registry;
         this.modules = Map.copyOf(modules);
         modules.forEach((application, module) -> applications.put(module, application));
@@ -72,10 +79,16 @@ final class WorkspaceSymbols {
     }
 
     /** Names the component of a declared type. A companion object belongs to that of the type around it. */
-    static ComponentId component(Symbol type) {
-        return type.declaration() instanceof TypeDeclaration declared && declared.kind() == TypeKind.COMPANION
-                ? ComponentId.of(declared.owner())
-                : ComponentId.of(type.key().name());
+    ComponentId component(Symbol type) {
+        if (type.language() != Language.KOTLIN) return ComponentId.of(type.key().name());
+        String name = type.declaration() instanceof TypeDeclaration declared && declared.kind() == TypeKind.COMPANION
+                ? declared.owner()
+                : type.key().name();
+        return kotlinComponent(application(type.module()), name);
+    }
+
+    ComponentId kotlinComponent(AppId app, String name) {
+        return scopedKotlin.contains(name) ? ComponentId.scoped(app, name) : ComponentId.of(name);
     }
 
     /**

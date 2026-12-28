@@ -82,11 +82,8 @@ final class ToolCalls {
 
     /** Returns the message to pass on, or {@code null} if it is dealt with. */
     private byte[] receive(byte[] line) {
-        String text = new String(line, StandardCharsets.UTF_8);
-        // Most messages are neither, and parsing them twice would be a waste.
-        if (!text.contains("tools/call") && !text.contains("notifications/cancelled")) return line;
         try {
-            if (!(JSON.readTree(text) instanceof ObjectNode message)) return line;
+            if (!(JSON.readTree(line) instanceof ObjectNode message)) return line;
             String method = message.path("method").asString("");
             JsonNode params = message.path("params");
             if ("notifications/cancelled".equals(method)) {

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -67,6 +68,121 @@ class PackagedKotlinIT {
             // Queries do not need the compiler.
             assertThat(restarted.workers()).isEmpty();
         }
+    }
+
+    @Test
+    void identicalKotlinNamesStayWithTheirProject() throws Exception {
+        Path shop = temp.resolve("shop");
+        Path billing = temp.resolve("billing");
+        List<String> paths = List.of(shop.toString(), billing.toString());
+        for (Path project : List.of(shop, billing)) {
+            write(project, "build.gradle.kts", "");
+            write(project, "src/main/kotlin/Main.kt", "fun main() { println(\"" + project.getFileName() + "\") }");
+        }
+        try (PackagedServer server = new PackagedServer(temp)) {
+            JsonNode result = server.tool("index_workspace", Map.of("paths", paths, "force", true))
+                    .path("structuredContent");
+            assertThat(result.path("status").asString()).isEqualTo("complete");
+            assertThat(result.path("appCount").asInt()).isEqualTo(2);
+            assertThat(result.path("entrypointCount").asInt()).isEqualTo(2);
+            assertThat(result.path("componentCount").asInt()).isEqualTo(2);
+            assertOwnership(server);
+            for (Path project : List.of(shop, billing)) {
+                write(project, "src/main/kotlin/Main.kt", "fun main() { shared.Service().run() }");
+                write(project, "src/main/kotlin/Service.kt", """
+                        package shared
+                        interface Port { fun run() }
+                        class Service : Port { override fun run() {} }
+                        fun execute(port: Port) { port.run() }
+                        """);
+                write(project, "src/main/java/Caller.java", """
+                        package %s;
+                        import shared.ServiceKt;
+                        class Caller { void call() { ServiceKt.execute(new shared.Service()); } }
+                        """.formatted(project.getFileName()));
+            }
+            for (var order : List.of(paths, paths.reversed())) {
+                server.tool("index_workspace", Map.of("paths", order, "force", true));
+                assertLocalCalls(server);
+            }
+        }
+        try (PackagedServer server = new PackagedServer(temp)) {
+            assertLocalCalls(server);
+            assertThat(server.tool("index_workspace", Map.of("paths", paths.reversed()))
+                            .path("structuredContent")
+                            .path("reused")
+                            .asBoolean())
+                    .isTrue();
+            assertLocalCalls(server);
+        }
+    }
+
+    @Test
+    void conflictingDeclarationsWithinOneModuleAreReported() throws Exception {
+        Path shop = temp.resolve("shop");
+        write(shop, "build.gradle.kts", "");
+        write(shop, "src/main/kotlin/First.kt", "package shared\nclass Service");
+        write(shop, "src/main/kotlin/Second.kt", "package shared\nclass Service");
+        try (PackagedServer server = new PackagedServer(temp)) {
+            JsonNode result = server.run(shop);
+            assertThat(result.path("status").asString()).isEqualTo("partial");
+            assertThat(result.path("coverage").findValue("failedFiles").asInt()).isPositive();
+            assertThat(server.tool("get_index_diagnostics", Map.of("category", "identity-collision"))
+                            .path("structuredContent")
+                            .path("diagnostics")
+                            .toString())
+                    .contains("shared.Service", ".kt");
+        }
+    }
+
+    private static void assertOwnership(PackagedServer server) throws IOException {
+        var owns = edges(server, "OWNS");
+        var starts = edges(server, "STARTS_AT");
+        assertThat(starts).hasSize(2);
+        for (String app : List.of("shop", "billing")) {
+            String main = app + "|Main.kt";
+            assertThat(owns).anySatisfy(edge -> {
+                assertThat(edge.path("fromId").asString()).isEqualTo(app);
+                assertThat(edge.path("toId").asString()).isEqualTo(main);
+            });
+            assertThat(starts).anySatisfy(edge -> {
+                assertThat(edge.path("fromId").asString()).isEqualTo(main + "#main");
+                assertThat(edge.path("toId").asString()).isEqualTo(main);
+            });
+        }
+    }
+
+    private static Collection<JsonNode> edges(PackagedServer server, String label) throws IOException {
+        return server.tool("query_architecture_graph", Map.of("action", "find_edges", "label", label))
+                .path("structuredContent")
+                .path("edges")
+                .values();
+    }
+
+    private static void assertLocalCalls(PackagedServer server) throws IOException {
+        assertOwnership(server);
+        var calls = edges(server, "CALLS");
+        for (String app : List.of("shop", "billing")) {
+            assertThat(calls).anySatisfy(edge -> {
+                assertThat(edge.path("fromId").asString()).isEqualTo(app + "|Main.kt");
+                assertThat(edge.path("toId").asString()).isEqualTo(app + "|shared.Service");
+                assertThat(PackagedServer.property(edge, "toCallable")).isEqualTo(app + "|shared.Service#run()");
+            });
+            assertThat(calls).anySatisfy(edge -> {
+                assertThat(edge.path("fromId").asString()).isEqualTo(app + ".Caller");
+                assertThat(edge.path("toId").asString()).isEqualTo(app + "|shared.Service.kt");
+                assertThat(PackagedServer.property(edge, "toCallable"))
+                        .isEqualTo(app + "|shared.Service.kt#execute(shared.Port)");
+            });
+            assertThat(calls).anySatisfy(edge -> {
+                assertThat(edge.path("fromId").asString()).isEqualTo(app + "|shared.Port");
+                assertThat(edge.path("toId").asString()).isEqualTo(app + "|shared.Service");
+            });
+        }
+        assertThat(calls).allSatisfy(edge -> {
+            String owner = PackagedServer.property(edge, "fromCallable").split("\\|")[0];
+            assertThat(edge.path("toId").asString()).startsWith(owner + "|");
+        });
     }
 
     @Test
@@ -393,8 +509,9 @@ class PackagedKotlinIT {
         }
     }
 
-    @Test
-    void aCancelledRunIsNotAnsweredAndChangesNothing() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"", "tools/call", "notifications/cancelled"})
+    void aCancelledRunIsNotAnsweredAndChangesNothing(String escape) throws Exception {
         Path app = temp.resolve("app");
         write(app, "src/main/kotlin/p/A.kt", "package p\nclass A");
         try (PackagedServer server = new PackagedServer(temp)) {
@@ -402,6 +519,7 @@ class PackagedKotlinIT {
             write(app, "src/main/kotlin/p/A.kt", "package p\nclass Changed");
             List<Long> worker = server.workers();
 
+            server.escapeMethod = escape.isEmpty() ? null : escape;
             int run = server.start(app);
             assertThat(server.awaitProgress("Analyzing")).isEqualTo(3);
             server.cancel(run);

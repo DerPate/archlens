@@ -48,6 +48,7 @@ final class KotlinFlows {
 
     private final IndexRun run;
     private final SymbolRegistry registry;
+    private final WorkspaceSymbols symbols;
     private final Map<Site, Body> bodies = new LinkedHashMap<>();
     private final Map<Site, Set<String>> returns = new HashMap<>();
     /** What a property's name stands for: itself if it is changed, and state it is only a view of. */
@@ -96,6 +97,7 @@ final class KotlinFlows {
      */
     KotlinFlows(Collection<ModuleFacts> modules, WorkspaceSymbols symbols, IndexRun run) {
         this.run = run;
+        this.symbols = symbols;
         this.registry = symbols.registry();
         List<ModuleFacts> kotlin = modules.stream()
                 .filter(facts -> facts.language() == Language.KOTLIN)
@@ -267,9 +269,9 @@ final class KotlinFlows {
     private String component(Site property) {
         Resolution owner = registry.resolve(
                 property.module(), SymbolKey.type(property.key().owner()));
-        return owner.candidates().isEmpty()
-                ? property.key().owner()
-                : WorkspaceSymbols.component(owner.candidates().getFirst()).serialize();
+        return owner.status() == ResolutionStatus.RESOLVED
+                ? symbols.component(owner.candidates().getFirst()).serialize()
+                : property.key().owner();
     }
 
     // ── values ───────────────────────────────────────────────────────────────

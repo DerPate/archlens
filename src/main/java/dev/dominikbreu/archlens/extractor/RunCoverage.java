@@ -9,9 +9,11 @@ import dev.dominikbreu.archlens.extractor.kotlin.KotlinWorker;
 import dev.dominikbreu.archlens.model.IndexReport;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import spoon.Launcher;
@@ -29,12 +31,15 @@ final class RunCoverage {
      * @param input what it was given
      * @param module name of the module in the graph
      * @param report report to extend
+     * @param conflicts files whose declarations could not be distinguished
      */
-    static void add(ModuleFacts facts, FrontendModule input, String module, IndexReport report) {
+    static void add(ModuleFacts facts, FrontendModule input, String module, IndexReport report, Set<String> conflicts) {
         String language = name(facts.language());
         boolean kotlin = facts.language() == Language.KOTLIN;
         int discovered = input.pathsIn(facts.language()).size();
-        int failed = facts.failedSources().size();
+        Set<String> failures = new HashSet<>(facts.failedSources());
+        failures.addAll(conflicts);
+        int failed = failures.size();
         ReferenceCounts counts = facts.counts();
         report.coverage.add(new IndexReport.Coverage(
                 module,

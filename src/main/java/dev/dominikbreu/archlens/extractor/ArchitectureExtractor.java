@@ -304,16 +304,17 @@ public class ArchitectureExtractor {
         run.interruptibly(() -> ExtractionSession.run(known, frontends, extraction -> {
             run.enter(Stage.LINKING);
             // Java may depend on Kotlin components, so they come first.
-            KotlinComponents kotlin = new KotlinComponents(model);
+            WorkspaceSymbols symbols = new WorkspaceSymbols(
+                    extraction.registry(), moduleByApp, KotlinComponents.collisions(model, extraction.facts()));
+            KotlinComponents kotlin = new KotlinComponents(model, symbols);
             for (ModuleFacts facts : extraction.facts()) {
                 ModuleWork work = workByModule.get(facts.module());
                 warnAboutFailures(facts, work, model);
-                RunCoverage.add(facts, inputById.get(facts.module()), work.app().name, model.report);
-                if (facts.language() == Language.KOTLIN) {
-                    kotlin.add(facts, work.app(), work.module().mainClass());
-                }
+                Set<String> conflicts = facts.language() == Language.KOTLIN
+                        ? kotlin.add(facts, work.app(), work.module().mainClass())
+                        : Set.of();
+                RunCoverage.add(facts, inputById.get(facts.module()), work.app().name, model.report, conflicts);
             }
-            WorkspaceSymbols symbols = new WorkspaceSymbols(extraction.registry(), moduleByApp);
             pass2Enrichment(modules, model, symbols, run);
             run.check();
             new KotlinLinker(model, symbols, extraction.facts(), run).link();

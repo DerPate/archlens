@@ -8,7 +8,6 @@ import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -38,6 +37,7 @@ final class SnapshotStore {
 
     private static final String GRAPH_PREFIX = "architecture-graph.v3.";
     private static final String GRAPH_SUFFIX = ".graphson";
+    private static final String MARKER = "active-workspace.txt";
     private static final String MANIFEST = "snapshots.v3.json";
     private static final String STAGING_PREFIX = ".staging-";
     /** Graph files of versions before snapshots. */
@@ -56,6 +56,8 @@ final class SnapshotStore {
         VALIDATED,
         /** The file has its final name, but no manifest mentions it. */
         PLACED,
+        /** Readers still use the previous workspace until the manifest names the new graph. */
+        MARKED,
         /** The manifest names it. */
         ACTIVATED
     }
@@ -90,15 +92,72 @@ final class SnapshotStore {
         void writeTo(OutputStream out) throws IOException;
     }
 
+    private final Path root;
+    private final String workspace;
     private final Path directory;
 
     /**
      * Opens the snapshots of a workspace.
      *
-     * @param directory directory of the workspace, which may not exist
+     * @param root cache directory
+     * @param workspace workspace key
      */
-    SnapshotStore(Path directory) {
-        this.directory = directory.toAbsolutePath().normalize();
+    SnapshotStore(Path root, String workspace) {
+        this.root = root.toAbsolutePath().normalize();
+        this.workspace = workspace;
+        this.directory = this.root.resolve("workspaces").resolve(workspace);
+    }
+
+    Path directory() {
+        return directory;
+    }
+
+    /**
+     * A switch in progress records the destination, candidate id and fallback workspace in the marker.
+     * The manifest rename commits both changes, even if the writer dies before simplifying the marker.
+     */
+    static String activeWorkspace(Path root) throws IOException {
+        String marker;
+        try {
+            marker = Files.readString(root.resolve(MARKER));
+        } catch (NoSuchFileException _) {
+            return null;
+        }
+        String[] parts = marker.strip().split("\n", -1);
+        if (!ModelCache.validWorkspace(parts[0])) return null;
+        if (parts.length == 1) return parts[0];
+        if (parts.length != 3 || !SNAPSHOT_ID.matcher(parts[1]).matches()) return null;
+        if (new SnapshotStore(root, parts[0]).readForUpdate().retains(parts[1])) return parts[0];
+        return ModelCache.validWorkspace(parts[2]) ? parts[2] : null;
+    }
+
+    /** Serialize changes to the shared marker, including activation of an existing snapshot. */
+    boolean reactivate(String id, Runnable beforeActivation) throws IOException {
+        return locked(root, () -> {
+            if (!id.equals(manifest().complete())) return false;
+            beforeActivation.run();
+            replace(root.resolve(MARKER), workspace);
+            return true;
+        });
+    }
+
+    private void activate(String id, Manifest after, Consumer<Step> observer) throws IOException {
+        locked(root, () -> {
+            Path marker = root.resolve(MARKER);
+            String previous = activeWorkspace(root);
+            boolean switching = !workspace.equals(previous);
+            replace(marker, switching ? workspace + "\n" + id + "\n" + Objects.toString(previous, "-") : workspace);
+            observer.accept(Step.MARKED);
+            replace(directory.resolve(MANIFEST), JSON.writeValueAsString(after));
+            if (switching) {
+                try {
+                    replace(marker, workspace);
+                } catch (IOException | RuntimeException failure) {
+                    LOG.warn("Snapshot committed, keeping the conditional workspace marker", failure);
+                }
+            }
+            return null;
+        });
     }
 
     /**
@@ -114,35 +173,58 @@ final class SnapshotStore {
      */
     Manifest publish(String id, boolean complete, String inputs, GraphStore graph, Consumer<Step> observer)
             throws IOException {
-        ReentrantLock lock = LOCKS.computeIfAbsent(directory, _ -> new ReentrantLock());
-        lock.lock();
-        try (FileChannel channel = FileChannel.open(
-                        directory.resolve(".lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-                FileLock _ = lock(channel)) {
+        return locked(directory, () -> {
             Manifest before = readForUpdate();
             // Nobody else publishes now, so whatever the manifest does not name is left over. Without a usable
             // manifest that is only certain once there is a new one.
+            if (before.retains(id)) throw new IOException("Snapshot id is already in use: " + id);
             if (!Manifest.EMPTY.equals(before)) removeAllBut(before);
             Path staged = directory.resolve(STAGING_PREFIX + id);
             Path placed = file(id);
-            boolean activated = false;
+            Manifest after = before.with(id, complete, inputs);
             try {
                 writeAndValidate(staged, graph, observer);
                 Files.move(staged, placed, StandardCopyOption.ATOMIC_MOVE);
                 observer.accept(Step.PLACED);
-                Manifest after = before.with(id, complete, inputs);
-                replace(directory.resolve(MANIFEST), JSON.writeValueAsString(after));
-                activated = true;
+                activate(id, after, observer);
+            } catch (IOException | RuntimeException failure) {
+                Files.deleteIfExists(staged);
+                Files.deleteIfExists(placed);
+                throw failure;
+            }
+            try {
                 removeAllBut(after);
                 observer.accept(Step.ACTIVATED);
-                return after;
-            } finally {
-                Files.deleteIfExists(staged);
-                if (!activated) Files.deleteIfExists(placed);
+            } catch (IOException | RuntimeException failure) {
+                LOG.warn("Snapshot committed, deferring cleanup", failure);
             }
+            return after;
+        });
+    }
+
+    @FunctionalInterface
+    private interface Update<T> {
+        T run() throws IOException;
+    }
+
+    /** Writers in one JVM also need a local lock. A close failure cannot undo a committed update. */
+    private static <T> T locked(Path directory, Update<T> update) throws IOException {
+        ReentrantLock lock = LOCKS.computeIfAbsent(directory, _ -> new ReentrantLock());
+        lock.lock();
+        T result = null;
+        boolean done = false;
+        try (FileChannel channel = FileChannel.open(
+                        directory.resolve(".lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                FileLock _ = channel.lock()) {
+            result = update.run();
+            done = true;
+        } catch (IOException | RuntimeException failure) {
+            if (!done) throw failure;
+            LOG.warn("Could not close the cache lock", failure);
         } finally {
             lock.unlock();
         }
+        return result;
     }
 
     private static void writeAndValidate(Path staged, GraphStore graph, Consumer<Step> observer) throws IOException {
@@ -163,16 +245,6 @@ final class SnapshotStore {
             throw given;
         } catch (Exception failure) {
             throw new IOException("Failed to serialize graph: " + failure.getMessage(), failure);
-        }
-    }
-
-    /** Locks out other processes, or carries on without if the file system cannot. */
-    private static FileLock lock(FileChannel channel) {
-        try {
-            return channel.lock();
-        } catch (IOException unsupported) {
-            LOG.warn("Cannot lock the cache; do not index one workspace from two servers at once", unsupported);
-            return null;
         }
     }
 
@@ -298,17 +370,14 @@ final class SnapshotStore {
      * @param content its new content
      * @throws IOException if that is impossible; the previous content then remains
      */
-    static void replace(Path file, String content) throws IOException {
+    private static void replace(Path file, String content) throws IOException {
         Path next = Files.createTempFile(Objects.requireNonNull(file.getParent()), STAGING_PREFIX, null);
         try {
             write(next, out -> out.write(content.getBytes(StandardCharsets.UTF_8)));
-            try {
-                Files.move(next, file, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException _) {
-                Files.move(next, file, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
+            Files.move(next, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException failure) {
             Files.deleteIfExists(next);
+            throw failure;
         }
     }
 
