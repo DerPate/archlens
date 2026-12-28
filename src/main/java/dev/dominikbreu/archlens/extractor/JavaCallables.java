@@ -9,9 +9,13 @@ import dev.dominikbreu.archlens.model.ids.CallableId;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
+import spoon.reflect.CtModel;
+import spoon.reflect.code.CtInvocation;
 import spoon.reflect.declaration.CtExecutable;
 import spoon.reflect.declaration.CtMethod;
 import spoon.reflect.declaration.CtType;
@@ -19,6 +23,7 @@ import spoon.reflect.declaration.CtTypeMember;
 import spoon.reflect.reference.CtArrayTypeReference;
 import spoon.reflect.reference.CtTypeParameterReference;
 import spoon.reflect.reference.CtTypeReference;
+import spoon.reflect.visitor.filter.TypeFilter;
 
 /** Derives callable identities from Spoon declarations. */
 final class JavaCallables {
@@ -41,6 +46,19 @@ final class JavaCallables {
                 null,
                 executable.getSimpleName(),
                 parameterTypes(executable));
+    }
+
+    /** Lists the methods that code calls on other objects as {@code type#name}, with the type the caller sees. */
+    static Set<String> calledMethods(CtModel model) {
+        Set<String> called = new HashSet<>();
+        for (CtInvocation<?> call : model.getElements(new TypeFilter<CtInvocation<?>>(CtInvocation.class))) {
+            CtTypeReference<?> type =
+                    call.getTarget() == null ? null : call.getTarget().getType();
+            if (type != null) {
+                called.add(type.getQualifiedName() + "#" + call.getExecutable().getSimpleName());
+            }
+        }
+        return called;
     }
 
     /** Lists the erased types of the declared parameters. */

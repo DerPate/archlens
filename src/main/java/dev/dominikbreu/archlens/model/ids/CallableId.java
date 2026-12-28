@@ -47,6 +47,16 @@ public record CallableId(String value) {
     }
 
     /**
+     * Tells whether a type declares the callable, which it may only have inherited.
+     *
+     * @param owner qualified type name
+     * @return whether the type is the declaring one
+     */
+    public boolean isDeclaredIn(String owner) {
+        return value.startsWith(escape(owner) + "#", value.indexOf('|') + 1);
+    }
+
+    /**
      * Restores an identity from its serialized form.
      *
      * @param value serialized identity, or {@code null}

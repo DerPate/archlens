@@ -1,6 +1,7 @@
 package dev.dominikbreu.archlens.extractor;
 
 import dev.dominikbreu.archlens.extractor.frontend.CallableDeclaration;
+import dev.dominikbreu.archlens.extractor.frontend.CallableTrait;
 import dev.dominikbreu.archlens.extractor.frontend.FrontendModule;
 import dev.dominikbreu.archlens.extractor.frontend.Resolution;
 import dev.dominikbreu.archlens.extractor.frontend.ResolutionStatus;
@@ -34,6 +35,8 @@ final class WorkspaceSymbols {
     private final Map<AppId, String> modules;
     private final Map<String, AppId> applications = new HashMap<>();
     private final Map<CallableId, Symbol> identified = new HashMap<>();
+    /** Methods that the Java code of each application calls. */
+    private final Map<AppId, Set<String>> calledMethods = new HashMap<>();
 
     /**
      * Creates a view of an open registry.
@@ -215,6 +218,72 @@ final class WorkspaceSymbols {
         List<Symbol> fitting =
                 fitting(registry.callables(module, owner, name), List.of(owner), name, arguments, parameterTypes);
         return fitting.size() == 1 ? identity(fitting.getFirst()) : null;
+    }
+
+    /**
+     * Records the methods that the Java code of an application calls.
+     *
+     * @param application application with the calls
+     * @param methods called methods as {@code type#name}, with the type the caller sees
+     */
+    void calls(AppId application, Set<String> methods) {
+        calledMethods.put(application, methods);
+    }
+
+    /**
+     * Tells whether Java code of another application calls a method.
+     *
+     * @param application application that declares the method
+     * @param method the method as {@code type#name}
+     * @return whether another application calls it
+     */
+    boolean calledElsewhere(AppId application, String method) {
+        return calledMethods.entrySet().stream()
+                .anyMatch(calls ->
+                        !calls.getKey().equals(application) && calls.getValue().contains(method));
+    }
+
+    /**
+     * Identifies the code a type inherits under a name, in the nearest superclass or else in an interface.
+     *
+     * @param from application containing the call
+     * @param owner type receiving the call, which has no fitting method itself
+     * @param name method name
+     * @param arguments number of arguments
+     * @param parameterTypes erased parameter types the call was bound to, or {@code null} if unknown
+     * @return the identity, or {@code null} unless exactly one method with code fits
+     */
+    CallableId inherited(AppId from, String owner, String name, int arguments, List<String> parameterTypes) {
+        String module = from == null ? null : modules.get(from);
+        if (module == null) return null;
+        Set<String> visited = new HashSet<>();
+        Deque<String> classes = new ArrayDeque<>(List.of(owner));
+        Deque<String> interfaces = new ArrayDeque<>();
+        while (!classes.isEmpty() || !interfaces.isEmpty()) {
+            String current = classes.isEmpty() ? interfaces.poll() : classes.poll();
+            if (!visited.add(current)) continue;
+            Resolution type = registry.resolve(module, SymbolKey.type(current));
+            if (type.status() != ResolutionStatus.RESOLVED
+                    || !(type.candidates().getFirst().declaration() instanceof TypeDeclaration declared)) continue;
+            if (!current.equals(owner)) {
+                List<Symbol> withCode = registry.callables(module, current, name).stream()
+                        .filter(symbol -> symbol.declaration() instanceof CallableDeclaration callable
+                                && !callable.traits().contains(CallableTrait.ABSTRACT))
+                        .toList();
+                List<Symbol> fitting = fitting(withCode, List.of(current), name, arguments, parameterTypes);
+                if (!fitting.isEmpty()) return fitting.size() == 1 ? identity(fitting.getFirst()) : null;
+            }
+            for (String supertype : declared.supertypes()) {
+                (isInterface(module, supertype) ? interfaces : classes).add(supertype);
+            }
+        }
+        return null;
+    }
+
+    private boolean isInterface(String module, String type) {
+        return registry.resolve(module, SymbolKey.type(type)).candidates().stream()
+                .anyMatch(candidate -> candidate.declaration() instanceof TypeDeclaration declared
+                        && declared.kind() == TypeKind.INTERFACE);
     }
 
     /** An array in last position may be a variable argument list; the facts do not tell. */

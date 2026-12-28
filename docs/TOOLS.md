@@ -640,6 +640,21 @@ them. Accessor chains that represent collection-state ownership, such as
 `store().cache().put(...)`, are represented separately as
 `receiverEvidence=accessor-state-owner` with medium confidence.
 
+**Inherited Java code:** a component runs the methods it inherits from base classes and default methods of its own
+module itself, so their calls, sinks and state accesses are attributed to the component. `fromCallable` names the
+base class that declares the code, and `super.x()` is a call within the component. For each subclass:
+
+- Calls on the object itself reach the subclass's overrides.
+- A field of a base class whose declared type names no component, such as `CrudRepository<T, ID>`, holds what the
+  subclass passes to `super(...)`, or else the component its type arguments select. These calls have
+  `receiverEvidence=inherited-field`. If several components are possible, there is no edge.
+- Only inherited methods that indexed Java code calls in the component are followed.
+- In inherited code, calls on a parameter or local variable with several possible targets are left out. They depend on
+  the caller, not on the subclass.
+
+Base classes in other modules are not followed. Messaging destinations and `EntityManager` operations in base classes
+that are no components are not reported either.
+
 **Kotlin:** values are followed exactly instead of by name. A sink is reported only if the code hands the
 tracked value to it, through local variables, scope functions, extension receivers, lambdas run in place,
 captured variables, properties, `lazy` and class delegates, or results of other functions. The following is

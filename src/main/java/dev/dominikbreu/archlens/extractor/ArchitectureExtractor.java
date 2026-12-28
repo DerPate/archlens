@@ -332,6 +332,9 @@ public class ArchitectureExtractor {
     /** Phase 2: enrich the component registry using the pass-1 Spoon models. */
     private void pass2Enrichment(
             List<ModuleWork> modules, ArchitectureModel model, WorkspaceSymbols symbols, IndexRun run) {
+        if (modules.size() > 1) {
+            for (ModuleWork work : modules) symbols.calls(work.app().id, JavaCallables.calledMethods(work.ctModel));
+        }
         int linked = 0;
         for (ModuleWork work : modules) {
             run.step(linked++, modules.size(), work.module().name());

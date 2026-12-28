@@ -352,6 +352,9 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   `ambiguous=true`; review it as possible evidence rather than default traversal truth.
   Polymorphic receiver expansion is capped at 25 implementation targets by default; if
   `receiverExpansionCapped=true`, report that the flow is conservative.
+- Java components run inherited code of their module themselves: `fromCallable` then names the base class, and
+  `receiverEvidence=inherited-field` marks calls on a base class field that the subclass fills through `super(...)` or
+  its type arguments. Inherited methods that no indexed Java code calls in a component have no edges.
 - Receiver evidence is not a black/white getter skip rule. Keep direct business getter
   calls such as `invoice.getId()` or `dto.getInvoiceNumber()` as normal calls on the
   receiver and use `receiverLocalName` to keep data-flow tied to the actual variable.

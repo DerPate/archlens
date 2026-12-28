@@ -23,6 +23,7 @@ import spoon.reflect.code.CtConstructorCall;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtNewArray;
+import spoon.reflect.code.CtSuperAccess;
 import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.declaration.CtExecutable;
 import spoon.reflect.declaration.CtField;
@@ -304,6 +305,17 @@ public class ObjectFlowIndexBuilder {
             return ReceiverResolution.unresolved();
         }
         String methodName = invocation.getExecutable().getSimpleName();
+
+        if (target instanceof CtSuperAccess<?>) {
+            // The object itself: type arguments of the superclass say nothing about it.
+            CtType<?> caller = invocation.getParent(CtType.class);
+            CtTypeReference<?> superclass = caller == null ? null : caller.getSuperclass();
+            return superclass == null
+                    ? ReceiverResolution.unresolved()
+                    : ReceiverResolution.of(
+                            typeIndex.expandDeclaredType(superclass.getQualifiedName(), methodName),
+                            ReceiverResolutionPath.DECLARED_VARIABLE);
+        }
 
         if (target instanceof CtArrayRead<?> arrayRead) {
             String arrayName = variableName(arrayRead.getTarget());
