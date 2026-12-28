@@ -21,7 +21,7 @@ export const GRAPH_PRESETS: Preset[] = [
     id: 'state',
     name: 'State',
     nodeLabels: ['Component', 'Entrypoint'],
-    edgeLabels: ['READS_STATE', 'WRITES_STATE'],
+    edgeLabels: ['READS_STATE', 'WRITES_STATE', 'STARTS_AT'],
     visibleLimit: 1200
   },
   {

@@ -1273,50 +1273,66 @@ public class GraphQuery {
     }
 
     /**
-     * Returns a bounded snapshot of the whole graph: up to {@code limit} nodes (clamped to
-     * [1, 50000], default 5000) and every edge that connects two included nodes, plus metadata
-     * describing totals and whether the result was truncated.
+     * Returns a snapshot of the graph with every edge that connects two included nodes, plus
+     * metadata describing totals and what was left out. No node is included without what it belongs
+     * to, for example an entrypoint without its component.
      *
-     * @param limit the maximum number of nodes to include
+     * @param limit the maximum number of nodes to include, at most 50000; with 0, only single steps of
+     *     data flows are left out, and only if there are more than 5000 nodes. Nodes for which
+     *     {@link #isInternal} holds are not counted.
      * @return the graph snapshot
      */
     public GraphSnapshot snapshot(int limit) {
         lock.lock();
         try {
-            int nodeLimit = Math.clamp(limit <= 0 ? 5000 : limit, 1, 50_000);
             GraphSummary summary = summary();
             List<GraphNode> nodes = new ArrayList<>();
-            Set<GraphNodeId> includedIds = new LinkedHashSet<>();
-            Iterator<Vertex> vertexIterator = store.graph.vertices();
-            while (vertexIterator.hasNext() && nodes.size() < nodeLimit) {
-                GraphNode node = toNode(vertexIterator.next());
-                nodes.add(node);
-                includedIds.add(node.id());
-            }
+            store.graph.vertices().forEachRemaining(vertex -> nodes.add(toNode(vertex)));
             nodes.sort(NODE_ORDER);
-
             List<GraphEdge> edges = new ArrayList<>();
-            Iterator<Edge> edgeIterator = store.graph.edges();
-            while (edgeIterator.hasNext()) {
-                GraphEdge edge = toEdge(edgeIterator.next());
-                if (includedIds.contains(edge.fromId()) && includedIds.contains(edge.toId())) {
-                    edges.add(edge);
-                }
-            }
+            store.graph.edges().forEachRemaining(edge -> edges.add(toEdge(edge)));
             edges.sort(EDGE_ORDER);
+
+            SnapshotSelection selection = SnapshotSelection.of(
+                    nodes.stream()
+                            .map(node -> new SnapshotSelection.Node(node.id(), node.label(), isInternal(node)))
+                            .toList(),
+                    edges.stream()
+                            .map(edge -> new SnapshotSelection.Link(edge.fromId(), edge.toId(), edge.label()))
+                            .toList(),
+                    limit);
+            Set<GraphNodeId> includedIds = selection.nodeIds();
+            nodes.removeIf(node -> !includedIds.contains(node.id()));
+            edges.removeIf(edge -> !includedIds.contains(edge.fromId()) || !includedIds.contains(edge.toId()));
 
             GraphSnapshotMetadata metadata = new GraphSnapshotMetadata(
                     summary.nodeCount(),
                     summary.edgeCount(),
                     nodes.size(),
                     edges.size(),
-                    nodes.size() < summary.nodeCount(),
+                    !selection.omitted().isEmpty(),
                     summary.labels(),
-                    summary.edges());
+                    summary.edges(),
+                    selection.omitted());
             return new GraphSnapshot(metadata, List.copyOf(nodes), List.copyOf(edges));
         } finally {
             lock.unlock();
         }
+    }
+
+    /**
+     * Tells whether a node only helps to derive others and is not part of graph exports. REST interfaces are
+     * internal because their entrypoints already show the same route.
+     *
+     * @param node the node to check
+     * @return {@code true} if exports leave the node out
+     */
+    public static boolean isInternal(GraphNode node) {
+        return switch (node.label()) {
+            case "Container", "PipelineChain", "RuntimeFlow", "RuntimeFlowStep" -> true;
+            case "Interface" -> "rest_endpoint".equals(node.properties().get("interfaceType"));
+            default -> false;
+        };
     }
 
     /**
@@ -2368,6 +2384,7 @@ public class GraphQuery {
      * @param truncated whether the snapshot omitted nodes due to the limit
      * @param labels node count keyed by vertex label
      * @param edges edge count keyed by edge label
+     * @param omitted number of nodes left out, by label and without internal ones
      */
     public record GraphSnapshotMetadata(
             int nodeCount,
@@ -2376,7 +2393,8 @@ public class GraphQuery {
             int includedEdgeCount,
             boolean truncated,
             Map<String, Integer> labels,
-            Map<String, Integer> edges) {}
+            Map<String, Integer> edges,
+            Map<String, Integer> omitted) {}
 
     /**
      * A directed edge between two graph nodes.

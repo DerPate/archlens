@@ -2,7 +2,9 @@ package dev.dominikbreu.archlens.mcp.tools;
 
 import dev.dominikbreu.archlens.cache.GraphDataProjection;
 import dev.dominikbreu.archlens.cache.GraphQuery;
+import java.nio.file.Path;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -20,10 +22,37 @@ final class GraphExportJson {
 
     private GraphExportJson() {}
 
-    static String write(GraphQuery.GraphSnapshot snapshot, Instant generatedAt) throws Exception {
-        return MAPPER.writerWithDefaultPrettyPrinter()
-                .writeValueAsString(
-                        new Payload(SnapshotJson.from(snapshot), GraphDataProjection.from(snapshot), generatedAt));
+    static Export write(GraphQuery.GraphSnapshot snapshot, Instant generatedAt) throws Exception {
+        SnapshotJson exported = SnapshotJson.from(snapshot);
+        String json = MAPPER.writerWithDefaultPrettyPrinter()
+                .writeValueAsString(new Payload(exported, GraphDataProjection.from(snapshot), generatedAt));
+        return new Export(json, exported.metadata());
+    }
+
+    /** The written JSON and what the tools tell about it. */
+    record Export(String json, GraphQuery.GraphSnapshotMetadata metadata) {
+
+        ToolResult result(String title, Path output) {
+            Path path = output.toAbsolutePath();
+            int omitted = metadata.omitted().values().stream()
+                    .mapToInt(Integer::intValue)
+                    .sum();
+            Map<String, Object> structured = new LinkedHashMap<>();
+            structured.put("outputPath", path.toString());
+            structured.put("nodeCount", metadata.includedNodeCount());
+            structured.put("edgeCount", metadata.includedEdgeCount());
+            structured.put("omittedNodeCount", omitted);
+            String text = title + " to " + path + "\nNodes: " + metadata.includedNodeCount() + "\nEdges: "
+                    + metadata.includedEdgeCount();
+            if (omitted > 0) {
+                text += "\nIncomplete: " + omitted + " nodes did not fit and are left out ("
+                        + metadata.omitted().entrySet().stream()
+                                .map(entry -> entry.getValue() + " " + entry.getKey())
+                                .collect(Collectors.joining(", "))
+                        + "). Use a higher limit to export them.";
+            }
+            return new ToolResult(text, structured, false, omitted > 0);
+        }
     }
 
     record Payload(SnapshotJson snapshot, GraphDataProjection.ViewerProjections projections, Instant generatedAt) {}
@@ -31,7 +60,7 @@ final class GraphExportJson {
     record SnapshotJson(GraphQuery.GraphSnapshotMetadata metadata, List<NodeJson> nodes, List<EdgeJson> edges) {
         static SnapshotJson from(GraphQuery.GraphSnapshot snapshot) {
             List<GraphQuery.GraphNode> nodes = snapshot.nodes().stream()
-                    .filter(GraphExportJson::isPublicSnapshotNode)
+                    .filter(node -> !GraphQuery.isInternal(node))
                     .toList();
             Set<String> nodeIds = nodes.stream()
                     .map(node -> node.id().serialize())
@@ -46,17 +75,6 @@ final class GraphExportJson {
                     nodes.stream().map(NodeJson::from).toList(),
                     edges.stream().map(EdgeJson::from).toList());
         }
-    }
-
-    private static boolean isPublicSnapshotNode(GraphQuery.GraphNode node) {
-        if ("Interface".equals(node.label())
-                && "rest_endpoint".equals(node.properties().get("interfaceType"))) {
-            return false;
-        }
-        return switch (node.label()) {
-            case "Container", "PipelineChain", "RuntimeFlow", "RuntimeFlowStep" -> false;
-            default -> true;
-        };
     }
 
     private static boolean isPublicSnapshotEdge(GraphQuery.GraphEdge edge) {
@@ -83,7 +101,8 @@ final class GraphExportJson {
                         .collect(Collectors.groupingBy(
                                 GraphQuery.GraphEdge::label,
                                 java.util.TreeMap::new,
-                                Collectors.summingInt(ignoredEdge -> 1))));
+                                Collectors.summingInt(ignoredEdge -> 1))),
+                raw.omitted());
     }
 
     record NodeJson(String id, String label, String name, Map<String, Object> properties) {

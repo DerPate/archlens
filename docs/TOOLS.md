@@ -1527,8 +1527,8 @@ filtering, layout, and interaction to a frontend.
 
 The JSON shape is:
 
-- `snapshot.metadata`: total and included node/edge counts, truncation flag, and
-  node/edge label counts.
+- `snapshot.metadata`: total and included node/edge counts, truncation flag,
+  node/edge label counts, and the number of `omitted` nodes by label.
 - `snapshot.nodes`: public graph nodes with `id`, `label`, `name`, and
   `properties`. Internal/helper nodes such as `PipelineChain`, inferred
   `Container` layer buckets, `RuntimeFlow`, and `RuntimeFlowStep` are omitted
@@ -1551,7 +1551,14 @@ Arguments:
 - `outputPath` string, optional. Default `docs/GRAPH_DATA.json`.
   A symbolic link may not lead out of the working directory, an indexed application or a Git
   checkout that the path passes through.
-- `limit` integer, optional. Maximum graph nodes to export. Default `5000`.
+- `limit` integer, optional. Maximum graph nodes to export, at most `50000`. Without it, everything but the
+  single steps of data flows (`DataFlowStep`, `DataFlowNode`, `DataFlowBranch`, `DataFlowBranchArm`) is always
+  exported, and those are added up to `5000` nodes.
+
+No node is exported without what it belongs to: an entrypoint comes with its component, a data flow with its
+entrypoint and all its sinks, a sink with its component, and a message with its sender and receiver. The steps of a
+data flow are exported completely or not at all. If something is left out, the answer says how many nodes of which
+type (`omittedNodeCount`, `truncated`), and so do `snapshot.metadata.omitted` and the viewer.
 
 ---
 
@@ -1573,7 +1580,7 @@ Arguments:
 - `outputPath` string, optional. Default `docs/GRAPH_VIEWER.html`.
   A symbolic link may not lead out of the working directory, an indexed application or a Git
   checkout that the path passes through.
-- `limit` integer, optional. Maximum graph nodes to export. Default `5000`.
+- `limit` integer, optional. As for `export_graph_data`, including what is never left out.
 
 ---
 

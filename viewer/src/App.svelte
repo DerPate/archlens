@@ -1,7 +1,7 @@
 <script lang="ts">
   import cytoscape from 'cytoscape';
   import { onDestroy, onMount, tick } from 'svelte';
-  import { applyPreset, createInitialFilterState, visibleGraph } from './graph/filters';
+  import { applyPreset, createInitialFilterState, exploreNode, incompleteNotice, visibleGraph } from './graph/filters';
   import { buildElements, cytoscapeStyle, forceLayout, pipelineLayout, syncElements } from './graph/layout';
   import { embeddedGraph, loadGraphFromFile, loadGraphFromUrl } from './graph/loadGraph';
   import { pipelineSummaries, selectedPipelineGraph } from './graph/pipelines';
@@ -18,6 +18,7 @@
   let tooltip: { x: number; y: number; text: string } | null = null;
   let exploreClickedNode = false;
   let edgeOpacity = 0.26;
+  let edgeOpacityChosen = false;
   let renderLabels = true;
   let renderEdgeLabels = false;
   let selectedPipelineId: string | null = null;
@@ -72,8 +73,6 @@
   function setPayload(nextPayload: GraphPayload) {
     payload = nextPayload;
     state = createInitialFilterState(nextPayload);
-    // Faint lines keep dense graphs readable but are hard to see in small ones.
-    edgeOpacity = nextPayload.snapshot.edges.length > 300 ? 0.26 : 0.8;
     selectedPipelineId = null;
     showAllGraphData = false;
     selected = null;
@@ -189,6 +188,8 @@
         ? { nodes: payload.snapshot.nodes, edges: payload.snapshot.edges }
         : visibleGraph(payload, state);
 
+    // Faint lines keep dense graphs readable but are hard to see in small ones.
+    if (!edgeOpacityChosen) edgeOpacity = graphSlice.edges.length > 300 ? 0.26 : 0.8;
     const elements = buildElements(graphSlice.nodes, graphSlice.edges, nodeLabels);
     const isNeighborhood = !selectedPipelineId && state.mode === 'neighborhood';
 
@@ -205,7 +206,7 @@
         const nodeId = event.target.id() as string;
         selected = event.target.data('raw') as GraphNode;
         if (state?.mode === 'neighborhood' || exploreClickedNode) {
-          state = { ...state!, selectedNodeId: nodeId, mode: 'neighborhood' };
+          state = exploreNode(payload!, state!, nodeId);
           selectedPipelineId = null;
           showAllGraphData = false;
           void renderGraph();
@@ -251,8 +252,8 @@
   onDestroy(() => { cy?.destroy(); cy = null; });
 
   function exploreSelectedNode() {
-    if (!state || !selected || !('id' in selected)) return;
-    state = { ...state, selectedNodeId: selected.id, mode: 'neighborhood' };
+    if (!payload || !state || !selected || !('id' in selected)) return;
+    state = exploreNode(payload, state, selected.id);
     selectedPipelineId = null;
     showAllGraphData = false;
     void renderGraph(true);
@@ -274,6 +275,9 @@
     <p class="meta">{payload ? `${payload.snapshot.metadata.includedNodeCount} nodes, ${payload.snapshot.metadata.includedEdgeCount} edges loaded` : status}</p>
     {#if payload}
       <p class="meta">{status}</p>
+      {#if incompleteNotice(payload.snapshot.metadata)}
+        <p class="meta incomplete" role="status">{incompleteNotice(payload.snapshot.metadata)}</p>
+      {/if}
     {/if}
 
     <section>
@@ -346,7 +350,7 @@
       </label>
       <label>
         Edge opacity
-        <input type="range" min="0.05" max="0.8" step="0.01" bind:value={edgeOpacity} on:change={() => void renderGraph()} />
+        <input type="range" min="0.05" max="0.8" step="0.01" bind:value={edgeOpacity} on:change={() => { edgeOpacityChosen = true; void renderGraph(); }} />
       </label>
     </section>
 

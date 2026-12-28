@@ -218,3 +218,7 @@ pre {
   box-shadow: 0 4px 16px rgba(0,0,0,0.6);
   max-width: 480px;
 }
+
+.meta.incomplete {
+  color: #fbbf24;
+}

@@ -6,14 +6,12 @@ import dev.dominikbreu.archlens.io.AtomicFileWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** MCP tool that writes graph snapshot JSON for external viewers. */
 public class ExportGraphDataTool {
 
     private static final Path DEFAULT_OUTPUT = Path.of("docs", "GRAPH_DATA.json");
-    private static final int DEFAULT_LIMIT = 5000;
 
     private final ModelCache cache;
     private final AtomicFileWriter atomicFileWriter = new AtomicFileWriter();
@@ -31,7 +29,7 @@ public class ExportGraphDataTool {
      * Exports graph data to the requested path.
      *
      * @param args JSON arguments including outputPath and limit
-     * @return export status text plus a structured {outputPath, nodeCount, edgeCount} summary
+     * @return export status text plus a structured {outputPath, nodeCount, edgeCount, omittedNodeCount} summary
      */
     public ToolResult execute(Map<String, Object> args) {
         try {
@@ -39,21 +37,13 @@ public class ExportGraphDataTool {
             if (graph.isEmpty()) return ToolResult.error("No workspace indexed yet. Call index_workspace first.");
 
             Path output = ExportTarget.resolve(args, DEFAULT_OUTPUT, graph);
-            int limit = ToolArgs.getInt(args, "limit", DEFAULT_LIMIT);
+            int limit = ToolArgs.getInt(args, "limit", 0);
             GraphQuery.GraphSnapshot snapshot = graph.snapshot(limit);
-            String json = GraphExportJson.write(snapshot, Instant.now());
+            GraphExportJson.Export export = GraphExportJson.write(snapshot, Instant.now());
 
-            atomicFileWriter.write(output, json.getBytes(StandardCharsets.UTF_8));
+            atomicFileWriter.write(output, export.json().getBytes(StandardCharsets.UTF_8));
 
-            Map<String, Object> structured = new LinkedHashMap<>();
-            structured.put("outputPath", output.toAbsolutePath().toString());
-            structured.put("nodeCount", snapshot.metadata().includedNodeCount());
-            structured.put("edgeCount", snapshot.metadata().includedEdgeCount());
-            return new ToolResult(
-                    "Exported graph data to " + output.toAbsolutePath()
-                            + "\nNodes: " + snapshot.metadata().includedNodeCount()
-                            + "\nEdges: " + snapshot.metadata().includedEdgeCount(),
-                    structured);
+            return export.result("Exported graph data", output);
         } catch (Exception e) {
             return ToolResult.error("Error exporting graph data: " + e.getMessage());
         }
