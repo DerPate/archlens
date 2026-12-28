@@ -542,6 +542,13 @@ public class ObjectFlowIndexBuilder {
         ObjectFlowEvidence fallbackEvidence;
         if (COLLECTION_STATE_ACCESS_METHODS.contains(outerMethodName)) {
             fallbackEvidence = ObjectFlowEvidence.ACCESSOR_STATE_OWNER;
+            CtExpression<?> called = targetInvocation.getTarget();
+            if (called != null && called.getType() != null) {
+                String owner = called.getType().getQualifiedName();
+                if (projectTypes.stream().anyMatch(type -> owner.equals(type.getQualifiedName()))) {
+                    return targetFor(owner, outerMethodName, fallbackEvidence);
+                }
+            }
         } else {
             fallbackEvidence = ObjectFlowEvidence.ACCESSOR_NAME_FALLBACK;
         }
