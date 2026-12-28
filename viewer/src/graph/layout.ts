@@ -1,6 +1,7 @@
 import cytoscape from 'cytoscape';
 import dagre from 'cytoscape-dagre';
 import fcose from 'cytoscape-fcose';
+import { entrypointTitle } from './pipelines';
 import type { GraphEdge, GraphNode } from './types';
 
 cytoscape.use(dagre);
@@ -271,18 +272,6 @@ function tooltipText(node: GraphNode): string {
     if (val) lines.push(`${key}: ${val}`);
   }
   return lines.join('\n');
-}
-
-function entrypointTitle(entrypointId: string): string {
-  const [ownerAndMethod, firstDetail, secondDetail, thirdDetail] = entrypointId.split(':');
-  const methodSeparator = ownerAndMethod.lastIndexOf('#');
-  const owner = methodSeparator >= 0 ? ownerAndMethod.slice(0, methodSeparator) : ownerAndMethod;
-  const method = methodSeparator >= 0 ? ownerAndMethod.slice(methodSeparator + 1) : '';
-  const simpleOwner = owner.split('.').at(-1) || owner;
-  if (firstDetail === 'spring-listener' && secondDetail) return `${simpleOwner}.${method} ${[secondDetail, thirdDetail].filter(Boolean).join(' ')}`;
-  if (firstDetail && secondDetail) return `${simpleOwner}.${method} ${firstDetail} ${secondDetail}`;
-  if (firstDetail) return `${simpleOwner}.${method} ${firstDetail}`;
-  return method ? `${simpleOwner}.${method}` : simpleOwner;
 }
 
 function stringProperty(node: GraphNode, key: string): string {

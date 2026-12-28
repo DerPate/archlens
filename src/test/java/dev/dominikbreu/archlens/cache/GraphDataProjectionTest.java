@@ -194,4 +194,13 @@ class GraphDataProjectionTest {
     private static GraphQuery.GraphEdge edge(String fromId, String toId, String label, Map<String, Object> properties) {
         return new GraphQuery.GraphEdge(GraphNodeId.of(fromId), GraphNodeId.of(toId), label, properties);
     }
+
+    @Test
+    void entrypointTitleKeepsTheNameOfAKotlinFile() {
+        assertThat(GraphDataProjection.entrypointTitle("shop.Main.kt#main")).isEqualTo("Main.kt.main");
+        assertThat(GraphDataProjection.entrypointTitle("Main.kt#main")).isEqualTo("Main.kt.main");
+        assertThat(GraphDataProjection.entrypointTitle("shop.Screen.kt#Screen:ui:Button.onClick"))
+                .isEqualTo("Screen.kt.Screen ui Button.onClick");
+        assertThat(GraphDataProjection.entrypointTitle("shop.Main#main")).isEqualTo("Main.main");
+    }
 }
