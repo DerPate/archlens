@@ -220,13 +220,19 @@ public class ArchitectureExtractor {
         }
     }
 
-    /** Phase 1: lightweight scan — components + entrypoints only, one CtModel at a time. */
+    /** Phase 1: lightweight scan of all modules, then components + entrypoints of each. */
     private void pass1Scan(List<ModuleWork> modules, ArchitectureModel model, IndexRun run) {
         int scanned = 0;
         for (ModuleWork work : modules) {
             run.step(scanned++, modules.size(), work.module().name());
-            CtModel ctModel = buildCtModel(work, "pass1-scan");
-            work.ctModel = ctModel;
+            work.ctModel = buildCtModel(work, "pass1-scan");
+        }
+        RepositoryTypes repositories = new RepositoryTypes(modules.stream()
+                .<CtType<?>>flatMap(work -> work.ctModel.getAllTypes().stream())
+                .toList());
+        for (ModuleWork work : modules) {
+            run.check();
+            CtModel ctModel = work.ctModel;
             Collection<CtType<?>> types = ctModel.getAllTypes();
             String tech = detectTechnology(types, work.module());
             work.app().technology = tech;
@@ -236,7 +242,7 @@ public class ArchitectureExtractor {
             }
 
             int sitesBefore = model.outboundSinkSites.size();
-            dispatchExtractors(types, model, work.app().id, work.module(), tech);
+            dispatchExtractors(types, model, work.app().id, work.module(), tech, repositories);
             JavaCallables.identify(types, model, work.app().id);
             markPrimaryMain(model, work);
             persistenceTopologyExtractor.extract(work.module(), types, model, work.app().id);
@@ -519,10 +525,16 @@ public class ArchitectureExtractor {
 
     /** Runs the detected framework extractor, then the framework-independent event-bus pass. */
     private void dispatchExtractors(
-            Collection<CtType<?>> types, ArchitectureModel model, AppId appId, BuildModule module, String tech) {
+            Collection<CtType<?>> types,
+            ArchitectureModel model,
+            AppId appId,
+            BuildModule module,
+            String tech,
+            RepositoryTypes repositories) {
         switch (tech) {
             case SPRING_BOOT, SPRING ->
-                new SpringExtractor(new SpringConfigResolver().resolve(module.root())).extract(types, model, appId);
+                new SpringExtractor(new SpringConfigResolver().resolve(module.root()))
+                        .extract(types, model, appId, repositories);
             case JAVAEE -> javaEEExtractor.extract(types, model, appId);
             case QUARKUS -> quarkusExtractor.extract(types, model, appId);
             default -> genericJavaExtractor.extract(types, model, appId);

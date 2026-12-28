@@ -23,7 +23,6 @@ import spoon.reflect.code.CtVariableRead;
 import spoon.reflect.declaration.CtAnnotation;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtField;
-import spoon.reflect.declaration.CtImportKind;
 import spoon.reflect.declaration.CtMethod;
 import spoon.reflect.declaration.CtParameter;
 import spoon.reflect.declaration.CtType;
@@ -49,20 +48,6 @@ public class SpringExtractor {
     private static final Set<String> SERVICE = Set.of("org.springframework.stereotype.Service");
     /** Marks a persistence-layer bean ({@code @Repository}) as a {@link ComponentType#REPOSITORY}. */
     private static final Set<String> REPOSITORY = Set.of("org.springframework.stereotype.Repository");
-    /** Interfaces of Spring Data that make an interface extending them a repository. */
-    private static final Set<String> SPRING_DATA_REPOSITORIES = Set.of(
-            "org.springframework.data.repository.Repository",
-            "org.springframework.data.repository.CrudRepository",
-            "org.springframework.data.repository.ListCrudRepository",
-            "org.springframework.data.repository.PagingAndSortingRepository",
-            "org.springframework.data.repository.ListPagingAndSortingRepository",
-            "org.springframework.data.repository.reactive.ReactiveCrudRepository",
-            "org.springframework.data.repository.reactive.ReactiveSortingRepository",
-            "org.springframework.data.jpa.repository.JpaRepository",
-            "org.springframework.data.mongodb.repository.MongoRepository",
-            "org.springframework.data.mongodb.repository.ReactiveMongoRepository");
-    /** Marks an interface that only serves as a base of repositories. */
-    private static final Set<String> NO_REPOSITORY = Set.of("org.springframework.data.repository.NoRepositoryBean");
     /** Marks a generic managed bean ({@code @Component}) as a {@link ComponentType#SERVICE}; checked last, after the more specific stereotypes. */
     private static final Set<String> COMPONENT = Set.of("org.springframework.stereotype.Component");
     /** Marks a bean-definition class ({@code @Configuration}) as a {@link ComponentType#SERVICE}. */
@@ -143,13 +128,18 @@ public class SpringExtractor {
      * @param appId the application id to assign to extracted components
      */
     public void extract(Collection<CtType<?>> types, ArchitectureModel model, AppId appId) {
+        extract(types, model, appId, new RepositoryTypes(types));
+    }
+
+    /** Extracts a module of a workspace whose repositories may have bases in other modules. */
+    void extract(Collection<CtType<?>> types, ArchitectureModel model, AppId appId, RepositoryTypes repositories) {
         Span span = tracer().spanBuilder("spring.extract").startSpan();
         try (var _ = span.makeCurrent()) {
             Set<dev.dominikbreu.archlens.model.ids.ComponentId> existingIds = new HashSet<>();
             for (Component component : model.components) existingIds.add(component.id);
 
             for (CtType<?> type : types) {
-                Component component = tryExtractComponent(type, appId);
+                Component component = tryExtractComponent(type, appId, repositories);
                 if (component == null || !existingIds.add(component.id)) continue;
 
                 model.components.add(component);
@@ -174,9 +164,10 @@ public class SpringExtractor {
      *
      * @param type the Spoon type to classify
      * @param appId the application id to assign to the extracted component
+     * @param repositories tells which types are repositories without an annotation
      * @return the classified component, or {@code null} if the type matches no known Spring shape
      */
-    private Component tryExtractComponent(CtType<?> type, AppId appId) {
+    private Component tryExtractComponent(CtType<?> type, AppId appId, RepositoryTypes repositories) {
         ComponentType componentType = null;
         String technology = "spring";
         List<String> stereotypes = new ArrayList<>();
@@ -198,7 +189,7 @@ public class SpringExtractor {
         } else if (hasAnnotation(type, SERVICE)) {
             componentType = ComponentType.SERVICE;
             stereotypes.add("service");
-        } else if (hasAnnotation(type, REPOSITORY) || isSpringDataRepository(type)) {
+        } else if (hasAnnotation(type, REPOSITORY)) {
             componentType = ComponentType.REPOSITORY;
             stereotypes.add("repository");
         } else if (hasAnnotation(type, CONFIGURATION)) {
@@ -215,6 +206,20 @@ public class SpringExtractor {
             stereotypes.add("component");
         }
 
+        String derivedFrom = ANNOTATION;
+        double confidence = 0.95;
+        // Of the annotations only the general one leaves open what the type is.
+        if (componentType == null && type.isInterface() || stereotypes.equals(List.of("component"))) {
+            RepositoryTypes.Evidence evidence = repositories.evidence(type);
+            if (evidence != RepositoryTypes.Evidence.NONE) {
+                componentType = ComponentType.REPOSITORY;
+                stereotypes = List.of("repository");
+                boolean inherited = evidence == RepositoryTypes.Evidence.INHERITED;
+                derivedFrom = inherited ? "type-relation" : "repository-signs";
+                confidence = inherited ? 0.95 : 0.7;
+            }
+        }
+
         if (componentType == null) return null;
         Component component = new Component();
         component.id = dev.dominikbreu.archlens.model.ids.ComponentId.of(type.getQualifiedName());
@@ -224,37 +229,8 @@ public class SpringExtractor {
         component.module = appId;
         component.technology = technology;
         component.stereotypes = stereotypes;
-        component.source = new SourceInfo(getFile(type), getLine(type), ANNOTATION, 0.95);
+        component.source = new SourceInfo(getFile(type), getLine(type), derivedFrom, confidence);
         return component;
-    }
-
-    /** Tells whether Spring Data provides a bean for an interface, which needs no annotation. */
-    private boolean isSpringDataRepository(CtType<?> type) {
-        return type.isInterface() && !hasAnnotation(type, NO_REPOSITORY) && extendsSpringData(type, new HashSet<>());
-    }
-
-    private static boolean extendsSpringData(CtType<?> type, Set<String> visited) {
-        if (!visited.add(type.getQualifiedName())) return false;
-        return type.getSuperInterfaces().stream().anyMatch(supertype -> {
-            if (SPRING_DATA_REPOSITORIES.contains(supertype.getQualifiedName())) return true;
-            CtType<?> declared = supertype.getDeclaration();
-            if (declared != null) return extendsSpringData(declared, visited);
-            return supertype.getQualifiedName().equals(supertype.getSimpleName())
-                    && importedPackages(type)
-                            .anyMatch(
-                                    name -> SPRING_DATA_REPOSITORIES.contains(name + "." + supertype.getSimpleName()));
-        });
-    }
-
-    /** Lists packages imported as a whole whose types aren't on the classpath, so that Spoon can't assign names to them. */
-    private static Stream<String> importedPackages(CtType<?> type) {
-        if (!type.getPosition().isValidPosition()) return Stream.empty();
-        return type.getPosition().getCompilationUnit().getImports().stream()
-                .filter(imported -> imported.getImportKind() == CtImportKind.UNRESOLVED)
-                .map(imported -> imported.toString().strip())
-                .filter(text -> text.startsWith("import ") && text.endsWith(".*;"))
-                .map(text -> text.substring("import ".length(), text.length() - ".*;".length())
-                        .strip());
     }
 
     /**

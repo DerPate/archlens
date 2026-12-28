@@ -236,8 +236,16 @@ classpath, functions are recognized by import, argument name and whether they ar
 single imports: names from `import androidx.compose.material3.*` are only known with the library on the classpath.
 
 Spring Boot projects are detected from Maven/Gradle build metadata and Spring annotations.
-Java interfaces that extend a Spring Data repository, such as `JpaRepository`, are repositories without `@Repository` too,
-also through other interfaces of the same module. Those with `@NoRepositoryBean` aren't.
+Without `@Repository`, Java types in Spring modules are repositories by what they inherit, whatever their name:
+
+- Interfaces and `@Component` classes that inherit from a repository, for example `JpaRepository` or an interface with
+  `@Repository`. The bases in between may be in any indexed module. `derivedFrom` is `type-relation`.
+- Interfaces with an unknown library base, if several signs agree: the base is called `...Repository` and is given a
+  type of the project or the interface declares queries (`findAllByCity`, `@Query`), or it declares queries and its
+  base is given an entity. Interfaces that a class of the project implements are left out. `derivedFrom` is
+  `repository-signs` with confidence 0.7.
+
+Those with `@NoRepositoryBean` are only bases.
 The extractor reports Spring REST controllers as `REST_ENDPOINT` entrypoints, scheduled
 methods as `SCHEDULER`, Kafka and Rabbit listeners as `MESSAGING_CONSUMER`, and JMS
 listeners as `JMS_CONSUMER`. Feign, RestTemplate, WebClient, KafkaTemplate,

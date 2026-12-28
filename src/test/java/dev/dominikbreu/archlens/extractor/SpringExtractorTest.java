@@ -107,6 +107,72 @@ class SpringExtractorTest extends ExtractorTestBase {
         assertThat(found.components).isEmpty();
     }
 
+    /** What inherits from a repository is one, whatever it is called. */
+    @Test
+    void typesInheritingFromARepositoryAreRepositories() {
+        ArchitectureModel found = extract("""
+                package shop;
+                import org.springframework.stereotype.*;
+                @Repository interface Orders {}
+                interface OrderProvider extends Orders {}
+                @Component class CachedOrders implements OrderProvider {}
+                @Service class OrderService implements OrderProvider {}
+                class Unmanaged implements OrderProvider {}
+                """);
+
+        assertThat(found.components)
+                .extracting(component -> component.name + " " + component.type)
+                .containsExactlyInAnyOrder(
+                        "Orders REPOSITORY",
+                        "OrderProvider REPOSITORY",
+                        "CachedOrders REPOSITORY",
+                        "OrderService SERVICE");
+    }
+
+    /** If the base is unknown, as after a move to another package, several signs together must tell. */
+    @Test
+    void repositoriesWithAnUnknownBaseAreInferred() {
+        ArchitectureModel found = extract("""
+                package shop;
+                import java.util.List;
+                @javax.persistence.Entity class Order {}
+                class Invoice {}
+                interface NameAndDomain extends org.moved.data.CrudRepository<Invoice, Long> {}
+                interface NameAndQuery extends org.moved.data.CrudRepository<String, Long> { List<String> findByCity(String city); }
+                interface EntityAndQuery extends org.moved.data.Store<Order> { List<Order> findAllByCity(String city); }
+                interface EntityAndQueryText extends org.moved.data.Store<Order> { @Query("select o") List<Order> open(); }
+                interface Base<T> extends org.moved.data.CrudRepository<T, Long> { @Query("select e") List<T> all(); }
+                interface OrderProvider extends Base<Order> {}
+                """);
+
+        assertThat(found.components)
+                .filteredOn(component -> component.type == ComponentType.REPOSITORY)
+                .allSatisfy(component -> {
+                    assertThat(component.source.derivedFrom).isEqualTo("repository-signs");
+                    assertThat(component.source.confidence).isEqualTo(0.7);
+                })
+                .extracting(component -> component.name)
+                .containsExactlyInAnyOrder(
+                        "NameAndDomain", "NameAndQuery", "EntityAndQuery", "EntityAndQueryText", "OrderProvider");
+    }
+
+    @Test
+    void singleSignsMakeNoRepository() {
+        ArchitectureModel found = extract("""
+                package shop;
+                import java.util.List;
+                @javax.persistence.Entity class Order {}
+                interface OnlyQueries { List<Order> findByCity(String city); }
+                interface OnlyEntity extends java.util.Comparator<Order> {}
+                interface OnlyName extends org.moved.data.CrudRepository<String, Long> {}
+                interface NoEntity extends org.moved.Api<String> { List<String> findByCity(String city); }
+                interface Implemented extends org.moved.Base<Order> { List<Order> findByCity(String city); }
+                class Implementation implements Implemented { public List<Order> findByCity(String city) { return null; } }
+                """);
+
+        assertThat(found.components).extracting(component -> component.name).containsExactly("Order");
+    }
+
     private static ArchitectureModel extract(String source) {
         spoon.Launcher launcher = new spoon.Launcher();
         launcher.getEnvironment().setNoClasspath(true);

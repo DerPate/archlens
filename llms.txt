@@ -377,8 +377,9 @@ Prompts are workflow templates for clients and agents; they do not replace tools
   external systems.
 - Gradle and Maven project shape is owned by `dev.dominikbreu.archlens.build`.
   Do not reintroduce build traversal in `SpoonScanner` or framework extractors.
-- Java interfaces extending Spring Data repositories are `REPOSITORY` components without an annotation, unless they
-  carry `@NoRepositoryBean`.
+- Java types in Spring modules that inherit from a repository are `REPOSITORY` components without an annotation.
+  `derivedFrom=repository-signs` (confidence 0.7) marks interfaces with an unknown library base that were inferred from
+  base name, domain type and declared queries. Say so when an answer rests on them.
 - Spring Boot extraction lives in `SpringExtractor` and uses `SpringConfigResolver`
   for bounded `application.properties` / YAML evidence.
 - Gradle support is first-class at the metadata boundary. Literal parsing is the
