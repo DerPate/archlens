@@ -5,7 +5,7 @@ updates:
       - /
       - /kotlin-worker
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
       routine-dependencies:
@@ -21,7 +21,7 @@ updates:
       - /site
       - /viewer
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
       routine-npm:
@@ -35,7 +35,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
       routine-actions:
