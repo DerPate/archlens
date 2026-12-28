@@ -236,6 +236,8 @@ classpath, functions are recognized by import, argument name and whether they ar
 single imports: names from `import androidx.compose.material3.*` are only known with the library on the classpath.
 
 Spring Boot projects are detected from Maven/Gradle build metadata and Spring annotations.
+Java interfaces that extend a Spring Data repository, such as `JpaRepository`, are repositories without `@Repository` too,
+also through other interfaces of the same module. Those with `@NoRepositoryBean` aren't.
 The extractor reports Spring REST controllers as `REST_ENDPOINT` entrypoints, scheduled
 methods as `SCHEDULER`, Kafka and Rabbit listeners as `MESSAGING_CONSUMER`, and JMS
 listeners as `JMS_CONSUMER`. Feign, RestTemplate, WebClient, KafkaTemplate,
@@ -844,12 +846,12 @@ Arguments:
 - `maxChains` integer, optional (default 5). Maximum number of distinct chains
   rendered in one response.
 
-Requires `index_workspace` to have been called first. Chain quality depends on
-typed workflow links derived from `DataFlowSink.linkedPathIds` — i.e. channel
 Up to 100 chains are recorded per root entrypoint. Entrypoints that all hand off to each other, such as listeners
 using the same tables, can follow each other in far more orders. Then fewer chains are recorded, which together show
 every handoff that can be reached from the root on the shortest way. They are preceded by a `%% limited:` comment.
 
+Requires `index_workspace` to have been called first. Chain quality depends on
+typed workflow links derived from `DataFlowSink.linkedPathIds` — i.e. channel
 names and field names must be resolvable from source. When a sink carries no
 `linkedPathIds` the diagram ends at that sink node and no forwarding arc is drawn;
 this is correct behaviour, not a rendering error. When no chains are found at all

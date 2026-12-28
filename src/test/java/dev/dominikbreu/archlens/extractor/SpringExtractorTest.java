@@ -52,6 +52,71 @@ class SpringExtractorTest extends ExtractorTestBase {
         assertComponent("OrderEntity", ComponentType.ENTITY, "jpa");
     }
 
+    /** Spring creates these without an annotation, also if the type is reached through interfaces of the project. */
+    @Test
+    void springDataInterfacesAreRepositories() {
+        ArchitectureModel found = extract("""
+                package shop;
+                import org.springframework.data.jpa.repository.JpaRepository;
+                import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+                import org.springframework.data.repository.NoRepositoryBean;
+                import org.springframework.data.repository.PagingAndSortingRepository;
+                import org.springframework.stereotype.Repository;
+                class Order {}
+                interface Orders extends JpaRepository<Order, Long> {}
+                @NoRepositoryBean interface Base<T> extends PagingAndSortingRepository<T, Long> {}
+                interface Middle<T> extends Base<T> {}
+                interface Invoices extends Middle<Order>, JpaSpecificationExecutor<Order> {}
+                @Repository interface Annotated extends Base<Order> {}
+                interface Written extends org.springframework.data.repository.Repository<Order, Long> {}
+                """);
+
+        assertThat(found.components)
+                .allMatch(component -> component.type == ComponentType.REPOSITORY
+                        && component.stereotypes.equals(java.util.List.of("repository")))
+                .extracting(component -> component.name)
+                .containsExactlyInAnyOrder("Orders", "Middle", "Invoices", "Annotated", "Written");
+    }
+
+    @Test
+    void springDataInterfacesImportedByPackageAreRepositories() {
+        ArchitectureModel found = extract("""
+                package shop;
+                import org.springframework.data.repository.*;
+                interface Orders extends CrudRepository<String, Long> {}
+                @NoRepositoryBean interface Base<T> extends CrudRepository<T, Long> {}
+                """);
+
+        assertThat(found.components).extracting(component -> component.name).containsExactly("Orders");
+    }
+
+    @Test
+    void otherTypesNamedLikeSpringDataAreNoRepositories() {
+        ArchitectureModel found = extract("""
+                package shop;
+                import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+                interface CrudRepository<T> {}
+                interface Own extends CrudRepository<String> {}
+                interface Other extends io.example.data.CrudRepository<String> {}
+                interface Query extends JpaSpecificationExecutor<String> {}
+                interface Loop extends Loop2 {}
+                interface Loop2 extends Loop {}
+                class Fake implements org.springframework.data.repository.CrudRepository<String, Long> {}
+                """);
+
+        assertThat(found.components).isEmpty();
+    }
+
+    private static ArchitectureModel extract(String source) {
+        spoon.Launcher launcher = new spoon.Launcher();
+        launcher.getEnvironment().setNoClasspath(true);
+        launcher.addInputResource(new spoon.support.compiler.VirtualFile(source, "Source.java"));
+        ArchitectureModel found = emptyModel(APP_ID);
+        new SpringExtractor(new SpringConfigResolver().resolve(new File(projectPath("gradle-springboot-sample"))))
+                .extract(launcher.buildModel().getAllTypes(), found, AppId.of(APP_ID));
+        return found;
+    }
+
     @Test
     void detectsRestEntrypointsWithContextPath() {
         assertThat(model.entrypoints)
