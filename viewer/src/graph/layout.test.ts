@@ -15,6 +15,14 @@ function drawn(...edges: GraphEdge[]) {
     .filter((data) => 'source' in data) as Array<Record<string, any>>;
 }
 
+it('lets names wrap only between their parts', () => {
+  const entrypoint: GraphNode = { id: 'shop.Main.kt#Screen$lambda1:ui:Button.onClick', label: 'Entrypoint', properties: {} };
+
+  const [drawnNode] = buildElements([entrypoint], [], ['Entrypoint']);
+
+  expect(drawnNode.data.label.split('\u200b')).toEqual(['Main.', 'kt.', 'Screen', '$lambda1 ui Button.', 'onClick']);
+});
+
 describe('drawn edges', () => {
   it('draws calls of the same kind as one line that keeps all of them', () => {
     const first = call({ toMethod: 'save' });

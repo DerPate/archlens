@@ -155,6 +155,7 @@ describe('graph filters', () => {
 
   it.each([
     ['calls', 'REGISTERS', 'Component'],
+    ['calls', 'STARTS_AT', 'Entrypoint'],
     ['dependencies', 'USES_EXTERNAL_TYPE', 'ExternalType']
   ])('shows in the %s view also %s edges to %s nodes', (id, edgeLabel, nodeLabel) => {
     const preset = GRAPH_PRESETS.find((candidate) => candidate.id === id);

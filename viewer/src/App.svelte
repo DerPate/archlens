@@ -72,6 +72,8 @@
   function setPayload(nextPayload: GraphPayload) {
     payload = nextPayload;
     state = createInitialFilterState(nextPayload);
+    // Faint lines keep dense graphs readable but are hard to see in small ones.
+    edgeOpacity = nextPayload.snapshot.edges.length > 300 ? 0.26 : 0.8;
     selectedPipelineId = null;
     showAllGraphData = false;
     selected = null;

@@ -14,7 +14,7 @@ export function buildElements(nodes: GraphNode[], edges: GraphEdge[], labels: st
     ...nodes.map((node) => ({
       data: {
         id: node.id,
-        label: displayLabel(node),
+        label: wrappable(displayLabel(node)),
         tooltip: tooltipText(node),
         color: labelColor(node.label, labels),
         size: 20,
@@ -80,6 +80,8 @@ export function syncElements(cy: cytoscape.Core, elements: cytoscape.ElementDefi
 }
 
 export function cytoscapeStyle(edgeOpacity: number, showEdgeLabels: boolean, showNodeLabels: boolean): cytoscape.StylesheetStyle[] {
+  // Dashes and color are lost on lines as faint as the others.
+  const markedOpacity = Math.max(edgeOpacity, 0.7);
   return [
     {
       selector: 'node',
@@ -93,7 +95,8 @@ export function cytoscapeStyle(edgeOpacity: number, showEdgeLabels: boolean, sho
         'text-outline-width': 2,
         width: 'data(size)',
         height: 'data(size)',
-        'text-wrap': 'none',
+        'text-wrap': 'wrap',
+        'text-max-width': '210px',
         'text-valign': 'bottom',
         'text-halign': 'center',
         'text-margin-y': 4,
@@ -125,11 +128,11 @@ export function cytoscapeStyle(edgeOpacity: number, showEdgeLabels: boolean, sho
     },
     {
       selector: 'edge.uncertain',
-      style: { 'line-style': 'dashed' } as cytoscape.Css.Edge
+      style: { 'line-style': 'dashed', opacity: markedOpacity } as cytoscape.Css.Edge
     },
     {
       selector: 'edge.later',
-      style: { 'line-color': '#d97706', 'target-arrow-color': '#d97706' } as cytoscape.Css.Edge
+      style: { 'line-color': '#d97706', 'target-arrow-color': '#d97706', opacity: markedOpacity } as cytoscape.Css.Edge
     },
     {
       selector: 'edge:selected',
@@ -149,6 +152,7 @@ export function forceLayout(nodeCount: number, fast = false): cytoscape.LayoutOp
   return {
     name: 'fcose',
     animate: false,
+    nodeDimensionsIncludeLabels: true,
     quality: fast || nodeCount > 600 ? 'default' : 'proof',
     randomize: !fast,
     nodeRepulsion: () => 45000,
@@ -167,6 +171,7 @@ export function pipelineLayout(): cytoscape.LayoutOptions {
     name: 'dagre',
     rankDir: 'LR',
     animate: false,
+    nodeDimensionsIncludeLabels: true,
     nodeSep: 80,
     rankSep: 280,
     ranker: 'tight-tree'
@@ -278,6 +283,11 @@ function shortEntrypointLabel(entrypointId: string): string {
   const [, method, path] = entrypointId.split(':');
   if (method && HTTP_METHODS.has(method.toUpperCase()) && path) return `${method} ${path}`;
   return entrypointTitle(entrypointId);
+}
+
+/** Names have no spaces, so zero-width ones mark where a line may end. */
+function wrappable(name: string): string {
+  return name.replace(/\.(?=.)/g, '.\u200b').replace(/(?<=.)\$/g, '\u200b$');
 }
 
 function displayLabel(node: GraphNode): string {
