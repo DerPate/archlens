@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented in this file.
 
+## [3.1.0](https://github.com/DerPate/archlens/compare/archlens-3.0.2...archlens-3.1.0) (2026-12-28)
+
+
+### Features
+
+* index Kotlin/JVM sources together with Java ([8c17d48](https://github.com/DerPate/archlens/commit/8c17d4825f10cc79bb256f27e6dd9965aacf166e))
+
+
+### Bug Fixes
+
+* **deps:** update libraries of the Kotlin worker and the website ([2d032eb](https://github.com/DerPate/archlens/commit/2d032eb973f58cc311f3f90a5fc0b19198be26cf))
+* **deps:** update libraries of the Kotlin worker and the website ([6cba17a](https://github.com/DerPate/archlens/commit/6cba17ad579befe5475f2e86e1ef538cfcf7c30f))
+* **test:** pin the Spoon language level in PersistenceEntityTypesTest ([6513f05](https://github.com/DerPate/archlens/commit/6513f05cc8bbbda4f9a906ad3bfba154716f3270))
+* **test:** pin the Spoon language level in PersistenceEntityTypesTest ([bf8eda9](https://github.com/DerPate/archlens/commit/bf8eda9ac987ee5fa2f5a7ea2a479122b6b4de64))
+
+
+### Documentation
+
+* **site:** present Kotlin support and correct the tool count ([a7f03c3](https://github.com/DerPate/archlens/commit/a7f03c37a157a3f1ac478470abf77be1ea083e97))
+
 ## [3.0.2](https://github.com/DerPate/archlens/compare/archlens-3.0.1...archlens-3.0.2) (2026-11-28)
 
 
