@@ -11,19 +11,19 @@
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
-    "cytoscape": "^3.35.0",
+    "cytoscape": "^3.35.1",
     "cytoscape-dagre": "^4.1.0",
     "cytoscape-fcose": "^2.2.0",
-    "svelte": "^5.60.0"
+    "svelte": "^5.63.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
-    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@playwright/test": "^1.66.1",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tsconfig/svelte": "^5.0.9",
     "@types/cytoscape": "^3.31.0",
-    "svelte-check": "^4.7.9",
+    "svelte-check": "^4.8.2",
     "typescript": "^5.9.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }
