@@ -2,6 +2,7 @@ package dev.dominikbreu.archlens.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.dominikbreu.archlens.renderer.EmbeddedGraph;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -33,8 +34,9 @@ class PackagedViewerIT {
             server.tool("export_graph_viewer", Map.of("outputPath", page.toString()));
 
             assertThat(Files.readString(page))
-                    .contains("<script type=\"module\">", "<style>", "cytoscape", "shop.Checkout")
+                    .contains("<script type=\"module\">", "<style>", "cytoscape")
                     .doesNotContainPattern("<(script|link)[^>]*(src|href)=");
+            assertThat(EmbeddedGraph.read(Files.readString(page))).contains("shop.Checkout");
         }
     }
 }

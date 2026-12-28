@@ -238,7 +238,7 @@ describe('notice about an incomplete export', () => {
 
   it('lists what was left out', () => {
     expect(incompleteNotice({ ...metadata, truncated: true, omitted: { DataFlowStep: 1200, DataFlowNode: 34 } })).toBe(
-      'Incomplete: 1234 nodes are not in this export (1200 DataFlowStep, 34 DataFlowNode). Export with a higher limit to see them.'
+      'Incomplete: 1234 nodes are not in this export (1200 DataFlowStep, 34 DataFlowNode). Export without a limit to see them.'
     );
   });
 

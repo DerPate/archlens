@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import tools.jackson.databind.ObjectWriter;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -22,11 +23,20 @@ final class GraphExportJson {
 
     private GraphExportJson() {}
 
-    static Export write(GraphQuery.GraphSnapshot snapshot, Instant generatedAt) throws Exception {
+    /** Writes JSON that is easy to read and to search line by line. */
+    static Export writeIndented(GraphQuery.GraphSnapshot snapshot, Instant generatedAt) {
+        return write(snapshot, generatedAt, MAPPER.writerWithDefaultPrettyPrinter());
+    }
+
+    /** Writes JSON without line breaks, which the viewer loads faster. */
+    static Export writeCompact(GraphQuery.GraphSnapshot snapshot, Instant generatedAt) {
+        return write(snapshot, generatedAt, MAPPER.writer());
+    }
+
+    private static Export write(GraphQuery.GraphSnapshot snapshot, Instant generatedAt, ObjectWriter writer) {
         SnapshotJson exported = SnapshotJson.from(snapshot);
-        String json = MAPPER.writerWithDefaultPrettyPrinter()
-                .writeValueAsString(new Payload(exported, GraphDataProjection.from(snapshot), generatedAt));
-        return new Export(json, exported.metadata());
+        Payload payload = new Payload(exported, GraphDataProjection.from(snapshot), generatedAt);
+        return new Export(writer.writeValueAsString(payload), exported.metadata());
     }
 
     /** The written JSON and what the tools tell about it. */
@@ -49,7 +59,7 @@ final class GraphExportJson {
                         + metadata.omitted().entrySet().stream()
                                 .map(entry -> entry.getValue() + " " + entry.getKey())
                                 .collect(Collectors.joining(", "))
-                        + "). Use a higher limit to export them.";
+                        + "). Export without a limit to include them.";
             }
             return new ToolResult(text, structured, false, omitted > 0);
         }

@@ -486,7 +486,7 @@ public class McpServer {
                         .opt(
                                 "limit",
                                 TYPE_INTEGER,
-                                "Maximum graph nodes to export, at most 50000. By default everything but the single steps of data flows is always exported, and those up to 5000 nodes"),
+                                "Maximum graph nodes to export. By default all are exported, however large the graph is"),
                 schema().opt("outputPath", TYPE_STRING, "Written file path")
                         .opt("nodeCount", TYPE_INTEGER, "Exported node count")
                         .opt("edgeCount", TYPE_INTEGER, "Exported edge count")
@@ -501,7 +501,7 @@ public class McpServer {
                         .opt(
                                 "limit",
                                 TYPE_INTEGER,
-                                "Maximum graph nodes to export, at most 50000. By default everything but the single steps of data flows is always exported, and those up to 5000 nodes"),
+                                "Maximum graph nodes to export. By default all are exported, however large the graph is"),
                 schema().opt("outputPath", TYPE_STRING, "Written file path")
                         .opt("nodeCount", TYPE_INTEGER, "Exported node count")
                         .opt("edgeCount", TYPE_INTEGER, "Exported edge count")

@@ -2,37 +2,29 @@ package dev.dominikbreu.archlens.renderer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.json.JsonMapper;
 
 class GraphViewerHtmlRendererTest {
 
-    private static final String START = "<script id=\"archlens-graph\" type=\"application/json\">";
-
     @Test
-    void putsTheGraphIntoTheViewerPage() {
-        String json = "{\n  \"snapshot\" : {\n    \"nodes\" : [ ]\n  }\n}";
+    void putsTheGraphIntoTheViewerPage() throws IOException {
+        String json = "{\"text\":\"</script><script>alert(1)</script><!-- $1 \\\\ 'x' & \u00e4\u20ac\"}";
 
         String html = new GraphViewerHtmlRenderer().render(json);
 
         assertThat(html).startsWith("<!doctype html>").contains("<div id=\"app\"></div>");
-        assertThat(embedded(html)).isEqualTo(json);
+        assertThat(EmbeddedGraph.read(html)).isEqualTo(json);
+        assertThat(html).doesNotContain("alert(1)");
     }
 
     @Test
-    void textFromTheGraphCannotEndTheScriptAndStaysTheSame() {
-        String text = "</script><script>alert(1)</script><!-- $1 \\ 'x' & \"y\"";
-        JsonMapper mapper = new JsonMapper();
+    void aLargeGraphTakesLittleSpace() throws IOException {
+        String json = "[" + "{\"label\":\"DataFlowStep\"},".repeat(100_000) + "0]";
 
-        String html = new GraphViewerHtmlRenderer().render(mapper.writeValueAsString(text));
+        String html = new GraphViewerHtmlRenderer().render(json);
 
-        assertThat(embedded(html)).doesNotContain("<");
-        assertThat(mapper.readValue(embedded(html), String.class)).isEqualTo(text);
-        assertThat(html).doesNotContain("alert(1)</script>");
-    }
-
-    private static String embedded(String html) {
-        int start = html.indexOf(START) + START.length();
-        return html.substring(start, html.indexOf("</script>", start));
+        assertThat(html.length()).isLessThan(json.length() / 20);
+        assertThat(EmbeddedGraph.read(html)).isEqualTo(json);
     }
 }

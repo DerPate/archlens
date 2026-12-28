@@ -1551,13 +1551,13 @@ Arguments:
 - `outputPath` string, optional. Default `docs/GRAPH_DATA.json`.
   A symbolic link may not lead out of the working directory, an indexed application or a Git
   checkout that the path passes through.
-- `limit` integer, optional. Maximum graph nodes to export, at most `50000`. Without it, everything but the
-  single steps of data flows (`DataFlowStep`, `DataFlowNode`, `DataFlowBranch`, `DataFlowBranchArm`) is always
-  exported, and those are added up to `5000` nodes.
+- `limit` integer, optional. Maximum graph nodes to export. Without it, all nodes are exported, however large
+  the graph is.
 
-No node is exported without what it belongs to: an entrypoint comes with its component, a data flow with its
+With a `limit`, no node is exported without what it belongs to: an entrypoint comes with its component, a data flow with its
 entrypoint and all its sinks, a sink with its component, and a message with its sender and receiver. The steps of a
-data flow are exported completely or not at all. If something is left out, the answer says how many nodes of which
+data flow (`DataFlowStep`, `DataFlowNode`, `DataFlowBranch`, `DataFlowBranchArm`) are added last, and completely
+or not at all. If something is left out, the answer says how many nodes of which
 type (`omittedNodeCount`, `truncated`), and so do `snapshot.metadata.omitted` and the viewer.
 
 ---
@@ -1566,8 +1566,9 @@ type (`omittedNodeCount`, `truncated`), and so do `snapshot.metadata.omitted` an
 
 Write a single HTML file for visually debugging the detected architecture graph. It is the viewer app from
 `viewer/` with the same payload as `export_graph_data` embedded: the raw snapshot plus any viewer-ready
-projections. The file contains everything it needs, so it works offline; that makes it about 0.7 MB larger
-than the graph itself.
+projections. The file contains everything it needs, so it works offline. The page itself is about 0.7 MB. The
+graph in it is compressed: 17,000 nodes take about 1.3 MB instead of 33 MB. Opening it needs a browser from 2023
+or later.
 
 It has pipelines, quick views, filters, search, neighborhoods and raw property inspection. One line stands for
 all edges of the same kind between two nodes; hovering or clicking it lists them. A dashed line is uncertain
@@ -1580,7 +1581,7 @@ Arguments:
 - `outputPath` string, optional. Default `docs/GRAPH_VIEWER.html`.
   A symbolic link may not lead out of the working directory, an indexed application or a Git
   checkout that the path passes through.
-- `limit` integer, optional. As for `export_graph_data`, including what is never left out.
+- `limit` integer, optional. As for `export_graph_data`: without it, all nodes are exported.
 
 ---
 

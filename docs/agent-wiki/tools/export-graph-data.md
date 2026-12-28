@@ -17,7 +17,7 @@ sources:
 
 Write architecture graph export JSON for standalone visual graph viewers.
 
-**Arguments**: `outputPath` (default `docs/GRAPH_DATA.json`), `limit` (by default only single data-flow steps are left out beyond 5000 nodes; nothing is exported without what it belongs to).
+**Arguments**: `outputPath` (default `docs/GRAPH_DATA.json`), `limit` (by default everything is exported; with a limit, nothing is kept without what it belongs to).
 
 The preferred export for interactive graph debugging UIs: ArchLens stays responsible for source-derived data; a frontend owns rendering, filtering, layout, and interaction. Internal/helper nodes and edges (`PipelineChain`, inferred `Container` buckets, `RuntimeFlow`/`RuntimeFlowStep`, `HAS_SEGMENT`, `CONTAINS`, `STARTED_BY`, `HAS_STEP`, `VISITS`) are omitted from `snapshot.nodes`/`snapshot.edges`; pipeline summaries surface instead under `projections.pipelines`.
 

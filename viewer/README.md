@@ -15,8 +15,7 @@ After indexing a workspace, call `export_graph_data` and write the output into
 
 ```json
 {
-  "outputPath": "viewer/public/phoenix-graph.json",
-  "limit": 5000
+  "outputPath": "viewer/public/phoenix-graph.json"
 }
 ```
 

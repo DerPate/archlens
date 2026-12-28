@@ -11,9 +11,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
- * Chooses the nodes of a graph export that may not contain all of them.
+ * Chooses the nodes of a graph export. Without a limit, these are all nodes.
  *
  * <p>No node is kept without what it belongs to: an entrypoint comes with its component, a data flow with its
  * entrypoint and all its sinks, and a message with its sender and its receiver. What does not fit is left out as a
@@ -23,11 +24,6 @@ import java.util.TreeMap;
  * @param omitted how many nodes are left out, by label and without internal ones
  */
 record SnapshotSelection(Set<GraphNodeId> nodeIds, Map<String, Integer> omitted) {
-
-    /** Without a requested limit, single steps of data flows are added up to this number of nodes. */
-    static final int DEFAULT_LIMIT = 5000;
-
-    private static final int MAX_LIMIT = 50_000;
 
     /** A node to choose from; {@code internal} ones are never shown to users. */
     record Node(GraphNodeId id, String label, boolean internal) {}
@@ -80,12 +76,13 @@ record SnapshotSelection(Set<GraphNodeId> nodeIds, Map<String, Integer> omitted)
      *
      * @param nodes all nodes of the graph
      * @param links all edges of the graph
-     * @param requestedLimit the most nodes to export, or 0 to leave out nothing but single steps of data flows
+     * @param requestedLimit the most nodes to export, or 0 for all of them
      * @return the chosen nodes
      */
     static SnapshotSelection of(List<Node> nodes, List<Link> links, int requestedLimit) {
-        boolean requested = requestedLimit > 0;
-        int limit = requested ? Math.min(requestedLimit, MAX_LIMIT) : DEFAULT_LIMIT;
+        if (requestedLimit <= 0) {
+            return new SnapshotSelection(nodes.stream().map(Node::id).collect(Collectors.toSet()), Map.of());
+        }
         Map<GraphNodeId, String> labels = new HashMap<>();
         for (Node node : nodes) labels.put(node.id(), node.label());
         Map<GraphNodeId, Set<GraphNodeId>> needs = new HashMap<>();
@@ -100,11 +97,11 @@ record SnapshotSelection(Set<GraphNodeId> nodeIds, Map<String, Integer> omitted)
 
         Set<GraphNodeId> kept = new LinkedHashSet<>();
         for (GraphNodeId id : structure(nodes)) {
-            if (!kept.contains(id)) addWhole(kept, reachable(id, needs), requested ? limit : Integer.MAX_VALUE);
+            if (!kept.contains(id)) addWhole(kept, reachable(id, needs), requestedLimit);
         }
         for (Node node : nodes) {
             if (!"DataFlowPath".equals(node.label()) || !kept.contains(node.id())) continue;
-            addWhole(kept, reachable(node.id(), details), limit);
+            addWhole(kept, reachable(node.id(), details), requestedLimit);
         }
 
         Map<String, Integer> omitted = new TreeMap<>();

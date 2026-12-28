@@ -1277,8 +1277,7 @@ public class GraphQuery {
      * metadata describing totals and what was left out. No node is included without what it belongs
      * to, for example an entrypoint without its component.
      *
-     * @param limit the maximum number of nodes to include, at most 50000; with 0, only single steps of
-     *     data flows are left out, and only if there are more than 5000 nodes. Nodes for which
+     * @param limit the maximum number of nodes to include, or 0 for all. Nodes for which
      *     {@link #isInternal} holds are not counted.
      * @return the graph snapshot
      */

@@ -196,7 +196,7 @@ class GraphExportJsonTest {
                                         "messaging")),
                         edge("customer#customer", "example.CustomerController", "REACHES", Map.of())));
 
-        String json = GraphExportJson.write(snapshot, Instant.parse("2026-06-07T00:00:00Z"))
+        String json = GraphExportJson.writeIndented(snapshot, Instant.parse("2026-06-07T00:00:00Z"))
                 .json();
 
         assertThat(json)

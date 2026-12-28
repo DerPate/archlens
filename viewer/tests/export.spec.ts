@@ -3,11 +3,12 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 
 const RENDERER = resolve('../src/main/java/dev/dominikbreu/archlens/renderer/GraphViewerHtmlRenderer.java');
 
-// Indented like the server's export, and with text that has to survive the embedding.
+// With text that has to survive the embedding.
 const HOSTILE_NAME = 'Store\'s "new"\nline \\ </script><!-- $& ';
 const GRAPH_JSON = JSON.stringify(
   {
@@ -62,8 +63,8 @@ test('the page written by export_graph_viewer shows its graph without a server o
   await expect(page.getByText(/2 visible nodes, 2 visible edges/)).toBeVisible();
   await expect.poll(() => page.locator('main.canvas canvas').count()).toBeGreaterThan(0);
   await expect(page.getByLabel('Neighborhood radius')).toHaveValue('1');
-  const embedded = await page.locator('#archlens-graph').textContent();
-  expect(JSON.parse(embedded ?? '').snapshot.nodes[1].name).toBe(HOSTILE_NAME);
+  const embedded = Buffer.from((await page.locator('#archlens-graph').textContent()) ?? '', 'base64');
+  expect(JSON.parse(gunzipSync(embedded).toString()).snapshot.nodes[1].name).toBe(HOSTILE_NAME);
   expect(errors).toEqual([]);
   expect(requests).toEqual([url]);
 });

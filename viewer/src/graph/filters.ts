@@ -52,7 +52,7 @@ export function incompleteNotice(metadata: GraphMetadata): string | null {
   if (!omitted.length) return 'Incomplete: this export is cut off, so nodes may lack their neighbors. Export it again.';
   const total = omitted.reduce((sum, [, count]) => sum + count, 0);
   const types = omitted.map(([label, count]) => `${count} ${label}`).join(', ');
-  return `Incomplete: ${total} nodes are not in this export (${types}). Export with a higher limit to see them.`;
+  return `Incomplete: ${total} nodes are not in this export (${types}). Export without a limit to see them.`;
 }
 
 /** Edges from a node to the component without which it makes no sense. */

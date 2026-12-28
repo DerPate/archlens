@@ -39,7 +39,7 @@ public class ExportGraphDataTool {
             Path output = ExportTarget.resolve(args, DEFAULT_OUTPUT, graph);
             int limit = ToolArgs.getInt(args, "limit", 0);
             GraphQuery.GraphSnapshot snapshot = graph.snapshot(limit);
-            GraphExportJson.Export export = GraphExportJson.write(snapshot, Instant.now());
+            GraphExportJson.Export export = GraphExportJson.writeIndented(snapshot, Instant.now());
 
             atomicFileWriter.write(output, export.json().getBytes(StandardCharsets.UTF_8));
 

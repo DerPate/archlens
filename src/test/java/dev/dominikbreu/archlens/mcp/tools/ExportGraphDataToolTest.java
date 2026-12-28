@@ -77,7 +77,11 @@ class ExportGraphDataToolTest {
         String json = Files.readString(output);
         ToolResult all = tool.execute(Map.of("outputPath", output.toString()));
 
-        assertThat(cut.text()).contains("Nodes: 1", "Incomplete: 2 nodes did not fit and are left out (2 Component)");
+        assertThat(cut.text())
+                .contains(
+                        "Nodes: 1",
+                        "Incomplete: 2 nodes did not fit and are left out (2 Component)",
+                        "Export without a limit");
         assertThat(cut.structured().toString()).contains("omittedNodeCount=2");
         assertThat(json)
                 .containsPattern("\"omitted\" : \\{\\s*\"Component\" : 2")

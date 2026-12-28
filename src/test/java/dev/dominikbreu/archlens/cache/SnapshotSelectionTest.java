@@ -94,17 +94,18 @@ class SnapshotSelectionTest {
         }
     }
 
-    @Test
-    void withoutARequestedLimitOnlyDetailsAreEverLeftOut() {
-        for (int i = 0; i < 6000; i++) {
-            node("extra" + i, "Component");
-            link("shop", "extra" + i, "OWNS");
+    @ParameterizedTest
+    @ValueSource(ints = {0, 70_000})
+    void aLargeSystemIsKeptCompletelyIfTheLimitAllowsIt(int limit) {
+        for (int i = 0; i < 60_000; i++) {
+            node("orderPath:more" + i, "DataFlowStep");
+            link("orderPath", "orderPath:more" + i, "HAS_DATA_STEP");
         }
 
-        SnapshotSelection selection = SnapshotSelection.of(nodes, links, 0);
+        SnapshotSelection selection = SnapshotSelection.of(nodes, links, limit);
 
-        assertThat(selection.omitted().keySet()).isSubsetOf(DETAILS).isNotEmpty();
-        assertThat(keep(selection)).contains("order", "OrderController", "orderSink", "billingPath", "extra5999");
+        assertThat(selection.omitted()).isEmpty();
+        assertThat(selection.nodeIds()).hasSize(nodes.size());
     }
 
     @Test

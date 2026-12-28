@@ -35,9 +35,11 @@
       .includes(pipelineSearch.toLowerCase())
   );
 
-  onMount(() => {
+  onMount(() => void loadInitial());
+
+  async function loadInitial() {
     try {
-      const embedded = embeddedGraph();
+      const embedded = await embeddedGraph();
       if (embedded) {
         setPayload(embedded);
         return;
@@ -48,7 +50,7 @@
     }
     const graphUrl = new URLSearchParams(location.search).get('graph') ?? '/phoenix-graph.json';
     void loadFromUrl(graphUrl, false);
-  });
+  }
 
   async function loadFromUrl(url: string, loud = true) {
     try {
