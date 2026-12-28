@@ -10,8 +10,8 @@
     "test": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
-    "astro": "^7.4.14"
+    "@playwright/test": "^1.66.1",
+    "astro": "^7.5.3"
   },
   "overrides": {
     "esbuild": "0.28.1",
@@ -20,6 +20,6 @@
     "domutils": "4.1.2"
   },
   "dependencies": {
-    "vanilla-cookieconsent": "^3.3.0"
+    "vanilla-cookieconsent": "^3.3.1"
   }
 }
