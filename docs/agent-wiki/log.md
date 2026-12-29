@@ -2,7 +2,7 @@
 
 ## 2026-12-28
 - **Update**: Rewrote [export_graph_viewer](tools/export-graph-viewer.md): the export is now the viewer
-  app from `viewer/` and works offline. It is back to `status: draft` and its earlier verifications are
+  app from `viewer/`, works offline and holds the graph compressed. It is back to `status: draft` and its earlier verifications are
   history until reviewed again.
 - **Update**: [export_graph_data](tools/export-graph-data.md) and the viewer export contain the whole graph by
   default. With a limit, they no longer leave out what an exported node belongs to. The concept is `status: draft` until reviewed again.
