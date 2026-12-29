@@ -1,5 +1,11 @@
 # Update Log
 
+## 2026-12-29
+- **Update**: Corrected [Cache](modules/cache.md) (the model is discarded after indexing, and
+  `TraversalRecorder` serves the dashboard), [Renderer](modules/renderer.md) (the HTML viewer was missing)
+  and [MCP Tools](modules/mcp-tools.md) (25 tools). All three are `status: draft` and their 2026-09-17
+  verification is history until reviewed again.
+
 ## 2026-12-28
 - **Update**: Rewrote [export_graph_viewer](tools/export-graph-viewer.md): the export is now the viewer
   app from `viewer/`, works offline and holds the graph compressed. It is back to `status: draft` and its earlier verifications are
