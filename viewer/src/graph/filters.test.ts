@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyPreset, createInitialFilterState, visibleGraph } from './filters';
-import { PIPELINE_PRESET } from './presets';
+import { applyPreset, createInitialFilterState, exploreNode, incompleteNotice, visibleGraph } from './filters';
+import { GRAPH_PRESETS, PIPELINE_PRESET } from './presets';
 import type { GraphPayload } from './types';
 
 const payload: GraphPayload = {
@@ -151,5 +151,100 @@ describe('graph filters', () => {
 
     expect(graph.nodes.map((node) => node.id)).toEqual(['entry', 'controller', 'service']);
     expect(graph.edges.map((edge) => edge.label)).toEqual(['STARTS_AT', 'CALLS']);
+  });
+
+  it.each([
+    ['calls', 'REGISTERS', 'Component'],
+    ['calls', 'STARTS_AT', 'Entrypoint'],
+    ['dependencies', 'USES_EXTERNAL_TYPE', 'ExternalType']
+  ])('shows in the %s view also %s edges to %s nodes', (id, edgeLabel, nodeLabel) => {
+    const preset = GRAPH_PRESETS.find((candidate) => candidate.id === id);
+
+    expect(preset?.edgeLabels).toContain(edgeLabel);
+    expect(preset?.nodeLabels).toContain(nodeLabel);
+  });
+
+  it('expands entrypoint neighborhoods to the code its component registers', () => {
+    const registering: GraphPayload = {
+      snapshot: {
+        ...payload.snapshot,
+        edges: [
+          { fromId: 'entry', toId: 'controller', label: 'STARTS_AT', properties: {} },
+          { fromId: 'controller', toId: 'service', label: 'REGISTERS', properties: {} }
+        ]
+      }
+    };
+    const state = createInitialFilterState(registering);
+    state.mode = 'neighborhood';
+    state.selectedNodeId = 'entry';
+    state.edgeLabels = new Set(['STARTS_AT', 'REGISTERS']);
+
+    expect(visibleGraph(registering, state).nodes.map((node) => node.id)).toEqual(['entry', 'controller', 'service']);
+  });
+
+  it('shows entrypoints and sinks only together with their component, whatever the limit', () => {
+    const cut: GraphPayload = {
+      snapshot: {
+        ...payload.snapshot,
+        nodes: [
+          { id: 'entry', label: 'Entrypoint', properties: {} },
+          { id: 'producer', label: 'Interface', properties: {} },
+          { id: 'controller', label: 'Component', properties: {} },
+          { id: 'sender', label: 'Component', properties: {} }
+        ],
+        edges: [
+          { fromId: 'entry', toId: 'controller', label: 'STARTS_AT', properties: {} },
+          { fromId: 'producer', toId: 'sender', label: 'EXPOSES', properties: {} }
+        ]
+      }
+    };
+    const state = createInitialFilterState(payload);
+    const at = (visibleLimit: number) => visibleGraph(cut, { ...state, visibleLimit }).nodes.map((node) => node.id);
+
+    expect(at(1)).toEqual(['entry', 'controller']);
+    expect(at(2)).toEqual(['entry', 'producer', 'controller', 'sender']);
+  });
+
+  it('connects entrypoints in every quick view that shows them', () => {
+    for (const preset of GRAPH_PRESETS.filter((candidate) => candidate.nodeLabels.includes('Entrypoint'))) {
+      expect(preset.edgeLabels, preset.id).toContain('STARTS_AT');
+    }
+  });
+
+  it('explores the neighbors of a node also if the current view hides them', () => {
+    const state = { ...createInitialFilterState(payload), nodeLabels: new Set(['Entrypoint']), edgeLabels: new Set<string>() };
+
+    const explored = exploreNode(payload, state, 'entry');
+
+    expect(visibleGraph(payload, explored).nodes.map((node) => node.id)).toEqual(['entry', 'controller', 'service']);
+  });
+
+  it('keeps the filters while moving from neighbor to neighbor', () => {
+    const state = exploreNode(payload, createInitialFilterState(payload), 'entry');
+
+    const next = exploreNode(payload, { ...state, edgeLabels: new Set(['CALLS']) }, 'controller');
+
+    expect([...next.edgeLabels]).toEqual(['CALLS']);
+    expect(next.selectedNodeId).toBe('controller');
+  });
+});
+
+describe('notice about an incomplete export', () => {
+  const metadata = payload.snapshot.metadata;
+
+  it('is absent for a complete export', () => {
+    expect(incompleteNotice(metadata)).toBeNull();
+  });
+
+  it('lists what was left out', () => {
+    expect(incompleteNotice({ ...metadata, truncated: true, omitted: { DataFlowStep: 1200, DataFlowNode: 34 } })).toBe(
+      'Incomplete: 1234 nodes are not in this export (1200 DataFlowStep, 34 DataFlowNode). Export without a limit to see them.'
+    );
+  });
+
+  it('warns about lost neighbors in exports of older versions', () => {
+    expect(incompleteNotice({ ...metadata, truncated: true })).toBe(
+      'Incomplete: this export is cut off, so nodes may lack their neighbors. Export it again.'
+    );
   });
 });

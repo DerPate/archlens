@@ -4,7 +4,7 @@ title: export_graph_data
 description: Write architecture graph export JSON for standalone visual graph viewers.
 tags: [archlens, mcp-tool]
 resource: https://github.com/DerPate/archlens/blob/main/src/main/java/dev/dominikbreu/archlens/mcp/tools/ExportGraphDataTool.java
-status: stable
+status: draft
 generated: { by: claude-code/claude-sonnet-5, at: 2026-09-17T00:00:00Z }
 verified: { by: human:dominik, at: 2026-09-17T00:00:00Z }
 sources:
@@ -17,7 +17,7 @@ sources:
 
 Write architecture graph export JSON for standalone visual graph viewers.
 
-**Arguments**: `outputPath` (default `docs/GRAPH_DATA.json`), `limit` (default 5000).
+**Arguments**: `outputPath` (default `docs/GRAPH_DATA.json`), `limit` (by default everything is exported; with a limit, nothing is kept without what it belongs to).
 
 The preferred export for interactive graph debugging UIs: ArchLens stays responsible for source-derived data; a frontend owns rendering, filtering, layout, and interaction. Internal/helper nodes and edges (`PipelineChain`, inferred `Container` buckets, `RuntimeFlow`/`RuntimeFlowStep`, `HAS_SEGMENT`, `CONTAINS`, `STARTED_BY`, `HAS_STEP`, `VISITS`) are omitted from `snapshot.nodes`/`snapshot.edges`; pipeline summaries surface instead under `projections.pipelines`.
 

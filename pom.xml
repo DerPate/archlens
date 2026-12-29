@@ -34,6 +34,8 @@
         <reactor.version>3.9.1</reactor.version>
         <jstachio.version>1.3.7</jstachio.version>
         <surefire.version>3.7.0</surefire.version>
+        <!-- Builds the graph viewer; downloaded into target/, no installed Node is used. -->
+        <viewer.node.version>v24.19.0</viewer.node.version>
         <skipTests>false</skipTests>
         <!-- verify includes the worker's own format and bug checks. -->
         <kotlin.worker.goal>verify</kotlin.worker.goal>
@@ -264,6 +266,40 @@
                 </executions>
             </plugin>
             <plugin>
+                <!-- Builds the graph viewer as one page, which export_graph_viewer fills with a graph. -->
+                <groupId>com.github.eirslett</groupId>
+                <artifactId>frontend-maven-plugin</artifactId>
+                <version>2.0.2</version>
+                <configuration>
+                    <workingDirectory>${project.basedir}/viewer</workingDirectory>
+                    <installDirectory>${project.build.directory}</installDirectory>
+                    <nodeVersion>${viewer.node.version}</nodeVersion>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>viewer-node</id>
+                        <phase>prepare-package</phase>
+                        <goals><goal>install-node-and-npm</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>viewer-libraries</id>
+                        <phase>prepare-package</phase>
+                        <goals><goal>npm</goal></goals>
+                        <configuration>
+                            <arguments>ci --no-audit --no-fund</arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>viewer-page</id>
+                        <phase>prepare-package</phase>
+                        <goals><goal>npm</goal></goals>
+                        <configuration>
+                            <arguments>run build:embed</arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <!-- Tests that need the packaged server. -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
@@ -303,6 +339,10 @@
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.IncludeResourceTransformer">
                                     <resource>worker/archlens-kotlin-worker.jar</resource>
                                     <file>${project.basedir}/kotlin-worker/target/archlens-kotlin-worker.jar</file>
+                                </transformer>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.IncludeResourceTransformer">
+                                    <resource>viewer/index.html</resource>
+                                    <file>${project.basedir}/viewer/dist-embed/index.html</file>
                                 </transformer>
                             </transformers>
                             <filters>

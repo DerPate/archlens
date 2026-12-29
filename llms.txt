@@ -121,8 +121,8 @@ per-path output) when the question is "what does the full pipeline look like".
 `render_architecture_view` renders a projection-first Mermaid component view ranked by
 workflow relevance, business relevance, and bridge score — use before hand-drawing C4 diagrams.
 `export_likec4_model` exports a LikeC4-compatible workspace projection; `export_graph_data`
-exports raw graph JSON for standalone viewers; `export_graph_viewer` writes a single-file, CDN-backed
-HTML graph explorer.
+exports raw graph JSON for standalone viewers; `export_graph_viewer` writes a single-file
+HTML graph explorer that works offline.
 
 See `./docs/TOOLS.md` for arguments and examples.
 

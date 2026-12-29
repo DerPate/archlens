@@ -1,9 +1,9 @@
 <script lang="ts">
   import cytoscape from 'cytoscape';
   import { onDestroy, onMount, tick } from 'svelte';
-  import { applyPreset, createInitialFilterState, visibleGraph } from './graph/filters';
+  import { applyPreset, createInitialFilterState, exploreNode, incompleteNotice, visibleGraph } from './graph/filters';
   import { buildElements, cytoscapeStyle, forceLayout, pipelineLayout, syncElements } from './graph/layout';
-  import { loadGraphFromFile, loadGraphFromUrl } from './graph/loadGraph';
+  import { embeddedGraph, loadGraphFromFile, loadGraphFromUrl } from './graph/loadGraph';
   import { pipelineSummaries, selectedPipelineGraph } from './graph/pipelines';
   import { GRAPH_PRESETS } from './graph/presets';
   import type { PipelineSummary } from './graph/pipelines';
@@ -13,11 +13,12 @@
   let cy: cytoscape.Core | null = null;
   let payload: GraphPayload | null = null;
   let state: FilterState | null = null;
-  let selected: GraphNode | GraphEdge | null = null;
+  let selected: GraphNode | GraphEdge[] | null = null;
   let status = 'Load an exported graph JSON file.';
   let tooltip: { x: number; y: number; text: string } | null = null;
   let exploreClickedNode = false;
   let edgeOpacity = 0.26;
+  let edgeOpacityChosen = false;
   let renderLabels = true;
   let renderEdgeLabels = false;
   let selectedPipelineId: string | null = null;
@@ -34,10 +35,22 @@
       .includes(pipelineSearch.toLowerCase())
   );
 
-  onMount(() => {
+  onMount(() => void loadInitial());
+
+  async function loadInitial() {
+    try {
+      const embedded = await embeddedGraph();
+      if (embedded) {
+        setPayload(embedded);
+        return;
+      }
+    } catch (error) {
+      status = String(error);
+      return;
+    }
     const graphUrl = new URLSearchParams(location.search).get('graph') ?? '/phoenix-graph.json';
     void loadFromUrl(graphUrl, false);
-  });
+  }
 
   async function loadFromUrl(url: string, loud = true) {
     try {
@@ -177,6 +190,8 @@
         ? { nodes: payload.snapshot.nodes, edges: payload.snapshot.edges }
         : visibleGraph(payload, state);
 
+    // Faint lines keep dense graphs readable but are hard to see in small ones.
+    if (!edgeOpacityChosen) edgeOpacity = graphSlice.edges.length > 300 ? 0.26 : 0.8;
     const elements = buildElements(graphSlice.nodes, graphSlice.edges, nodeLabels);
     const isNeighborhood = !selectedPipelineId && state.mode === 'neighborhood';
 
@@ -193,25 +208,25 @@
         const nodeId = event.target.id() as string;
         selected = event.target.data('raw') as GraphNode;
         if (state?.mode === 'neighborhood' || exploreClickedNode) {
-          state = { ...state!, selectedNodeId: nodeId, mode: 'neighborhood' };
+          state = exploreNode(payload!, state!, nodeId);
           selectedPipelineId = null;
           showAllGraphData = false;
           void renderGraph();
         }
       });
       cy.on('tap', 'edge', (event) => {
-        selected = event.target.data('raw') as GraphEdge;
+        selected = event.target.data('raw') as GraphEdge[];
       });
-      cy.on('mouseover', 'node', (event) => {
+      cy.on('mouseover', 'node, edge', (event) => {
         const orig = event.originalEvent as MouseEvent;
         tooltip = { x: orig.clientX + 14, y: orig.clientY + 14, text: event.target.data('tooltip') as string };
       });
-      cy.on('mousemove', 'node', (event) => {
+      cy.on('mousemove', 'node, edge', (event) => {
         if (!tooltip) return;
         const orig = event.originalEvent as MouseEvent;
         tooltip = { ...tooltip, x: orig.clientX + 14, y: orig.clientY + 14 };
       });
-      cy.on('mouseout', 'node', () => { tooltip = null; });
+      cy.on('mouseout', 'node, edge', () => { tooltip = null; });
     } else {
       cy.style(cytoscapeStyle(edgeOpacity, renderEdgeLabels, renderLabels));
       topologyChanged = syncElements(cy, elements);
@@ -239,8 +254,8 @@
   onDestroy(() => { cy?.destroy(); cy = null; });
 
   function exploreSelectedNode() {
-    if (!state || !selected || !('id' in selected)) return;
-    state = { ...state, selectedNodeId: selected.id, mode: 'neighborhood' };
+    if (!payload || !state || !selected || !('id' in selected)) return;
+    state = exploreNode(payload, state, selected.id);
     selectedPipelineId = null;
     showAllGraphData = false;
     void renderGraph(true);
@@ -262,6 +277,9 @@
     <p class="meta">{payload ? `${payload.snapshot.metadata.includedNodeCount} nodes, ${payload.snapshot.metadata.includedEdgeCount} edges loaded` : status}</p>
     {#if payload}
       <p class="meta">{status}</p>
+      {#if incompleteNotice(payload.snapshot.metadata)}
+        <p class="meta incomplete" role="status">{incompleteNotice(payload.snapshot.metadata)}</p>
+      {/if}
     {/if}
 
     <section>
@@ -326,7 +344,7 @@
       </label>
       <label>
         Neighborhood radius
-        <select value={state?.radius ?? 1} on:change={(event) => updateRadius(Number((event.target as HTMLSelectElement).value))}>
+        <select value={String(state?.radius ?? 1)} on:change={(event) => updateRadius(Number((event.target as HTMLSelectElement).value))}>
           <option value="1">1 hop</option>
           <option value="2">2 hops</option>
           <option value="3">3 hops</option>
@@ -334,7 +352,7 @@
       </label>
       <label>
         Edge opacity
-        <input type="range" min="0.05" max="0.8" step="0.01" bind:value={edgeOpacity} on:change={() => void renderGraph()} />
+        <input type="range" min="0.05" max="0.8" step="0.01" bind:value={edgeOpacity} on:change={() => { edgeOpacityChosen = true; void renderGraph(); }} />
       </label>
     </section>
 
@@ -384,7 +402,7 @@
     {#if selected && 'id' in selected}
       <button type="button" on:click={exploreSelectedNode}>Show neighborhood</button>
     {/if}
-    <pre>{selected ? JSON.stringify(selected, null, 2) : 'Click a node or edge.'}</pre>
+    <pre>{selected ? JSON.stringify(Array.isArray(selected) && selected.length === 1 ? selected[0] : selected, null, 2) : 'Click a node or edge.'}</pre>
   </aside>
 </div>
 

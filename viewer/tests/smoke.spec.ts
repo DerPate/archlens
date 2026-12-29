@@ -74,3 +74,36 @@ test('loads exported graph data and renders the graph canvas', async ({ page }) 
 
   expect(consoleErrors).toEqual([]);
 });
+
+test('names of nodes do not cover each other', async ({ page }) => {
+  const component = { id: 'shop.Main.kt', label: 'Component', name: 'Main.kt', properties: {} };
+  const entrypoints = ['Button.onClick', 'TextField.onValueChange', 'Checkbox.onCheckedChange', 'application'].map(
+    (event) => ({ id: `shop.Main.kt#Screen$lambda1$lambda1:ui:${event}`, label: 'Entrypoint', properties: {} })
+  );
+  const graph = syntheticGraph();
+  graph.snapshot.nodes = [component, ...entrypoints];
+  graph.snapshot.metadata.labels = { Component: 1, Entrypoint: 4 };
+  graph.snapshot.metadata.edges = { STARTS_AT: 4 };
+  // The last one stays unconnected; such nodes are placed separately.
+  graph.snapshot.edges = entrypoints
+    .slice(0, 2)
+    .map(({ id }) => ({ fromId: id, toId: component.id, label: 'STARTS_AT', properties: {} }));
+  await page.route('**/phoenix-graph.json', (route) => route.fulfill({ json: graph }));
+  await page.goto('/');
+
+  for (const button of ['Calls', 'Relayout (high quality)']) {
+    await page.getByRole('button', { name: button, exact: true }).click();
+    await expect(page.getByText(/5 visible nodes.*Layout: fcose/)).toBeVisible();
+    const overlaps = await page.locator('main.canvas').evaluate((container) => {
+      const cy = (container as any)._cyreg.cy;
+      const boxes = cy.nodes().map((node: any) => ({ id: node.id(), ...node.boundingBox({ includeOverlays: false }) }));
+      return boxes.flatMap((a: any, i: number) =>
+        boxes
+          .slice(i + 1)
+          .filter((b: any) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2)
+          .map((b: any) => `${a.id} / ${b.id}`)
+      );
+    });
+    expect(overlaps, button).toEqual([]);
+  }
+});

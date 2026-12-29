@@ -20,7 +20,8 @@ class GraphDataProjectionTest {
                         4,
                         false,
                         Map.of("PipelineChain", 1, "DataFlowPath", 2, "DataFlowSink", 1, "Component", 1),
-                        Map.of("HAS_SEGMENT", 2, "REACHES", 1, "AT_COMPONENT", 1)),
+                        Map.of("HAS_SEGMENT", 2, "REACHES", 1, "AT_COMPONENT", 1),
+                        Map.of()),
                 List.of(
                         new GraphQuery.PipelineChainNode(
                                 GraphNodeId.of("chain:12"),
@@ -130,7 +131,8 @@ class GraphDataProjectionTest {
                         8,
                         false,
                         Map.of("PipelineChain", 1, "DataFlowPath", 3, "DataFlowSink", 2, "Component", 1),
-                        Map.of("HAS_SEGMENT", 2, "REACHES", 2, "AT_COMPONENT", 2, "LINKS_TO", 1, "WORKFLOW_LINK", 1)),
+                        Map.of("HAS_SEGMENT", 2, "REACHES", 2, "AT_COMPONENT", 2, "LINKS_TO", 1, "WORKFLOW_LINK", 1),
+                        Map.of()),
                 List.of(
                         new GraphQuery.PipelineChainNode(
                                 GraphNodeId.of("chain:selected"),

@@ -45,6 +45,8 @@ export interface GraphMetadata {
   truncated: boolean;
   labels: Record<string, number>;
   edges: Record<string, number>;
+  /** Nodes that did not fit into the export, by label. Older exports do not have it. */
+  omitted?: Record<string, number>;
 }
 
 export interface GraphNode {

@@ -483,21 +483,29 @@ public class McpServer {
                 "Export Graph Data",
                 "Write architecture graph JSON for standalone visual graph viewers, including raw snapshot data and viewer-ready projections.",
                 schema().opt("outputPath", TYPE_STRING, "Output JSON path (default docs/GRAPH_DATA.json)")
-                        .opt("limit", TYPE_INTEGER, "Maximum graph nodes to export (default 5000)"),
+                        .opt(
+                                "limit",
+                                TYPE_INTEGER,
+                                "Maximum graph nodes to export. By default all are exported, however large the graph is"),
                 schema().opt("outputPath", TYPE_STRING, "Written file path")
                         .opt("nodeCount", TYPE_INTEGER, "Exported node count")
-                        .opt("edgeCount", TYPE_INTEGER, "Exported edge count"),
+                        .opt("edgeCount", TYPE_INTEGER, "Exported edge count")
+                        .opt("omittedNodeCount", TYPE_INTEGER, "Nodes left out because of the limit"),
                 exportGraphDataTool::execute));
 
         specs.add(toolSpec(
                 "export_graph_viewer",
                 "Export Graph Viewer",
-                "Write a single-file HTML viewer using the same graph export payload as export_graph_data. It loads its rendering libraries from public CDNs.",
+                "Write a single-file HTML viewer using the same graph export payload as export_graph_data. It works offline.",
                 schema().opt("outputPath", TYPE_STRING, "Output HTML path (default docs/GRAPH_VIEWER.html)")
-                        .opt("limit", TYPE_INTEGER, "Maximum graph nodes to export (default 5000)"),
+                        .opt(
+                                "limit",
+                                TYPE_INTEGER,
+                                "Maximum graph nodes to export. By default all are exported, however large the graph is"),
                 schema().opt("outputPath", TYPE_STRING, "Written file path")
                         .opt("nodeCount", TYPE_INTEGER, "Exported node count")
-                        .opt("edgeCount", TYPE_INTEGER, "Exported edge count"),
+                        .opt("edgeCount", TYPE_INTEGER, "Exported edge count")
+                        .opt("omittedNodeCount", TYPE_INTEGER, "Nodes left out because of the limit"),
                 exportGraphViewerTool::execute));
 
         specs.add(graphToolSpec(

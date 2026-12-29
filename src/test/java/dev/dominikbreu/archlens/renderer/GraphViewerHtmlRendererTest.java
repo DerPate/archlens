@@ -2,66 +2,29 @@ package dev.dominikbreu.archlens.renderer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
 import org.junit.jupiter.api.Test;
 
 class GraphViewerHtmlRendererTest {
 
     @Test
-    void rendersSelfContainedHtmlWithEmbeddedGraphData() {
-        String html = new GraphViewerHtmlRenderer().render("""
-                        {"snapshot":{"nodes":[{"id":"PaymentService"}],"edges":[{"label":"DEPENDS_ON"}]},"projections":{"pipelines":[]}}
-                        """);
+    void putsTheGraphIntoTheViewerPage() throws IOException {
+        String json = "{\"text\":\"</script><script>alert(1)</script><!-- $1 \\\\ 'x' & \u00e4\u20ac\"}";
 
-        assertThat(html).startsWith("<!doctype html>");
-        assertThat(html).contains("Architecture Graph Viewer");
-        assertThat(html).contains("\"id\":\"PaymentService\"");
-        assertThat(html).contains("\"label\":\"DEPENDS_ON\"");
-        assertThat(html).contains("const GRAPH_DATA = JSON.parse(");
+        String html = new GraphViewerHtmlRenderer().render(json);
+
+        assertThat(html).startsWith("<!doctype html>").contains("<div id=\"app\"></div>");
+        assertThat(EmbeddedGraph.read(html)).isEqualTo(json);
+        assertThat(html).doesNotContain("alert(1)");
     }
 
     @Test
-    void rendersSigmaGraphologyExplorerControls() {
-        String html = new GraphViewerHtmlRenderer().render("{\"snapshot\":{\"nodes\":[],\"edges\":[]}}");
+    void aLargeGraphTakesLittleSpace() throws IOException {
+        String json = "[" + "{\"label\":\"DataFlowStep\"},".repeat(100_000) + "0]";
 
-        assertThat(html).contains("https://cdnjs.cloudflare.com/ajax/libs/sigma.js/");
-        assertThat(html).contains("https://cdnjs.cloudflare.com/ajax/libs/graphology/");
-        assertThat(html).contains("new graphology.Graph");
-        assertThat(html).contains("new Sigma");
-        assertThat(html).contains("Show selected neighborhood");
-        assertThat(html).contains("Visible Nodes");
-        assertThat(html).contains("renderer.setSetting");
-        assertThat(html).contains("graphology-layout-forceatlas2");
-        assertThat(html).contains("packedGridPositions");
-        assertThat(html).doesNotContain("const groupRadius");
-        assertThat(html).doesNotContain("<canvas id=\"graph\"");
-    }
+        String html = new GraphViewerHtmlRenderer().render(json);
 
-    @Test
-    void escapesScriptBreakingCharactersInEmbeddedJson() {
-        String html = new GraphViewerHtmlRenderer()
-                .render("{\"id\":\"</script><script>alert(1)</script>\",\"raw\":\"</script>&<tag>\"}");
-
-        assertThat(html).doesNotContain("</script><script>alert(1)</script>");
-        assertThat(html).contains("\\u003c/script");
-    }
-
-    @Test
-    void rendersAlreadySerializedGraphExportPayload() {
-        String html = new GraphViewerHtmlRenderer()
-                .render("{\"snapshot\":{\"nodes\":[]},\"projections\":{\"pipelines\":[]}}");
-
-        assertThat(html).contains("\"projections\"");
-        assertThat(html).contains("\"pipelines\"");
-        assertThat(html).contains("const GRAPH_DATA = JSON.parse(");
-    }
-
-    @Test
-    void keepsPrettyPrintedJsonInOneScriptStringLiteral() {
-        String html = new GraphViewerHtmlRenderer().render("{\r\n  \"snapshot\" : {\n    \"nodes\" : [ ]\n  }\n}");
-
-        assertThat(html.lines().filter(line -> line.contains("JSON.parse(")))
-                .singleElement()
-                .asString()
-                .endsWith("JSON.parse('{\\r\\n  \"snapshot\" : {\\n    \"nodes\" : [ ]\\n  }\\n}');");
+        assertThat(html.length()).isLessThan(json.length() / 20);
+        assertThat(EmbeddedGraph.read(html)).isEqualTo(json);
     }
 }

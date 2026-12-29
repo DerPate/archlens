@@ -1527,8 +1527,8 @@ filtering, layout, and interaction to a frontend.
 
 The JSON shape is:
 
-- `snapshot.metadata`: total and included node/edge counts, truncation flag, and
-  node/edge label counts.
+- `snapshot.metadata`: total and included node/edge counts, truncation flag,
+  node/edge label counts, and the number of `omitted` nodes by label.
 - `snapshot.nodes`: public graph nodes with `id`, `label`, `name`, and
   `properties`. Internal/helper nodes such as `PipelineChain`, inferred
   `Container` layer buckets, `RuntimeFlow`, and `RuntimeFlowStep` are omitted
@@ -1551,24 +1551,37 @@ Arguments:
 - `outputPath` string, optional. Default `docs/GRAPH_DATA.json`.
   A symbolic link may not lead out of the working directory, an indexed application or a Git
   checkout that the path passes through.
-- `limit` integer, optional. Maximum graph nodes to export. Default `5000`.
+- `limit` integer, optional. Maximum graph nodes to export. Without it, all nodes are exported, however large
+  the graph is.
+
+With a `limit`, no node is exported without what it belongs to: an entrypoint comes with its component, a data flow with its
+entrypoint and all its sinks, a sink with its component, and a message with its sender and receiver. The steps of a
+data flow (`DataFlowStep`, `DataFlowNode`, `DataFlowBranch`, `DataFlowBranchArm`) are added last, and completely
+or not at all. If something is left out, the answer says how many nodes of which
+type (`omittedNodeCount`, `truncated`), and so do `snapshot.metadata.omitted` and the viewer.
 
 ---
 
 ## `export_graph_viewer`
 
-Write a single HTML file (its rendering libraries load from CDNs) for visually debugging the detected architecture
-graph. The viewer embeds the same graph export payload as `export_graph_data`: the
-raw snapshot plus any viewer-ready projections. It shows nodes, edges, labels,
-filters, search, and raw property inspection. For richer interaction, prefer
-`export_graph_data` and load the result in the standalone graph viewer app.
+Write a single HTML file for visually debugging the detected architecture graph. It is the viewer app from
+`viewer/` with the same payload as `export_graph_data` embedded: the raw snapshot plus any viewer-ready
+projections. The file contains everything it needs, so it works offline. The page itself is about 0.7 MB. The
+graph in it is compressed: 17,000 nodes take about 1.3 MB instead of 33 MB. Opening it needs a browser from 2023
+or later.
+
+It has pipelines, quick views, filters, search, neighborhoods and raw property inspection. One line stands for
+all edges of the same kind between two nodes; hovering or clicking it lists them. A dashed line is uncertain
+(`ambiguous=true`, or a `resolution` other than `resolved`). An orange line is code that does not run as part of
+its caller (`execution` is `launched`, `registered`, `deferred` or `collected`). Edges from a node to itself are
+only drawn if they are dashed or orange.
 
 Arguments:
 
 - `outputPath` string, optional. Default `docs/GRAPH_VIEWER.html`.
   A symbolic link may not lead out of the working directory, an indexed application or a Git
   checkout that the path passes through.
-- `limit` integer, optional. Maximum graph nodes to export. Default `5000`.
+- `limit` integer, optional. As for `export_graph_data`: without it, all nodes are exported.
 
 ---
 

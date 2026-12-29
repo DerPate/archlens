@@ -1,4 +1,4 @@
-import type { FilterState, GraphEdge, GraphNode, GraphPayload, Preset } from './types';
+import type { FilterState, GraphEdge, GraphMetadata, GraphNode, GraphPayload, Preset } from './types';
 
 export interface VisibleGraph {
   nodes: GraphNode[];
@@ -13,7 +13,7 @@ const INTERPRETED_VIEW_NODE_LABELS = new Set([
   'RuntimeFlow',
   'RuntimeFlowStep'
 ]);
-const COMPONENT_FLOW_EDGES = new Set(['CALLS', 'DEPENDS_ON']);
+const COMPONENT_FLOW_EDGES = new Set(['CALLS', 'REGISTERS', 'DEPENDS_ON']);
 
 export function createInitialFilterState(payload: GraphPayload): FilterState {
   return {
@@ -39,6 +39,35 @@ export function applyPreset(state: FilterState, preset: Preset): FilterState {
   };
 }
 
+/** Shows the neighbors of a node. The first step also shows types that the view before had hidden. */
+export function exploreNode(payload: GraphPayload, state: FilterState, nodeId: string): FilterState {
+  const { nodeLabels, edgeLabels } = state.mode === 'neighborhood' ? state : createInitialFilterState(payload);
+  return { ...state, nodeLabels, edgeLabels, selectedNodeId: nodeId, mode: 'neighborhood' };
+}
+
+/** Says what an export lacks, or null if it is complete. */
+export function incompleteNotice(metadata: GraphMetadata): string | null {
+  if (!metadata.truncated) return null;
+  const omitted = Object.entries(metadata.omitted ?? {});
+  if (!omitted.length) return 'Incomplete: this export is cut off, so nodes may lack their neighbors. Export it again.';
+  const total = omitted.reduce((sum, [, count]) => sum + count, 0);
+  const types = omitted.map(([label, count]) => `${count} ${label}`).join(', ');
+  return `Incomplete: ${total} nodes are not in this export (${types}). Export without a limit to see them.`;
+}
+
+/** Edges from a node to the component without which it makes no sense. */
+const OWNER_EDGES = new Set(['STARTS_AT', 'EXPOSES', 'AT_COMPONENT', 'ON_FIELD']);
+
+/** The first nodes up to the limit, and in addition the components they belong to. */
+function limitNodes(nodes: GraphNode[], edges: GraphEdge[], limit: number): GraphNode[] {
+  if (nodes.length <= limit) return nodes;
+  const shown = new Set(nodes.slice(0, limit).map((node) => node.id));
+  const owners = new Set(
+    edges.filter((edge) => OWNER_EDGES.has(edge.label) && shown.has(edge.fromId)).map((edge) => edge.toId)
+  );
+  return nodes.filter((node) => shown.has(node.id) || owners.has(node.id));
+}
+
 export function visibleGraph(payload: GraphPayload, state: FilterState): VisibleGraph {
   const nodeById = new Map(payload.snapshot.nodes.map((node) => [node.id, node]));
   const incidentEdges = incidentEdgeMap(payload.snapshot.edges);
@@ -55,7 +84,7 @@ export function visibleGraph(payload: GraphPayload, state: FilterState): Visible
     nodes = payload.snapshot.nodes.filter(passesNode);
   }
 
-  nodes = nodes.slice(0, limit);
+  nodes = limitNodes(nodes, payload.snapshot.edges, limit);
   const visibleNodeIds = new Set(nodes.map((node) => node.id));
   let edges = payload.snapshot.edges.filter(
     (edge) => passesEdge(edge) && visibleNodeIds.has(edge.fromId) && visibleNodeIds.has(edge.toId)

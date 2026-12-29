@@ -1,11 +1,11 @@
 ---
 type: Module
 title: MCP Tools
-description: The 24 tool classes exposed through tools/list and tools/call.
+description: The 25 tool classes exposed through tools/list and tools/call.
 tags: [archlens, module]
 resource: https://github.com/DerPate/archlens/tree/main/src/main/java/dev/dominikbreu/archlens/mcp/tools
-status: stable
-generated: { by: claude-code/claude-sonnet-5, at: 2026-09-17T00:00:00Z }
+status: draft
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-29T06:47:19Z }
 verified: { by: human:dominik, at: 2026-09-17T00:00:00Z }
 ---
 
@@ -13,4 +13,4 @@ verified: { by: human:dominik, at: 2026-09-17T00:00:00Z }
 
 **Package**: `dev.dominikbreu.archlens.mcp.tools`
 
-44 components: one class per MCP tool (see [MCP Tools](../tools/index.md) for the full catalog) plus shared support types `ToolArgs`, `ToolResult`, and `GraphExportJson`.
+One class per MCP tool (see [MCP Tools](../tools/index.md) for the full catalog) plus shared support types: `ToolArgs`, `ToolResult`, `ExportTarget` (where exports may write), and `GraphExportJson` (the graph export payload). The `question` subpackage holds the answerers behind [answer_architecture_question](../tools/answer-architecture-question.md).

@@ -26,7 +26,7 @@ repository — a single `main(String[] args)` that configures tracing, builds an
   [workflow prompts](../prompts/workflow-prompts.md) over `tools/list`/`tools/call`.
 - **Interactive terminal** - instead runs a standalone
   [`Dashboard`](../modules/dashboard.md), built from
-  `server.buildToolSpecifications()` — the *same* 24 tool specifications, dispatched
+  `server.buildToolSpecifications()` — the *same* 25 tool specifications, dispatched
   through a REPL (`tool_name key=value ...`, `:tools`, `:help <tool>`, `:quit`)
   instead of JSON-RPC. A human typing commands there is the only source of
   activity; there is no concurrent second agent connection in that mode.

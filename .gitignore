@@ -60,6 +60,7 @@ docs/PHOENIX_GRAPH_VIEWER.html
 # Standalone graph viewer frontend
 viewer/node_modules/
 viewer/dist/
+viewer/dist-embed/
 viewer/public/*.json
 viewer/test-results/
 viewer/playwright-report/

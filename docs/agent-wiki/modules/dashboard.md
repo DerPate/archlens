@@ -1,7 +1,7 @@
 ---
 type: Module
 title: Dashboard
-description: Standalone terminal REPL that dispatches the same 24 MCP tool specifications a human types commands for, instead of an MCP client sending JSON-RPC.
+description: Standalone terminal REPL that dispatches the same 25 MCP tool specifications a human types commands for, instead of an MCP client sending JSON-RPC.
 tags: [archlens, module]
 resource: https://github.com/DerPate/archlens/tree/main/src/main/java/dev/dominikbreu/archlens/dashboard
 status: stable

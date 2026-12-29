@@ -7,14 +7,12 @@ import dev.dominikbreu.archlens.renderer.GraphViewerHtmlRenderer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** MCP tool that writes a single-file visual architecture graph debugger. */
 public class ExportGraphViewerTool {
 
     private static final Path DEFAULT_OUTPUT = Path.of("docs", "GRAPH_VIEWER.html");
-    private static final int DEFAULT_LIMIT = 5000;
 
     private final ModelCache cache;
     private final AtomicFileWriter atomicFileWriter = new AtomicFileWriter();
@@ -33,7 +31,7 @@ public class ExportGraphViewerTool {
      * Exports an HTML graph viewer to the requested path.
      *
      * @param args JSON arguments including outputPath and limit
-     * @return export status text plus a structured {outputPath, nodeCount, edgeCount} summary
+     * @return export status text plus a structured {outputPath, nodeCount, edgeCount, omittedNodeCount} summary
      */
     public ToolResult execute(Map<String, Object> args) {
         try {
@@ -41,21 +39,13 @@ public class ExportGraphViewerTool {
             if (graph.isEmpty()) return ToolResult.error("No workspace indexed yet. Call index_workspace first.");
 
             Path output = ExportTarget.resolve(args, DEFAULT_OUTPUT, graph);
-            int limit = ToolArgs.getInt(args, "limit", DEFAULT_LIMIT);
+            int limit = ToolArgs.getInt(args, "limit", 0);
             GraphQuery.GraphSnapshot snapshot = graph.snapshot(limit);
-            String html = renderer.render(GraphExportJson.write(snapshot, Instant.now()));
+            GraphExportJson.Export export = GraphExportJson.writeCompact(snapshot, Instant.now());
 
-            atomicFileWriter.write(output, html.getBytes(StandardCharsets.UTF_8));
+            atomicFileWriter.write(output, renderer.render(export.json()).getBytes(StandardCharsets.UTF_8));
 
-            Map<String, Object> structured = new LinkedHashMap<>();
-            structured.put("outputPath", output.toAbsolutePath().toString());
-            structured.put("nodeCount", snapshot.metadata().includedNodeCount());
-            structured.put("edgeCount", snapshot.metadata().includedEdgeCount());
-            return new ToolResult(
-                    "Exported graph viewer to " + output.toAbsolutePath()
-                            + "\nNodes: " + snapshot.metadata().includedNodeCount()
-                            + "\nEdges: " + snapshot.metadata().includedEdgeCount(),
-                    structured);
+            return export.result("Exported graph viewer", output);
         } catch (Exception e) {
             return ToolResult.error("Error exporting graph viewer: " + e.getMessage());
         }

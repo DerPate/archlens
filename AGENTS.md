@@ -32,6 +32,8 @@ Important paths:
 - `src/main/java/dev/dominikbreu/archlens/extractor/kotlin/`: starts and supervises the worker process.
 - `kotlin-worker/`: a Maven project of its own with the Kotlin compiler. `mvn package` in the root builds
   it and embeds its JAR in `target/archlens.jar`. Never add its dependencies to the root `pom.xml`.
+- `viewer/`: the graph viewer, a Svelte app. `mvn package` builds it as one page and embeds it in the JAR;
+  `export_graph_viewer` fills that page with a graph. `mvn test` uses a stand-in and needs no Node.
 - `src/main/java/dev/dominikbreu/archlens/workflow/`: shared workflow traversal and
   linking semantics used by pipeline, use-case, runtime-flow, and graph projections.
 - `src/main/java/dev/dominikbreu/archlens/model/`: extraction-side data model only.

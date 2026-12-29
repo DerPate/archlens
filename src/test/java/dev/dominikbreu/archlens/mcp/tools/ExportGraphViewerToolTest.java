@@ -7,6 +7,7 @@ import dev.dominikbreu.archlens.model.ArchitectureModel;
 import dev.dominikbreu.archlens.model.Component;
 import dev.dominikbreu.archlens.model.ComponentType;
 import dev.dominikbreu.archlens.model.ids.ComponentId;
+import dev.dominikbreu.archlens.renderer.EmbeddedGraph;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -44,8 +45,8 @@ class ExportGraphViewerToolTest {
         assertThat(result).contains("Exported graph viewer to " + output.toAbsolutePath());
         assertThat(result).contains("Nodes: 1");
         assertThat(result).contains("Edges: 0");
-        assertThat(Files.readString(output))
-                .contains("Architecture Graph Viewer")
+        assertThat(Files.readString(output)).contains("ArchLens Graph Viewer");
+        assertThat(EmbeddedGraph.read(Files.readString(output)))
                 .contains("\"projections\"")
                 .contains("\"pipelines\"")
                 .contains("PaymentService");
