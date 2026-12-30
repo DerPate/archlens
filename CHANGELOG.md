@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented in this file.
 
+## [3.2.0](https://github.com/DerPate/archlens/compare/archlens-3.1.0...archlens-3.2.0) (2026-12-29)
+
+
+### Features
+
+* export the graph viewer app as one offline page ([781f8fc](https://github.com/DerPate/archlens/commit/781f8fc29993a149f295d2b003180b79e89ea03e))
+* export the graph viewer app as one offline page ([e4fc06f](https://github.com/DerPate/archlens/commit/e4fc06f8ab17bad2481b944e9a1b13e2b2511130))
+* export the whole graph by default, compressed in the viewer page ([3fea889](https://github.com/DerPate/archlens/commit/3fea8890e34a2cb6c9658f067a47c591072a835f))
+
+
+### Bug Fixes
+
+* never export a node without what it belongs to ([1ebcd29](https://github.com/DerPate/archlens/commit/1ebcd29771d69416d11306043f8818400743625f))
+* open exported graph viewer pages and name Kotlin files in titles ([76986f3](https://github.com/DerPate/archlens/commit/76986f318924fb0085ca0fe3cb6464cfd1584c5d))
+* open exported graph viewer pages and name Kotlin files in titles ([0e67974](https://github.com/DerPate/archlens/commit/0e679747ae6f5ba70aaf200c5a1e6355c71a57e3))
+* **viewer:** keep names apart and connect entrypoints in the Calls view ([95a955e](https://github.com/DerPate/archlens/commit/95a955e0b16c55a25979bd7a3031008642738053))
+
+
+### Documentation
+
+* correct the cache, renderer and tools pages of the wiki ([915cf86](https://github.com/DerPate/archlens/commit/915cf8605463523f7e1984a54f83b18d93293f95))
+* correct the number of tools in the wiki ([9d224a8](https://github.com/DerPate/archlens/commit/9d224a887e2c437fa33185fa1e2f56f891f1a56f))
+* describe the compressed graph in the wiki ([1de4bcc](https://github.com/DerPate/archlens/commit/1de4bccb2e1df4ef39b9491b4bb51dc89851a1e8))
+
 ## [3.1.0](https://github.com/DerPate/archlens/compare/archlens-3.0.2...archlens-3.1.0) (2026-12-28)
 
 
